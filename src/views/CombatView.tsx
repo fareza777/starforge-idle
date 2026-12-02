@@ -9,7 +9,7 @@ import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
 import { CombatStance, CombatStyle } from '../types/game';
 
-const REPAIR_IDS = ['patch_gel', 'nano_repair_kit', 'cryo_med_pack', 'sovereign_nanites'];
+const REPAIR_IDS = ['emergency_sealant', 'patch_gel', 'nano_repair_kit', 'cryo_med_pack', 'aether_regen_pack', 'sovereign_nanites', 'omega_repair_swarm'];
 
 export const CombatView: React.FC = () => {
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);

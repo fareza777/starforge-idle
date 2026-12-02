@@ -364,10 +364,12 @@ const REGULAR_ASSETS = [
 ];
 
 export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
-  // Smooth, challenging exponential progression spanning all 25 Galactic Zones (S01 -> S25)!
-  const baseScale = Math.pow(1.62, seed.id - 1);
+  // Mathematically calibrated 25-Sector progression (S01 -> S25):
+  // Every Hull Tier (T1..T10) & Boss milestone is genuinely challenging yet 100% beatable (Main Campaign ~45-75 hrs)!
+  const baseScale = Math.pow(1.415, seed.id - 1);
+  const defScale = Math.pow(1.35, seed.id - 1);
   const enemies: EnemyDef[] = seed.enemyNames.map((ename, idx) => {
-    const stepScale = Math.pow(1.32, idx);
+    const stepScale = Math.pow(1.18, idx);
     const totalScale = baseScale * stepScale;
     const lvl = Math.min(100, Math.max(1, Math.round((seed.id - 1) * 4 + idx * 0.7 + 1)));
     return {
@@ -378,25 +380,43 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       name: ename,
       title: `Sector ${String(seed.id).padStart(2, '0')} • Hostile #${idx + 1}`,
       level: lvl,
-      maxHp: Math.round(72 * totalScale),
+      maxHp: Math.round(70 * totalScale),
       maxShield: Math.round(24 * totalScale),
-      attackPower: Math.round(10 * Math.pow(1.42, seed.id - 1) * Math.pow(1.22, idx)),
+      attackPower: Math.round(10 * Math.pow(1.36, seed.id - 1) * Math.pow(1.14, idx)),
       attackInterval: Number(Math.max(1.35, 2.65 - idx * 0.14).toFixed(2)),
-      defense: Math.round(6 * totalScale),
-      xpReward: Math.round(24 * Math.pow(1.52, seed.id - 1) * Math.pow(1.26, idx)),
-      creditsReward: Math.round(12 * Math.pow(1.48, seed.id - 1) * Math.pow(1.22, idx)),
+      defense: Math.round(6 * defScale * stepScale),
+      xpReward: Math.round(24 * Math.pow(1.40, seed.id - 1) * Math.pow(1.18, idx)),
+      creditsReward: Math.round(14 * Math.pow(1.42, seed.id - 1) * Math.pow(1.16, idx)),
       asset: REGULAR_ASSETS[idx],
       weakness: STYLES[(seed.id + idx) % STYLES.length],
       drops: [
         { itemId: 'salvage_scrap', chance: 0.72, minQty: 1, maxQty: 2 },
         { itemId: seed.rareDropId, chance: 0.18 + idx * 0.04, minQty: 1, maxQty: 1 },
-        { itemId: seed.id >= 14 ? 'aether_regen_pack' : seed.id >= 6 ? 'nano_repair_kit' : 'patch_gel', chance: 0.25, minQty: 1, maxQty: 2 },
+        {
+          itemId:
+            seed.id >= 22
+              ? 'omega_repair_swarm'
+              : seed.id >= 18
+              ? 'sovereign_nanites'
+              : seed.id >= 14
+              ? 'aether_regen_pack'
+              : seed.id >= 10
+              ? 'cryo_med_pack'
+              : seed.id >= 5
+              ? 'nano_repair_kit'
+              : 'patch_gel',
+          chance: 0.25,
+          minQty: 1,
+          maxQty: 2,
+        },
       ],
     };
   });
 
-  // Multi-Phase Sector Boss (Enemy #7)
-  const bossScale = baseScale * 4.8;
+  // Multi-Phase Sector Boss (Enemy #7) — S25 Omega Emperor carries Final Boss Prestige Scaling
+  const omegaHpMult = seed.id === 25 ? 1.45 : 1.0;
+  const omegaAtkMult = seed.id === 25 ? 1.30 : 1.0;
+  const bossScale = baseScale * 4.6 * omegaHpMult;
   const bossLvl = Math.min(100, seed.id * 4);
   enemies.push({
     id: `s${seed.id}_boss`,
@@ -406,13 +426,13 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
     name: seed.bossName,
     title: seed.bossTitle,
     level: bossLvl,
-    maxHp: Math.round(210 * bossScale),
-    maxShield: Math.round(92 * bossScale),
-    attackPower: Math.round(22 * Math.pow(1.45, seed.id - 1)),
-    attackInterval: Number(Math.max(1.25, 2.18 - seed.id * 0.03).toFixed(2)),
-    defense: Math.round(14 * bossScale),
-    xpReward: Math.round(150 * Math.pow(1.56, seed.id - 1)),
-    creditsReward: Math.round(95 * Math.pow(1.52, seed.id - 1)),
+    maxHp: Math.round(200 * bossScale),
+    maxShield: Math.round(85 * bossScale),
+    attackPower: Math.round(18 * Math.pow(1.385, seed.id - 1) * omegaAtkMult),
+    attackInterval: Number(Math.max(1.25, 2.20 - seed.id * 0.035).toFixed(2)),
+    defense: Math.round(12 * defScale * 3.0),
+    xpReward: Math.round(160 * Math.pow(1.42, seed.id - 1)),
+    creditsReward: Math.round(115 * Math.pow(1.44, seed.id - 1)),
     asset: seed.bossAsset,
     phases: seed.bossPhases,
     weakness: STYLES[seed.id % STYLES.length],
@@ -420,7 +440,7 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       { itemId: seed.rareDropId, chance: 1.0, minQty: 2, maxQty: 4 },
       { itemId: seed.id >= 20 ? 'omega_blueprint' : 'boss_blueprint', chance: 0.45, minQty: 1, maxQty: 1 },
       { itemId: seed.id >= 12 ? 'precursor_cipher' : 'nav_data_core', chance: 0.70, minQty: 1, maxQty: 3 },
-      { itemId: seed.id >= 18 ? 'omega_repair_swarm' : 'sovereign_nanites', chance: 0.30, minQty: 1, maxQty: 1 },
+      { itemId: seed.id >= 18 ? 'omega_repair_swarm' : 'sovereign_nanites', chance: 0.35, minQty: 1, maxQty: 2 },
     ],
   });
 

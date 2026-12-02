@@ -79,14 +79,14 @@ export const ITEMS: Record<string, ItemDef> = {
   antimatter_torpedo: { id: 'antimatter_torpedo', name: 'Antimatter Siege Torpedo', category: 'munition', rarity: 'epic', sellValue: 295, color: '#f43f5e', description: 'Capital-grade guided annihilation warhead for boss kills.' },
   drone_chassis: { id: 'drone_chassis', name: 'Autonomous Drone Frame', category: 'component', rarity: 'epic', sellValue: 265, color: '#34d399', description: 'Modular robotic escort chassis deployed during combat & mining.' },
 
-  // Consumable Hull Repair / Crew Rations (7)
+  // Consumable Hull Repair / Crew Rations (7 — scaled cleanly from Mk-I Shuttle to Mk-X Sovereign Ark!)
   emergency_sealant: { id: 'emergency_sealant', name: 'Quick-Foam Hull Sealant', category: 'ration', rarity: 'common', sellValue: 12, healAmount: 28, color: '#a3e635', description: 'Fast-curing starter polymer foam. Restores 28 Hull HP.' },
-  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 20, healAmount: 52, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 52 Hull HP.' },
-  nano_repair_kit: { id: 'nano_repair_kit', name: 'Nano-Repair Capsule', category: 'ration', rarity: 'uncommon', sellValue: 60, healAmount: 150, color: '#22d3ee', description: 'Swarming micro-bots that mend armor mid-battle. Restores 150 Hull HP.' },
-  cryo_med_pack: { id: 'cryo_med_pack', name: 'Cryo-Stabilizer Cell', category: 'ration', rarity: 'rare', sellValue: 155, healAmount: 380, color: '#38bdf8', description: 'Emergency thermal & hull regeneration pack. Restores 380 Hull HP.' },
-  aether_regen_pack: { id: 'aether_regen_pack', name: 'Aetherium Regen Injector', category: 'ration', rarity: 'epic', sellValue: 320, healAmount: 780, color: '#2dd4bf', description: 'Resonant field reconstructor for heavy cruiser hulls. Restores 780 Hull HP.' },
-  sovereign_nanites: { id: 'sovereign_nanites', name: 'Sovereign Nanite Core', category: 'ration', rarity: 'epic', sellValue: 560, healAmount: 1450, color: '#fbbf24', description: 'Capital-grade instant hull reconstruction swarm. Restores 1,450 Hull HP.' },
-  omega_repair_swarm: { id: 'omega_repair_swarm', name: 'Omega Reconstruction Swarm', category: 'ration', rarity: 'legendary', sellValue: 1100, healAmount: 3200, color: '#67e8f9', description: 'Endgame self-replicating molecular hull restoration. Restores 3,200 Hull HP.' },
+  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 20, healAmount: 75, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 75 Hull HP.' },
+  nano_repair_kit: { id: 'nano_repair_kit', name: 'Nano-Repair Capsule', category: 'ration', rarity: 'uncommon', sellValue: 60, healAmount: 280, color: '#22d3ee', description: 'Swarming micro-bots that mend armor mid-battle. Restores 280 Hull HP.' },
+  cryo_med_pack: { id: 'cryo_med_pack', name: 'Cryo-Stabilizer Cell', category: 'ration', rarity: 'rare', sellValue: 155, healAmount: 1100, color: '#38bdf8', description: 'Emergency thermal & hull regeneration pack. Restores 1,100 Hull HP.' },
+  aether_regen_pack: { id: 'aether_regen_pack', name: 'Aetherium Regen Injector', category: 'ration', rarity: 'epic', sellValue: 320, healAmount: 4500, color: '#2dd4bf', description: 'Resonant field reconstructor for heavy cruiser hulls. Restores 4,500 Hull HP.' },
+  sovereign_nanites: { id: 'sovereign_nanites', name: 'Sovereign Nanite Core', category: 'ration', rarity: 'epic', sellValue: 560, healAmount: 18000, color: '#fbbf24', description: 'Capital-grade instant hull reconstruction swarm. Restores 18,000 Hull HP.' },
+  omega_repair_swarm: { id: 'omega_repair_swarm', name: 'Omega Reconstruction Swarm', category: 'ration', rarity: 'legendary', sellValue: 1100, healAmount: 65000, color: '#67e8f9', description: 'Endgame self-replicating molecular hull restoration. Restores 65,000 Hull HP.' },
 
   // Data Cores, Relics & Boss Blueprints (5)
   nav_data_core: { id: 'nav_data_core', name: 'Encrypted Nav-Data Core', category: 'artifact', rarity: 'uncommon', sellValue: 88, color: '#38bdf8', description: 'Telemetry log yielding Star Cartography & Research boosts.' },

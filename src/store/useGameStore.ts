@@ -269,8 +269,8 @@ function uid(prefix: string) {
 
 export function getModuleCost(family: ShipModuleFamily, currentLevel: number) {
   const def = SHIP_MODULES.find((m) => m.family === family)!;
-  const credits = Math.round(def.baseCredits * Math.pow(1.62, currentLevel));
-  const alloyQty = Math.max(2, Math.round(def.baseAlloyCost * Math.pow(1.38, currentLevel)));
+  const credits = Math.round(def.baseCredits * Math.pow(1.36, currentLevel));
+  const alloyQty = Math.max(2, Math.round(def.baseAlloyCost * Math.pow(1.18, currentLevel)));
   return { credits, alloyItemId: def.alloyItemId, alloyQty };
 }
 
@@ -438,7 +438,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + mArmor * 0.07 + mPointDef * 0.05 + (secBonus.hpMult ?? 0)));
     const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + mShield * 0.08 + starShield * 0.05 + (secBonus.shieldMult ?? 0)));
-    const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.018 + mShield * 0.0025 + mReactor * 0.002 + (st.directives.aegisHarmonic ? 0.018 : 0))));
+    const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.012 + mShield * 0.0012 + mReactor * 0.0008 + (st.directives.aegisHarmonic ? 0.015 : 0))));
 
     let attackPower = Math.round(
       (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3) *
