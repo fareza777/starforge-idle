@@ -56,7 +56,11 @@ export const TopHeaderBar: React.FC = () => {
       : activeView === 'combat'
       ? 'Sector Combat'
       : activeView === 'shipyard'
-      ? '3D Orbital Hangar'
+      ? '3D Ship Builder'
+      : activeView === 'codex'
+      ? 'Galactic 3D Codex'
+      : activeView === 'ascension'
+      ? 'Expeditions & Ascension'
       : activeView === 'cargo'
       ? 'Cargo Hold'
       : activeView === 'market'
@@ -139,10 +143,10 @@ export const TopHeaderBar: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
         {navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
         {navBtn('combat', 'combat', 'Combat', '25 Zones', '#f45b69')}
-        {navBtn('shipyard', 'shipyard', '3D Hangar', `Tier ${ship.hullTier}/10`, '#38bdf8')}
+        {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${ship.hullTier} • 3D`, '#38bdf8')}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
         {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
-        {navBtn('missions', 'missions', 'Quests', 'Story/Side', '#c084fc')}
+        {navBtn('missions', 'missions', 'Quests', '30 Story/Side', '#c084fc')}
       </div>
 
       {/* Center Active System Telemetry Core + Original Sci-Fi Rank Wing Badge (Rank 1-100) */}
@@ -197,12 +201,17 @@ export const TopHeaderBar: React.FC = () => {
       </div>
 
       {/* Right Utility Controls — always visible, never clipped */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-        <button onClick={() => setShowMasteryModal(true)} title="Mastery Guilds" style={utilBtnStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+        <button className="top-util-btn" onClick={() => setView('ascension')} title="Armada Expeditions & Horizon Ascension" style={{ ...utilBtnStyle, borderColor: activeView === 'ascension' ? '#f59e0b' : 'rgba(148,178,214,0.28)' }}>
+          <NavBakedIcon id="slot_drone" size={20} />
+          <span className="top-util-label">Armada</span>
+        </button>
+        <button className="top-util-btn" onClick={() => setView('codex')} title="Galactic 3D Codex & Milestones" style={{ ...utilBtnStyle, borderColor: activeView === 'codex' ? '#38bdf8' : 'rgba(148,178,214,0.28)' }}>
           <NavBakedIcon id="mastery" size={20} />
-          <span className="top-util-label">Mastery</span>
+          <span className="top-util-label">Codex</span>
         </button>
         <button
+          className="top-util-btn"
           onClick={() => setShowDailyModal(true)}
           title="Daily Command Supply"
           style={{
@@ -214,11 +223,11 @@ export const TopHeaderBar: React.FC = () => {
           <NavBakedIcon id="daily" size={20} />
           <span className="top-util-label">Daily</span>
         </button>
-        <button onClick={() => setView('achievements')} title="Steam Achievements" style={utilBtnStyle}>
+        <button className="top-util-btn" onClick={() => setView('achievements')} title="Steam Achievements" style={utilBtnStyle}>
           <NavBakedIcon id="achievements" size={20} />
           <span>{unlockedAchievements.length}</span>
         </button>
-        <button onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
+        <button className="top-util-btn" onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
           <NavBakedIcon id="settings" size={20} />
         </button>
         <div

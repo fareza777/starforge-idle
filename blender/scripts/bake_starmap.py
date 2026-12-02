@@ -317,12 +317,68 @@ def bake_anomalies():
     render_to(os.path.join(OUT_DIR, "anomaly_signal.png"))
 
 
+def bake_uncharted_planets():
+    ol = 0.055
+    specs = [
+        # (idx, name, primary_rgb, accent_rgb, glow_rgb, style)
+        (1, "ShatteredRelic", (0.18, 0.22, 0.34), (0.34, 0.50, 0.70), (0.20, 0.96, 1.00), "shattered"),
+        (2, "PrismMoon",      (0.14, 0.42, 0.38), (0.64, 0.28, 0.94), (0.26, 0.98, 0.72), "crystal"),
+        (3, "DysonVault",     (0.22, 0.25, 0.34), (0.98, 0.76, 0.22), (1.00, 0.84, 0.28), "vault"),
+        (4, "CryoTomb",       (0.46, 0.78, 0.96), (0.20, 0.42, 0.74), (0.48, 0.96, 1.00), "cryo"),
+        (5, "ForgeWorld",     (0.28, 0.14, 0.12), (0.96, 0.46, 0.14), (1.00, 0.62, 0.16), "forge"),
+        (6, "OmegaSanctum",   (0.18, 0.12, 0.32), (0.98, 0.78, 0.24), (0.78, 0.32, 1.00), "sanctum"),
+    ]
+    for idx, pname, c_main, c_acc, c_glow, style in specs:
+        map_scene(5.4)
+        m_main = make_cel_material(f"UnchMain_{idx}", srgb_lin(*c_main), 0.42, 1.35)
+        m_acc = make_cel_material(f"UnchAcc_{idx}", srgb_lin(*c_acc), 0.46, 1.38)
+        m_glow = make_pbr_material(f"UnchGlow_{idx}", (*srgb_lin(*c_glow), 1.0), emission=(*srgb_lin(*c_glow), 1.0), emission_strength=4.6)
+
+        if style == "shattered":
+            add_sphere("Core", 0.92, (0, 0, 0), m_glow, outline=0.0)
+            for loc in [(-0.42, -0.32, 0.34), (0.46, 0.34, -0.28), (-0.36, 0.44, -0.30), (0.38, -0.40, 0.26)]:
+                add_ico("Shard", 0.72, loc, m_main, subdiv=1, outline=ol * 0.82)
+            add_ring("ScanRing", 2.08, 0.10, (0, 0, 0), (math.radians(62), math.radians(24), 0), m_acc, major_seg=24, scale=(1, 1, 0.45), outline=ol * 0.65)
+            add_ring("GlowRing", 1.82, 0.05, (0, 0, 0), (math.radians(-54), math.radians(-20), 0), m_glow, scale=(1, 1, 0.45))
+        elif style == "crystal":
+            add_sphere("Body", 1.20, (0, 0, 0), m_main, outline=ol)
+            for deg in range(0, 360, 45):
+                rad = math.radians(deg)
+                add_cone(f"Crys_{deg}", 0.26, 0.03, 1.15, 6, loc=(math.cos(rad) * 1.15, math.sin(rad) * 0.72, 0.45), rot=(0.35, 0.35, rad), mat=m_acc, outline=ol * 0.62)
+            add_ring("Halo", 2.12, 0.09, (0, 0, 0), (math.radians(66), math.radians(-18), 0), m_glow, scale=(1, 1, 0.4))
+        elif style == "vault":
+            add_ico("VaultOct", 1.32, (0, 0, 0), m_main, subdiv=1, outline=ol)
+            add_ring("BandA", 1.88, 0.18, (0, 0, 0), (math.radians(52), math.radians(26), 0), m_acc, major_seg=8, scale=(1, 1, 0.55), outline=ol * 0.75)
+            add_ring("BandB", 1.88, 0.14, (0, 0, 0), (math.radians(-52), math.radians(-26), 0), m_acc, major_seg=8, scale=(1, 1, 0.55), outline=ol * 0.75)
+            add_sphere("VaultEye", 0.56, (0, -0.92, 0.24), m_glow, outline=0.0)
+        elif style == "cryo":
+            add_ico("CryoCore", 1.24, (0, 0, 0), m_main, subdiv=2, outline=ol)
+            add_ring("CryoRingA", 2.08, 0.16, (0, 0, 0), (math.radians(70), math.radians(22), 0), m_acc, major_seg=18, scale=(1, 1, 0.32), outline=ol * 0.68)
+            add_ring("CryoRingB", 1.68, 0.06, (0, 0, 0), (math.radians(70), math.radians(22), 0), m_glow, scale=(1, 1, 0.38))
+            add_ico("CryoMoon", 0.36, (1.88, 0.45, 0.62), m_glow, subdiv=1, outline=0.0)
+        elif style == "forge":
+            add_sphere("Magma", 1.24, (0, 0, 0), m_glow, outline=0.0)
+            for loc in [(-0.24, -0.22, 0.24), (0.28, 0.24, -0.20)]:
+                add_ico("SlagCrust", 1.12, loc, m_main, subdiv=2, outline=ol * 0.85)
+            add_ring("Collector", 2.06, 0.16, (0, 0, 0), (math.radians(62), math.radians(-22), 0), m_acc, major_seg=12, scale=(1, 1, 0.48), outline=ol * 0.72)
+        else:
+            add_sphere("SanctumCore", 1.10, (0, 0, 0), m_main, outline=ol)
+            add_ring("SR1", 2.18, 0.16, (0, 0, 0), (math.radians(58), math.radians(24), 0), m_acc, major_seg=16, scale=(1, 1, 0.50), outline=ol * 0.74)
+            add_ring("SR2", 1.78, 0.11, (0, 0, 0), (math.radians(-58), math.radians(-24), 0), m_glow, major_seg=24, scale=(1, 1, 0.50))
+            for deg in (0, 60, 120, 180, 240, 300):
+                rad = math.radians(deg)
+                add_box(f"Pylon_{deg}", (0.24, 0.52, 0.24), loc=(math.cos(rad) * 2.18, math.sin(rad) * 1.10, math.sin(rad) * 1.15), mat=m_acc, bevel=0.02, outline=ol * 0.62)
+
+        render_to(os.path.join(OUT_DIR, f"uncharted_{idx:02d}.png"))
+
+
 def bake_all_starmap():
-    print("=== BAKING 25 SCULPTED 3D STAR SYSTEMS + 3 SPACE ANOMALIES ===")
+    print("=== BAKING 25 SCULPTED 3D STAR SYSTEMS + 3 SPACE ANOMALIES + 6 UNCHARTED WORLDS ===")
     for sid in range(1, 26):
         bake_sector(sid)
     bake_anomalies()
-    print("=== 25-SECTOR STAR-MAP 3D BAKE COMPLETE ===")
+    bake_uncharted_planets()
+    print("=== 25-SECTOR + UNCHARTED STAR-MAP 3D BAKE COMPLETE ===")
 
 
 if __name__ == "__main__":

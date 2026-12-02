@@ -230,4 +230,118 @@ export type MainViewMode =
   | 'market'
   | 'missions'
   | 'achievements'
+  | 'codex'
+  | 'ascension'
   | 'settings';
+
+export type PartRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'omega';
+
+export interface ShipPartStats {
+  attackFlat?: number;
+  attackPct?: number;
+  hpFlat?: number;
+  hpPct?: number;
+  shieldFlat?: number;
+  shieldPct?: number;
+  defenseFlat?: number;
+  critPct?: number;
+  speedPct?: number;
+  xpPct?: number;
+  lootPct?: number;
+  doubleOutputPct?: number;
+}
+
+export interface ShipPartBlueprint {
+  id: string;
+  family: ShipModuleFamily;
+  name: string;
+  rarity: PartRarity;
+  visualTier: 1 | 2 | 3; // maps to mod_<family>_<1|2|3>.png & .glb!
+  reqHullTier: number;
+  discoveredByDefault: boolean;
+  sourceHint: string;
+  craftCredits: number;
+  craftInputs: ResourceCost[];
+  stats: ShipPartStats;
+  lore: string;
+}
+
+export interface OwnedShipPart {
+  uid: string;
+  blueprintId: string;
+  family: ShipModuleFamily;
+  rarity: PartRarity;
+  enhanceLevel: number; // +0 .. +10 forged enhancement
+  obtainedAt: number;
+}
+
+export type ShipPaintScheme =
+  | 'default'
+  | 'titanium_navy'
+  | 'obsidian_gold'
+  | 'arctic_white'
+  | 'crimson_vanguard'
+  | 'emerald_aether';
+
+export interface ShipLoadoutPreset {
+  id: string;
+  name: string;
+  hullTier: number;
+  paint: ShipPaintScheme;
+  equippedParts: Partial<Record<ShipModuleFamily, string>>;
+}
+
+export interface EscortDroneSlot {
+  slotIndex: number;
+  skillId: string;
+  actionId: string;
+  elapsed: number;
+  duration: number;
+  sessionCycles: number;
+}
+
+export interface UnchartedPlanetDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  regionIdx: number; // 0 = Frontier, 1 = Mid-Rim, 2 = Omega
+  asset: string;
+  minSectorCleared: number;
+  recommendedPower: number;
+  rewardBlueprintIds: string[];
+  bonusItems: ResourceCost[];
+  rewardCredits: number;
+  color: string;
+  x: number; // normalized 0..1 on Star-Map canvas
+  y: number;
+  lore: string;
+}
+
+export interface ExpeditionDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  durationSec: number;
+  minSectorCleared: number;
+  rewardCredits: number;
+  rewardItems: ResourceCost[];
+  rewardBlueprintPool?: string[];
+  accent: string;
+}
+
+export interface ActiveExpedition {
+  id: string;
+  defId: string;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface AscensionPerkDef {
+  id: string;
+  name: string;
+  description: string;
+  maxRank: number;
+  baseCost: number;
+  costStep: number;
+  accent: string;
+}

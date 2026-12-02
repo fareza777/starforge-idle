@@ -5,7 +5,9 @@ import { SECTOR_BONUSES } from '../data/starmapData';
 import { ITEMS } from '../data/skills';
 import { useGameStore } from '../store/useGameStore';
 import { HULL_TIERS } from '../data/shipEvolution';
-import { ItemBakedIcon } from '../components/SkillIcon';
+import { UNCHARTED_PLANETS } from '../data/endgameSystems';
+import { PART_BLUEPRINT_MAP, RARITY_META } from '../data/shipParts';
+import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
 
 // 3 Spacious Galactic Regions spanning ALL 25 Sectors (S01 -> S25) so every 3D Blender planet shines big & clear!
 const GALAXY_REGIONS = [
@@ -86,21 +88,28 @@ export const StarMapView: React.FC = () => {
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
   const scanAnomaly = useGameStore((s) => s.scanAnomaly);
+  const exploredPlanets = useGameStore((s) => s.exploredPlanets);
+  const planetCooldowns = useGameStore((s) => s.planetCooldowns);
+  const discoveredBlueprints = useGameStore((s) => s.discoveredBlueprints);
+  const exploreUnchartedPlanet = useGameStore((s) => s.exploreUnchartedPlanet);
 
   const [regionIdx, setRegionIdx] = useState<number>(() => regionForSector(selectedSectorId));
   const [inspectedId, setInspectedId] = useState<number>(selectedSectorId);
+  const [inspectedPlanetId, setInspectedPlanetId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [warpBanner, setWarpBanner] = useState<string | null>(null);
   const [, setClockTick] = useState(0);
 
   const regionRef = useRef(regionIdx);
   const inspectedRef = useRef(inspectedId);
+  const inspectedPlanetRef = useRef<string | null>(inspectedPlanetId);
   const hoveredRef = useRef<number | null>(hoveredId);
   const warpAnimRef = useRef<{ fromId: number; toId: number; t: number; dur: number } | null>(null);
   const scanBurstRef = useRef<{ sectorId: number; color: string } | null>(null);
 
   regionRef.current = regionIdx;
   inspectedRef.current = inspectedId;
+  inspectedPlanetRef.current = inspectedPlanetId;
   hoveredRef.current = hoveredId;
 
   useEffect(() => {
@@ -476,6 +485,59 @@ export const StarMapView: React.FC = () => {
         ctx.restore();
       }
 
+      // 5.5 Mysterious Uncharted Planets in this Galactic Region (Click to Enter & Discover Ship Blueprints!)
+      const regionPlanets = UNCHARTED_PLANETS.filter((p) => p.regionIdx === reg.id);
+      const padXMap = Math.max(48, w * 0.055);
+      const padYMap = Math.max(48, h * 0.09);
+      for (const up of regionPlanets) {
+        const px = padXMap + up.x * (w - padXMap * 2);
+        const py = padYMap + up.y * (h - padYMap * 2) + Math.sin(t * 1.15 + up.x * 8) * 5;
+        const pUnlocked = st.highestSectorBossCleared >= up.minSectorCleared;
+        const isSelPlanet = inspectedPlanetRef.current === up.id;
+        const upImg = loadImg(up.asset);
+
+        // Pulsing mystery scanner aura
+        ctx.save();
+        ctx.strokeStyle = isSelPlanet ? '#f6c445' : up.color;
+        ctx.lineWidth = isSelPlanet ? 2.6 : 1.8;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(px, py, 33 + Math.sin(t * 3.2) * 3, t * 0.6, t * 0.6 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (upImg) {
+          ctx.save();
+          ctx.translate(px, py);
+          if (!pUnlocked) {
+            ctx.globalAlpha = 0.68;
+            ctx.filter = 'brightness(0.72) saturate(0.8)';
+          }
+          ctx.shadowColor = up.color;
+          ctx.shadowBlur = isSelPlanet ? 22 : 14;
+          ctx.drawImage(upImg, -27, -27, 54, 54);
+          ctx.restore();
+        }
+
+        const pTag = st.exploredPlanets.includes(up.id) ? `✦ ${up.name.replace('??? ', '').split(' ')[0]}` : '??? UNCHARTED';
+        ctx.save();
+        ctx.font = '800 11px "Exo 2", sans-serif';
+        const bw = ctx.measureText(pTag).width + 12;
+        ctx.fillStyle = isSelPlanet ? 'rgba(34, 24, 10, 0.94)' : 'rgba(14, 10, 28, 0.92)';
+        ctx.strokeStyle = isSelPlanet ? '#f6c445' : up.color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(px - bw / 2, py + 26, bw, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isSelPlanet ? '#fde047' : up.color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pTag, px, py + 35);
+        ctx.restore();
+      }
+
       // 6. Live Evolving 3D Flagship Orbiting Current Unlocked Sector (if in active Region!)
       const liveStationId = Math.min(st.selectedSectorId, Math.min(25, st.highestSectorBossCleared + 1));
       if (liveStationId >= reg.minId && liveStationId <= reg.maxId) {
@@ -606,6 +668,15 @@ export const StarMapView: React.FC = () => {
       }
     }
 
+    // Check Uncharted Mystery Planets first
+    for (const up of UNCHARTED_PLANETS.filter((p) => p.regionIdx === reg.id)) {
+      const px = padX + up.x * (w - padX * 2);
+      const py = padY + up.y * (h - padY * 2) + Math.sin(t * 1.15 + up.x * 8) * 5;
+      if (Math.hypot(mx - px, my - py) <= 38) {
+        return { kind: 'uncharted' as const, planetId: up.id, sectorId: 0 };
+      }
+    }
+
     let bestId: number | null = null;
     let bestDist = 48;
     for (let sid = reg.minId; sid <= reg.maxId; sid++) {
@@ -632,8 +703,15 @@ export const StarMapView: React.FC = () => {
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const hit = findHitTarget(e.clientX, e.clientY);
     if (!hit) return;
-    if (hit.kind === 'anomaly') triggerScanAnomaly(hit.anomalyId);
-    else setInspectedId(hit.sectorId);
+    if (hit.kind === 'anomaly') {
+      setInspectedPlanetId(null);
+      triggerScanAnomaly(hit.anomalyId);
+    } else if (hit.kind === 'uncharted') {
+      setInspectedPlanetId(hit.planetId);
+    } else {
+      setInspectedPlanetId(null);
+      setInspectedId(hit.sectorId);
+    }
   };
 
   const handleDeployCombat = () => {
@@ -750,7 +828,106 @@ export const StarMapView: React.FC = () => {
         </div>
       </div>
 
-      {/* ==================== RIGHT: SECTOR COMMAND DOSSIER ==================== */}
+      {/* ==================== RIGHT: UNCHARTED MYSTERY PLANET OR SECTOR COMMAND DOSSIER ==================== */}
+      {(() => {
+        const up = inspectedPlanetId ? UNCHARTED_PLANETS.find((p) => p.id === inspectedPlanetId) : null;
+        if (up) {
+          const pUnlocked = highestSectorBossCleared >= up.minSectorCleared;
+          const cdRem = Math.max(0, Math.ceil(((planetCooldowns[up.id] ?? 0) - Date.now()) / 1000));
+          const canEnter = pUnlocked && cdRem <= 0;
+          const discoveredHere = up.rewardBlueprintIds.filter((id) => discoveredBlueprints.includes(id)).length;
+          return (
+            <div className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: up.color, letterSpacing: '0.08em' }}>
+                  ✦ UNCHARTED MYSTERY PLANET
+                </span>
+                <button
+                  onClick={() => setInspectedPlanetId(null)}
+                  style={{ background: 'rgba(15,23,42,0.85)', border: '1px solid rgba(148,163,184,0.35)', borderRadius: 4, color: '#cbd5e1', fontSize: 11.5, fontWeight: 700, padding: '2px 8px', cursor: 'pointer' }}
+                >
+                  ← Back to Sector
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                <div className="melvor-well" style={{ width: 76, height: 76, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderColor: up.color }}>
+                  <img src={up.asset} alt={up.name} style={{ width: 66, height: 66, objectFit: 'contain' }} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="font-display" style={{ fontSize: 18, fontWeight: 800, color: '#ffffff', lineHeight: 1.15 }}>
+                    {exploredPlanets.includes(up.id) ? up.name.replace('??? ', '') : up.name}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 3 }}>{up.subtitle}</div>
+                </div>
+              </div>
+
+              <div className="text-justified" style={{ fontSize: 12.5, color: '#d5e2f2', lineHeight: 1.45, padding: '8px 10px', borderRadius: 6, background: 'rgba(6,12,24,0.75)' }}>
+                {up.lore}
+              </div>
+
+              {!pUnlocked ? (
+                <div style={{ padding: '10px 12px', borderRadius: 6, background: 'rgba(225,29,72,0.20)', border: '1px solid rgba(244,63,94,0.48)', color: '#fda4af', fontSize: 13, fontWeight: 700 }}>
+                  <Lock size={14} style={{ verticalAlign: 'middle' }} /> Clear Sector {up.minSectorCleared} Boss to penetrate this world&apos;s anomaly barrier!
+                </div>
+              ) : (
+                <button
+                  className="baked-btn baked-btn-gold"
+                  style={{ width: '100%' }}
+                  disabled={!canEnter}
+                  onClick={() => {
+                    if (exploreUnchartedPlanet(up.id)) {
+                      setWarpBanner(`PLANETARY EXPEDITION COMPLETE: NEW 3D BLUEPRINT & PART ACQUIRED!`);
+                      window.setTimeout(() => setWarpBanner(null), 2800);
+                    }
+                  }}
+                >
+                  {canEnter ? (
+                    <><Sparkles size={15} /> Enter Uncharted Planet (Get Blueprint + 3D Part!)</>
+                  ) : (
+                    <>Orbital Scanner Recharging ({Math.floor(cdRem / 60)}m {cdRem % 60}s)</>
+                  )}
+                </button>
+              )}
+
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#f6c445', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <span>+{up.rewardCredits.toLocaleString()} CR</span>
+                {up.bonusItems.map((bi) => (
+                  <span key={bi.itemId} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: ITEMS[bi.itemId]?.color ?? '#e2e8f0' }}>
+                    <ItemBakedIcon itemId={bi.itemId} size={15} /> +{bi.qty} {ITEMS[bi.itemId]?.name}
+                  </span>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#7dd3fc' }}>
+                  EXCLUSIVE 3D SHIP PART BLUEPRINTS ({discoveredHere}/{up.rewardBlueprintIds.length} FOUND)
+                </div>
+                {up.rewardBlueprintIds.map((bid) => {
+                  const bp = PART_BLUEPRINT_MAP[bid];
+                  if (!bp) return null;
+                  const known = discoveredBlueprints.includes(bid);
+                  const rm = RARITY_META[bp.rarity];
+                  return (
+                    <div key={bid} className="melvor-well" style={{ padding: '6px 9px', display: 'flex', alignItems: 'center', gap: 8, borderColor: known ? rm.border : undefined }}>
+                      <NavBakedIcon id={`slot_${bp.family}`} size={26} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, color: rm.color }}>
+                          {known ? bp.name : `??? ${rm.label} ${bp.family.toUpperCase()} Blueprint`}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#cbd5e1' }}>
+                          {known ? 'Unlocked in 3D Ship Builder Forge!' : 'Enter planet to discover & loot part!'}
+                        </div>
+                      </div>
+                      {known && <CheckCircle2 size={15} color="#34d399" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+        return (
       <div className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <div
@@ -961,6 +1138,8 @@ export const StarMapView: React.FC = () => {
           })}
         </div>
       </div>
+        );
+      })()}
     </div>
   );
 };

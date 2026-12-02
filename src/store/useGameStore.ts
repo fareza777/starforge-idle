@@ -1,11 +1,16 @@
 import { create } from 'zustand';
 import {
+  ActiveExpedition,
   CombatEventVfx,
   CombatStance,
   CombatStyle,
+  EscortDroneSlot,
   LootPopup,
   MainViewMode,
+  OwnedShipPart,
+  ShipLoadoutPreset,
   ShipModuleFamily,
+  ShipPaintScheme,
   SkillProgress,
   TelemetryEntry,
   ThemeMode,
@@ -15,6 +20,8 @@ import { ALL_ENEMIES, ENEMY_MAP, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
 import { createRandomAnomaly, SECTOR_BONUSES, SectorAnomaly } from '../data/starmapData';
+import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
+import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { sfxEngine } from '../audio/sfxEngine';
 
 export interface ActiveSkillTask {
@@ -114,14 +121,36 @@ export interface GameState {
   equippedRepairItemId: string;
   autoRepairThresholdPct: number;
 
-  // Flagship State (Single Evolving Hero Ship)
+  // Flagship State (True Modular RPG Built Hero Ship!)
   ship: {
     name: string;
-    hullTier: number; // 1..10
+    hullTier: number; // 1..10 active silhouette
+    paint: ShipPaintScheme;
     currentHp: number;
     currentShield: number;
-    modules: Record<ShipModuleFamily, number>;
+    modules: Record<ShipModuleFamily, number>; // visual/legacy enhancement levels
   };
+  unlockedHulls: number[]; // all hulls the player has engineered & can freely swap between!
+  discoveredBlueprints: string[]; // discovered ShipPartBlueprint ids
+  ownedParts: OwnedShipPart[]; // RPG ship equipment inventory
+  equippedParts: Partial<Record<ShipModuleFamily, string>>; // slot -> OwnedShipPart.uid
+  loadoutPresets: ShipLoadoutPreset[];
+
+  // Parallel Automated Escort Drones (1..3 simultaneous background tasks!)
+  escortDrones: EscortDroneSlot[];
+
+  // Active Tactile Super-Triggers & Visual Juice
+  overdriveCharge: number; // 0..100 for Combat Overdrive Barrage / Shield Surge
+  resonanceCharge: number; // 0..100 for Skill Hyper-Resonance 5x Harvest
+  screenShakeUntil: number;
+
+  // Uncharted Mystery Planets, Timed Expeditions & Horizon Ascension Prestige
+  exploredPlanets: string[];
+  planetCooldowns: Record<string, number>;
+  activeExpeditions: ActiveExpedition[];
+  ascensionCount: number;
+  quantumPoints: number;
+  ascensionPerks: Record<string, number>;
 
   // Combat Settings
   combatStyle: CombatStyle;
@@ -188,6 +217,11 @@ export interface GameState {
   };
   getTotalSkillLevel: () => number;
   getUnlockedSkillCount: () => number;
+  getMaxDroneSlots: () => number;
+  getActiveSynergies: () => typeof MODULAR_SYNERGIES;
+  getEffectiveModuleVisualTiers: () => Record<ShipModuleFamily, number>;
+  getPendingQuantumPoints: () => number;
+  getSkillMilestoneSummary: () => { r25: number; r50: number; r75: number; r100: number; totalBonusPct: number };
 
   // Actions
   setView: (view: MainViewMode) => void;
@@ -214,8 +248,31 @@ export interface GameState {
   setAutoRepairThreshold: (pct: number) => void;
   manualRepair: () => void;
 
+  // True RPG Ship Builder, Crafting, Equipping, Paint & Presets
   evolveHull: () => boolean;
+  selectHull: (tier: number) => void;
+  setShipPaint: (paint: ShipPaintScheme) => void;
   upgradeModule: (family: ShipModuleFamily) => boolean;
+  craftShipPart: (blueprintId: string) => boolean;
+  equipShipPart: (partUid: string) => void;
+  unequipShipPart: (family: ShipModuleFamily) => void;
+  enhanceShipPart: (partUid: string) => boolean;
+  salvageShipPart: (partUid: string) => void;
+  saveLoadoutPreset: (idx: number) => void;
+  applyLoadoutPreset: (idx: number) => void;
+
+  // Parallel Escort Drones, Bursts, Uncharted Planets, Expeditions & Ascension
+  assignDroneTask: (slotIndex: number, skillId: string, actionId: string) => void;
+  stopDroneTask: (slotIndex: number) => void;
+  triggerCombatOverdrive: () => void;
+  triggerShieldSurge: () => void;
+  triggerSkillResonance: () => void;
+  exploreUnchartedPlanet: (planetId: string) => boolean;
+  startExpedition: (defId: string) => boolean;
+  claimExpedition: (expId: string) => boolean;
+  buyAscensionPerk: (perkId: string) => boolean;
+  performAscension: () => boolean;
+
   upgradeStarNode: (nodeId: string) => boolean;
   scanAnomaly: (anomalyId: string) => boolean;
 
@@ -274,6 +331,32 @@ export function getModuleCost(family: ShipModuleFamily, currentLevel: number) {
   return { credits, alloyItemId: def.alloyItemId, alloyQty };
 }
 
+const DEFAULT_DISCOVERED_BLUEPRINTS = SHIP_PART_BLUEPRINTS.filter((b) => b.discoveredByDefault).map((b) => b.id);
+
+function createStarterParts(): OwnedShipPart[] {
+  return [
+    { uid: 'starter_turret_1', blueprintId: 'bp_turret_mk1', family: 'turret', rarity: 'common', enhanceLevel: 0, obtainedAt: Date.now() },
+    { uid: 'starter_mining_1', blueprintId: 'bp_mining_mk1', family: 'mining', rarity: 'common', enhanceLevel: 0, obtainedAt: Date.now() },
+  ];
+}
+
+function createInitialPresets(): ShipLoadoutPreset[] {
+  return [
+    { id: 'preset_1', name: 'Mining Rig', hullTier: 1, paint: 'default', equippedParts: { mining: 'starter_mining_1' } },
+    { id: 'preset_2', name: 'Boss Killer', hullTier: 1, paint: 'default', equippedParts: { turret: 'starter_turret_1' } },
+    { id: 'preset_3', name: 'Speed Farmer', hullTier: 1, paint: 'default', equippedParts: { turret: 'starter_turret_1', mining: 'starter_mining_1' } },
+  ];
+}
+
+export function getPartEnhanceCost(part: OwnedShipPart) {
+  const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+  const baseCr = bp?.craftCredits ?? 400;
+  const alloyItemId = bp?.craftInputs[0]?.itemId ?? 'ferrite_plate';
+  const credits = Math.round(baseCr * 0.45 * Math.pow(1.42, part.enhanceLevel));
+  const alloyQty = Math.max(2, Math.round(4 * Math.pow(1.24, part.enhanceLevel)));
+  return { credits, alloyItemId, alloyQty };
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   activeView: 'skill',
   selectedSkillId: 'asteroid_mining',
@@ -287,11 +370,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   showMasteryModal: false,
   offlineReport: null,
 
-  credits: 50,
+  credits: 120,
   inventory: {
     patch_gel: 6,
-    ferrite_ore: 2,
-    solar_cell_charge: 5,
+    ferrite_ore: 4,
+    ferrite_plate: 8,
+    solar_cell_charge: 6,
   },
   equippedRepairItemId: 'patch_gel',
   autoRepairThresholdPct: 45,
@@ -299,10 +383,28 @@ export const useGameStore = create<GameState>((set, get) => ({
   ship: {
     name: 'U.S.S. Horizon Spark',
     hullTier: 1,
+    paint: 'default',
     currentHp: 120,
     currentShield: 35,
     modules: createInitialModules(),
   },
+  unlockedHulls: [1],
+  discoveredBlueprints: [...DEFAULT_DISCOVERED_BLUEPRINTS],
+  ownedParts: createStarterParts(),
+  equippedParts: { turret: 'starter_turret_1', mining: 'starter_mining_1' },
+  loadoutPresets: createInitialPresets(),
+
+  escortDrones: [],
+  overdriveCharge: 40,
+  resonanceCharge: 40,
+  screenShakeUntil: 0,
+
+  exploredPlanets: [],
+  planetCooldowns: {},
+  activeExpeditions: [],
+  ascensionCount: 0,
+  quantumPoints: 0,
+  ascensionPerks: {},
 
   combatStyle: 'kinetic',
   combatStance: 'balanced',
@@ -436,13 +538,78 @@ export const useGameStore = create<GameState>((set, get) => ({
     const mReactor = m.reactor ?? 0;
     const mCloaking = m.cloaking ?? 0;
 
-    const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + mArmor * 0.07 + mPointDef * 0.05 + (secBonus.hpMult ?? 0)));
-    const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + mShield * 0.08 + starShield * 0.05 + (secBonus.shieldMult ?? 0)));
+    // Aggregate equipped RPG Ship Parts + Modular Set Synergies!
+    let eqAtkFlat = 0, eqAtkPct = 0, eqHpFlat = 0, eqHpPct = 0, eqShdFlat = 0, eqShdPct = 0;
+    let eqDefFlat = 0, eqCritPct = 0, eqSpdPct = 0, eqXpPct = 0, eqLootPct = 0, eqDoublePct = 0;
+    const equippedFamilies = new Set<ShipModuleFamily>();
+    for (const [fam, pUid] of Object.entries(st.equippedParts ?? {})) {
+      if (!pUid) continue;
+      const part = (st.ownedParts ?? []).find((p) => p.uid === pUid);
+      if (!part) continue;
+      const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+      if (!bp) continue;
+      equippedFamilies.add(fam as ShipModuleFamily);
+      const em = 1 + (part.enhanceLevel ?? 0) * 0.14;
+      eqAtkFlat += (bp.stats.attackFlat ?? 0) * em;
+      eqAtkPct += (bp.stats.attackPct ?? 0) * em;
+      eqHpFlat += (bp.stats.hpFlat ?? 0) * em;
+      eqHpPct += (bp.stats.hpPct ?? 0) * em;
+      eqShdFlat += (bp.stats.shieldFlat ?? 0) * em;
+      eqShdPct += (bp.stats.shieldPct ?? 0) * em;
+      eqDefFlat += (bp.stats.defenseFlat ?? 0) * em;
+      eqCritPct += (bp.stats.critPct ?? 0) * em;
+      eqSpdPct += (bp.stats.speedPct ?? 0) * em;
+      eqXpPct += (bp.stats.xpPct ?? 0) * em;
+      eqLootPct += (bp.stats.lootPct ?? 0) * em;
+      eqDoublePct += (bp.stats.doubleOutputPct ?? 0) * em;
+    }
+    for (const syn of MODULAR_SYNERGIES) {
+      if (syn.requiredFamilies.every((f) => equippedFamilies.has(f))) {
+        eqAtkPct += syn.bonuses.attackPct ?? 0;
+        eqHpPct += syn.bonuses.hpPct ?? 0;
+        eqShdPct += syn.bonuses.shieldPct ?? 0;
+        eqDefFlat += syn.bonuses.defenseFlat ?? 0;
+        eqCritPct += syn.bonuses.critPct ?? 0;
+        eqSpdPct += syn.bonuses.speedPct ?? 0;
+        eqXpPct += syn.bonuses.xpPct ?? 0;
+        eqDoublePct += syn.bonuses.doubleOutputPct ?? 0;
+      }
+    }
+
+    // Global Skill Rank Milestones (R25/R50/R75/R100) + Boss Mastery + Horizon Ascension Perks!
+    let milestoneScore = 0;
+    for (const sp of Object.values(st.skills)) {
+      if (sp.level >= 25) milestoneScore += 1;
+      if (sp.level >= 50) milestoneScore += 1;
+      if (sp.level >= 75) milestoneScore += 1;
+      if (sp.level >= 100) milestoneScore += 2;
+    }
+    const milestoneBonus = milestoneScore * 0.012; // +1.2% global speed, XP, ATK per milestone tier!
+    const totalBossMasteryKills = Object.entries(st.enemyKillCounts)
+      .filter(([eid]) => eid.endsWith('_boss'))
+      .reduce((acc, [, k]) => acc + Math.min(25, k), 0);
+    const bossMasteryAtk = totalBossMasteryKills * 0.004;
+
+    const ap = st.ascensionPerks ?? {};
+    const ascSpd = (ap.asc_warp_cadence ?? 0) * 0.15;
+    const ascXp = (ap.asc_quantum_xp ?? 0) * 0.20;
+    const ascFire = (ap.asc_sovereign_firepower ?? 0) * 0.22;
+    const ascDouble = (ap.asc_double_forge ?? 0) * 0.12;
+    const ascLoot = (ap.asc_credit_magnate ?? 0) * 0.30;
+
+    const maxHp = Math.round(
+      (hull.bonuses.maxHp + hullSkill * 12 + eqHpFlat) *
+        (1 + mArmor * 0.07 + mPointDef * 0.05 + eqHpPct + ascFire + (secBonus.hpMult ?? 0))
+    );
+    const maxShield = Math.round(
+      (hull.bonuses.maxShield + shieldSkill * 7 + eqShdFlat) *
+        (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (secBonus.shieldMult ?? 0))
+    );
     const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.012 + mShield * 0.0012 + mReactor * 0.0008 + (st.directives.aegisHarmonic ? 0.015 : 0))));
 
     let attackPower = Math.round(
-      (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3) *
-        (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + starVega * 0.05 + (secBonus.atkMult ?? 0))
+      (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3 + eqAtkFlat) *
+        (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (secBonus.atkMult ?? 0))
     );
     if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
     if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
@@ -450,37 +617,42 @@ export const useGameStore = create<GameState>((set, get) => ({
       attackPower = Math.round(attackPower * 1.15);
     }
 
-    let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6);
+    let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6 + eqDefFlat);
     if (st.combatStance === 'defensive') defense = Math.round(defense * 1.30);
     if (st.combatStance === 'overcharge') defense = Math.round(defense * 0.85);
 
-    const critChance = Math.min(0.60, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
+    const critChance = Math.min(0.75, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + eqCritPct + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
     const actionSpeedMult =
       1 +
       hull.bonuses.actionSpeedPct / 100 +
       mEngine * 0.02 +
       mMining * 0.015 +
       mReactor * 0.025 +
+      eqSpdPct +
+      milestoneBonus +
+      ascSpd +
       (propulsionSkill - 1) * 0.003 +
       (warpSkill - 1) * 0.004 +
       starSpeed * 0.03 +
       (secBonus.actionSpeedAdd ?? 0);
 
-    const attackInterval = Number(Math.max(0.92, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + (pilotSkill - 1) * 0.004)).toFixed(2));
-    const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
+    const attackInterval = Number(Math.max(0.82, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + eqSpdPct * 0.6 + (pilotSkill - 1) * 0.004)).toFixed(2));
+    const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + eqXpPct + milestoneBonus + ascXp + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
     const lootBonusMult =
       1 +
       hull.bonuses.lootBonusPct / 100 +
       mRadar * 0.03 +
       mCargoPod * 0.035 +
+      eqLootPct +
+      ascLoot +
       starLoot * 0.05 +
       (secBonus.lootAdd ?? 0) +
       (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
-    const doubleOutputChance = Math.min(0.65, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
+    const doubleOutputChance = Math.min(0.85, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + eqDoublePct + ascDouble + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
 
     const combatLevel = Math.max(
       1,
-      Math.floor((hullSkill + shieldSkill + weaponSkill + pilotSkill) / 3.2 + hull.tier * 4)
+      Math.floor((hullSkill + shieldSkill + weaponSkill + pilotSkill) / 3.2 + hull.tier * 4 + equippedFamilies.size)
     );
 
     return {
@@ -506,6 +678,59 @@ export const useGameStore = create<GameState>((set, get) => ({
   getUnlockedSkillCount: () => {
     const st = get();
     return SKILLS.filter((s) => st.isSkillUnlocked(s.id)).length;
+  },
+
+  getMaxDroneSlots: () => {
+    const st = get();
+    let slots = 0;
+    if ((st.skills.asteroid_mining?.level ?? 1) >= 5 || st.highestSectorBossCleared >= 1) slots += 1;
+    if (st.highestSectorBossCleared >= 8) slots += 1;
+    if (st.highestSectorBossCleared >= 16) slots += 1;
+    slots += st.ascensionPerks?.asc_extra_drone ?? 0;
+    return Math.min(3, slots);
+  },
+
+  getActiveSynergies: () => {
+    const st = get();
+    const fams = new Set<ShipModuleFamily>();
+    for (const [fam, pUid] of Object.entries(st.equippedParts ?? {})) {
+      if (pUid && st.ownedParts.some((p) => p.uid === pUid)) fams.add(fam as ShipModuleFamily);
+    }
+    return MODULAR_SYNERGIES.filter((syn) => syn.requiredFamilies.every((f) => fams.has(f)));
+  },
+
+  getEffectiveModuleVisualTiers: () => {
+    const st = get();
+    const res = createInitialModules();
+    for (const fam of Object.keys(res) as ShipModuleFamily[]) {
+      const legacyLv = st.ship.modules[fam] ?? 0;
+      const legacyTier = legacyLv <= 0 ? 0 : legacyLv <= 5 ? 1 : legacyLv <= 14 ? 2 : 3;
+      const eqUid = st.equippedParts?.[fam];
+      const eqPart = eqUid ? st.ownedParts.find((p) => p.uid === eqUid) : null;
+      const eqTier = eqPart ? PART_BLUEPRINT_MAP[eqPart.blueprintId]?.visualTier ?? 1 : 0;
+      res[fam] = Math.max(legacyTier, eqTier);
+    }
+    return res;
+  },
+
+  getPendingQuantumPoints: () => {
+    const st = get();
+    if (st.highestSectorBossCleared < 8) return 0;
+    const totalLvl = Object.values(st.skills).reduce((a, b) => a + b.level, 0);
+    return Math.max(1, Math.floor((st.highestSectorBossCleared - 7) * 1.4 + totalLvl / 120));
+  },
+
+  getSkillMilestoneSummary: () => {
+    const st = get();
+    let r25 = 0, r50 = 0, r75 = 0, r100 = 0;
+    for (const sp of Object.values(st.skills)) {
+      if (sp.level >= 25) r25++;
+      if (sp.level >= 50) r50++;
+      if (sp.level >= 75) r75++;
+      if (sp.level >= 100) r100++;
+    }
+    const score = r25 + r50 + r75 + r100 * 2;
+    return { r25, r50, r75, r100, totalBonusPct: Number((score * 1.2).toFixed(1)) };
   },
 
   setView: (view) => {
@@ -716,9 +941,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       ...st.inventory,
       [nextTier.alloyItemId]: (st.inventory[nextTier.alloyItemId] ?? 0) - nextTier.alloyCost,
     };
+    const nextUnlocked = st.unlockedHulls.includes(nextTier.tier)
+      ? st.unlockedHulls
+      : [...st.unlockedHulls, nextTier.tier];
     set({
       credits: st.credits - nextTier.creditsCost,
       inventory: nextInv,
+      unlockedHulls: nextUnlocked,
       ship: {
         ...st.ship,
         hullTier: nextTier.tier,
@@ -732,6 +961,523 @@ export const useGameStore = create<GameState>((set, get) => ({
       vfxQueue: [
         ...st.vfxQueue.slice(-14),
         { id: uid('vfx'), kind: 'level_up', value: `TIER ${nextTier.tier} HULL!`, color: '#fbbf24', timestamp: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  selectHull: (tier) => {
+    const st = get();
+    const maxAllowed = Math.max(st.ship.hullTier, ...st.unlockedHulls);
+    if (!st.unlockedHulls.includes(tier) && tier > maxAllowed) return;
+    sfxEngine.playClick();
+    set({ ship: { ...st.ship, hullTier: tier } });
+    get().saveGame();
+  },
+
+  setShipPaint: (paint) => {
+    const st = get();
+    const def = SHIP_PAINT_SCHEMES.find((p) => p.id === paint);
+    if (!def || st.highestSectorBossCleared < def.minBossCleared) return;
+    sfxEngine.playUpgrade();
+    set({
+      ship: { ...st.ship, paint },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `Hull Coating Applied: ${def.name}`, color: def.accentSwatch, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  craftShipPart: (blueprintId) => {
+    const st = get();
+    const bp = PART_BLUEPRINT_MAP[blueprintId];
+    if (!bp) return false;
+    if (!st.discoveredBlueprints.includes(blueprintId)) return false;
+    if (st.credits < bp.craftCredits) return false;
+    for (const c of bp.craftInputs) {
+      if ((st.inventory[c.itemId] ?? 0) < c.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const c of bp.craftInputs) {
+      nextInv[c.itemId] = Math.max(0, (nextInv[c.itemId] ?? 0) - c.qty);
+    }
+
+    // Engineering Mastery bonus: higher Fabrication rank grants deterministic bonus starting enhancement (+1/+2)!
+    const forgeRank = Math.max(st.skills.hull_forging?.level ?? 1, st.skills.weaponry_assembly?.level ?? 1);
+    const bonusEnh = forgeRank >= 70 ? 2 : forgeRank >= 30 ? 1 : 0;
+
+    const newPart: OwnedShipPart = {
+      uid: uid('part'),
+      blueprintId: bp.id,
+      family: bp.family,
+      rarity: bp.rarity,
+      enhanceLevel: bonusEnh,
+      obtainedAt: Date.now(),
+    };
+    const rarityColor = RARITY_META[bp.rarity].color;
+    // Auto-equip if that slot is currently empty!
+    const nextEquipped = { ...st.equippedParts };
+    if (!nextEquipped[bp.family]) {
+      nextEquipped[bp.family] = newPart.uid;
+    }
+
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - bp.craftCredits,
+      inventory: nextInv,
+      ownedParts: [newPart, ...st.ownedParts],
+      equippedParts: nextEquipped,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `CRAFTED 3D PART: ${bp.name}${bonusEnh > 0 ? ` (+${bonusEnh})` : ''}!`,
+          color: rarityColor,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  equipShipPart: (partUid) => {
+    const st = get();
+    const part = st.ownedParts.find((p) => p.uid === partUid);
+    if (!part) return;
+    const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+    sfxEngine.playUpgrade();
+    set({
+      equippedParts: { ...st.equippedParts, [part.family]: part.uid },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `MOUNTED ON FLAGSHIP: ${bp?.name ?? part.family}`,
+          color: RARITY_META[part.rarity].color,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+  },
+
+  unequipShipPart: (family) => {
+    const st = get();
+    if (!st.equippedParts[family]) return;
+    sfxEngine.playClick();
+    const next = { ...st.equippedParts };
+    delete next[family];
+    set({ equippedParts: next });
+    get().saveGame();
+  },
+
+  enhanceShipPart: (partUid) => {
+    const st = get();
+    const part = st.ownedParts.find((p) => p.uid === partUid);
+    if (!part || part.enhanceLevel >= 10) return false;
+    const cost = getPartEnhanceCost(part);
+    if (st.credits < cost.credits || (st.inventory[cost.alloyItemId] ?? 0) < cost.alloyQty) return false;
+
+    sfxEngine.playUpgrade();
+    const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+    set({
+      credits: st.credits - cost.credits,
+      inventory: {
+        ...st.inventory,
+        [cost.alloyItemId]: (st.inventory[cost.alloyItemId] ?? 0) - cost.alloyQty,
+      },
+      ownedParts: st.ownedParts.map((p) => (p.uid === partUid ? { ...p, enhanceLevel: p.enhanceLevel + 1 } : p)),
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ENHANCED: ${bp?.name ?? 'Part'} +${part.enhanceLevel + 1}!`,
+          color: '#f6c445',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  salvageShipPart: (partUid) => {
+    const st = get();
+    const part = st.ownedParts.find((p) => p.uid === partUid);
+    if (!part) return;
+    const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+    const refundCr = Math.round((bp?.craftCredits ?? 200) * (0.45 + part.enhanceLevel * 0.08));
+    const alloyId = bp?.craftInputs[0]?.itemId ?? 'ferrite_plate';
+    const refundQty = Math.max(2, Math.round((bp?.craftInputs[0]?.qty ?? 4) * 0.45));
+    const nextEq = { ...st.equippedParts };
+    if (nextEq[part.family] === partUid) delete nextEq[part.family];
+
+    sfxEngine.playClick();
+    set({
+      credits: st.credits + refundCr,
+      inventory: { ...st.inventory, [alloyId]: (st.inventory[alloyId] ?? 0) + refundQty },
+      ownedParts: st.ownedParts.filter((p) => p.uid !== partUid),
+      equippedParts: nextEq,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `SALVAGED: +${refundCr.toLocaleString()} CR & +${refundQty} ${ITEMS[alloyId]?.name ?? alloyId}`, color: '#34d399', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  saveLoadoutPreset: (idx) => {
+    const st = get();
+    const presets = [...st.loadoutPresets];
+    if (!presets[idx]) return;
+    presets[idx] = {
+      ...presets[idx],
+      hullTier: st.ship.hullTier,
+      paint: st.ship.paint,
+      equippedParts: { ...st.equippedParts },
+    };
+    sfxEngine.playClick();
+    set({
+      loadoutPresets: presets,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `Loadout Preset Saved: ${presets[idx].name}`, color: '#38bdf8', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  applyLoadoutPreset: (idx) => {
+    const st = get();
+    const p = st.loadoutPresets[idx];
+    if (!p) return;
+    // Filter out any salvaged part uids
+    const validEq: Partial<Record<ShipModuleFamily, string>> = {};
+    for (const [fam, pUid] of Object.entries(p.equippedParts ?? {})) {
+      if (pUid && st.ownedParts.some((op) => op.uid === pUid)) {
+        validEq[fam as ShipModuleFamily] = pUid;
+      }
+    }
+    sfxEngine.playUpgrade();
+    set({
+      ship: {
+        ...st.ship,
+        hullTier: st.unlockedHulls.includes(p.hullTier) ? p.hullTier : st.ship.hullTier,
+        paint: p.paint,
+      },
+      equippedParts: validEq,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `Activated Loadout: ${p.name}!`, color: '#6ee7b7', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  assignDroneTask: (slotIndex, skillId, actionId) => {
+    const st = get();
+    const maxSlots = st.getMaxDroneSlots();
+    if (slotIndex < 0 || slotIndex >= maxSlots) return;
+    const sk = SKILL_MAP[skillId];
+    const act = sk?.actions.find((a) => a.id === actionId);
+    if (!sk || !act || !st.isSkillUnlocked(skillId) || (st.skills[skillId]?.level ?? 1) < act.levelReq) return;
+    const stats = st.getShipComputedStats();
+    const droneEff = 0.72 + Math.min(0.45, (st.skills.drone_warfare?.level ?? 1) * 0.005);
+    const dur = Math.max(0.85, act.baseTime / (stats.actionSpeedMult * droneEff));
+    const filtered = st.escortDrones.filter((d) => d.slotIndex !== slotIndex);
+    sfxEngine.playUpgrade();
+    set({
+      escortDrones: [...filtered, { slotIndex, skillId, actionId, elapsed: 0, duration: dur, sessionCycles: 0 }],
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `ESCORT DRONE #${slotIndex + 1} DEPLOYED: ${sk.shortName} · ${act.name}`, color: '#34d399', createdAt: Date.now() },
+      ],
+    });
+  },
+
+  stopDroneTask: (slotIndex) => {
+    sfxEngine.playClick();
+    set((st) => ({ escortDrones: st.escortDrones.filter((d) => d.slotIndex !== slotIndex) }));
+  },
+
+  triggerCombatOverdrive: () => {
+    const st = get();
+    if (!st.activeCombat || st.activeCombat.respawnTimer > 0 || st.overdriveCharge < 100) return;
+    const enemy = ENEMY_MAP[st.activeCombat.enemyId];
+    if (!enemy) return;
+    const shipStats = st.getShipComputedStats();
+    const dmg = Math.max(10, Math.round(shipStats.attackPower * 3.6 - enemy.defense * 0.15));
+    let rem = dmg;
+    let nextEShd = st.activeCombat.enemyShield;
+    if (nextEShd > 0) {
+      const abs = Math.min(nextEShd, rem);
+      nextEShd -= abs;
+      rem -= abs;
+    }
+    const nextEHp = Math.max(1, st.activeCombat.enemyHp - rem); // leave 1 HP or kill next tick cleanly
+    const nowMs = Date.now();
+    sfxEngine.playWeaponFire(true);
+    set({
+      overdriveCharge: 0,
+      screenShakeUntil: nowMs + 420,
+      activeCombat: {
+        ...st.activeCombat,
+        enemyHp: nextEHp,
+        enemyShield: nextEShd,
+        playerAttackElapsed: st.activeCombat.playerAttackInterval, // finish immediately if 1 HP!
+      },
+      vfxQueue: [
+        ...st.vfxQueue.slice(-14),
+        { id: uid('vfx'), kind: 'player_crit', value: `OVERDRIVE ${dmg.toLocaleString()}!`, color: '#f6c445', timestamp: nowMs },
+      ],
+    });
+  },
+
+  triggerShieldSurge: () => {
+    const st = get();
+    if (st.overdriveCharge < 50) return;
+    const shipStats = st.getShipComputedStats();
+    const addShd = Math.round(shipStats.maxShield * 0.45);
+    const nowMs = Date.now();
+    sfxEngine.playRepair();
+    set({
+      overdriveCharge: Math.max(0, st.overdriveCharge - 50),
+      ship: { ...st.ship, currentShield: Math.min(shipStats.maxShield, st.ship.currentShield + addShd) },
+      vfxQueue: [
+        ...st.vfxQueue.slice(-14),
+        { id: uid('vfx'), kind: 'shield_absorb', value: `+${addShd.toLocaleString()} SHD`, color: '#38bdf8', timestamp: nowMs },
+      ],
+    });
+  },
+
+  triggerSkillResonance: () => {
+    const st = get();
+    if (!st.activeSkillTask || st.resonanceCharge < 100) return;
+    const sk = SKILL_MAP[st.activeSkillTask.skillId];
+    const act = sk?.actions.find((a) => a.id === st.activeSkillTask!.actionId);
+    if (!sk || !act) return;
+    const shipStats = st.getShipComputedStats();
+    const mult = 5;
+    const gainedXp = Math.round(act.xp * shipStats.xpMult * mult);
+    const gainedCr = Math.round(act.creditsReward * shipStats.lootBonusMult * mult);
+    const prevSp = st.skills[sk.id];
+    const nxp = (prevSp?.xp ?? 0) + gainedXp;
+    const nlvl = levelFromXp(nxp);
+    const nextInv = { ...st.inventory };
+    if (act.outputItemId) {
+      nextInv[act.outputItemId] = (nextInv[act.outputItemId] ?? 0) + (act.outputQty ?? 1) * mult;
+    }
+    if (act.bonusDropId) {
+      nextInv[act.bonusDropId] = (nextInv[act.bonusDropId] ?? 0) + 2;
+    }
+    const nowMs = Date.now();
+    sfxEngine.playRareDrop();
+    set({
+      resonanceCharge: 0,
+      screenShakeUntil: nowMs + 320,
+      credits: st.credits + gainedCr,
+      inventory: nextInv,
+      skills: { ...st.skills, [sk.id]: { ...prevSp, xp: nxp, level: nlvl } },
+      vfxQueue: [
+        ...st.vfxQueue.slice(-14),
+        { id: uid('vfx'), kind: 'level_up', value: `5× HYPER-PULSE! +${gainedXp} XP`, color: '#f6c445', skillId: sk.id, timestamp: nowMs },
+      ],
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `HYPER-RESONANCE HARVEST: 5× Yield & +${gainedXp.toLocaleString()} XP!`, color: '#f6c445', createdAt: nowMs },
+      ],
+    });
+  },
+
+  exploreUnchartedPlanet: (planetId) => {
+    const st = get();
+    const planet = UNCHARTED_PLANETS.find((p) => p.id === planetId);
+    if (!planet) return false;
+    if (st.highestSectorBossCleared < planet.minSectorCleared) return false;
+    const nowMs = Date.now();
+    const cdUntil = st.planetCooldowns[planetId] ?? 0;
+    if (nowMs < cdUntil) return false;
+
+    // Discover an undiscovered Blueprint from this Uncharted Planet AND award a real ready-to-equip Ship Part!
+    const undiscovered = planet.rewardBlueprintIds.filter((bid) => !st.discoveredBlueprints.includes(bid));
+    const chosenBpId =
+      undiscovered.length > 0
+        ? undiscovered[0]
+        : planet.rewardBlueprintIds[Math.floor(Math.random() * planet.rewardBlueprintIds.length)];
+    const chosenBp = PART_BLUEPRINT_MAP[chosenBpId];
+
+    const nextDiscovered = st.discoveredBlueprints.includes(chosenBpId)
+      ? st.discoveredBlueprints
+      : [...st.discoveredBlueprints, chosenBpId];
+
+    const droppedPart: OwnedShipPart | null = chosenBp
+      ? {
+          uid: uid('part'),
+          blueprintId: chosenBp.id,
+          family: chosenBp.family,
+          rarity: chosenBp.rarity,
+          enhanceLevel: undiscovered.length > 0 ? 1 : 0,
+          obtainedAt: nowMs,
+        }
+      : null;
+
+    const nextInv = { ...st.inventory };
+    for (const bi of planet.bonusItems) {
+      nextInv[bi.itemId] = (nextInv[bi.itemId] ?? 0) + bi.qty;
+    }
+
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + planet.rewardCredits,
+      inventory: nextInv,
+      discoveredBlueprints: nextDiscovered,
+      ownedParts: droppedPart ? [droppedPart, ...st.ownedParts] : st.ownedParts,
+      exploredPlanets: st.exploredPlanets.includes(planetId) ? st.exploredPlanets : [...st.exploredPlanets, planetId],
+      planetCooldowns: { ...st.planetCooldowns, [planetId]: nowMs + 10 * 60 * 1000 }, // 10 min cooldown
+      rareDropBanner: chosenBp
+        ? {
+            id: uid('rare'),
+            title: `${chosenBp.name} (Blueprint + 3D Part!)`,
+            subtitle: `Discovered on ${planet.name.replace('??? ', '')}`,
+            rarity: chosenBp.rarity === 'omega' ? 'legendary' : (chosenBp.rarity as 'rare' | 'epic' | 'legendary'),
+            color: RARITY_META[chosenBp.rarity].color,
+            qty: 1,
+            timestamp: nowMs,
+          }
+        : st.rareDropBanner,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `UNCHARTED WORLD CLEARED: +${planet.rewardCredits.toLocaleString()} CR & ${chosenBp?.name ?? 'Blueprint'}!`,
+          color: planet.color,
+          createdAt: nowMs,
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  startExpedition: (defId) => {
+    const st = get();
+    const def = EXPEDITIONS.find((e) => e.id === defId);
+    if (!def || st.highestSectorBossCleared < def.minSectorCleared) return false;
+    if (st.activeExpeditions.length >= 2) return false;
+    if (st.activeExpeditions.some((a) => a.defId === defId)) return false;
+    const nowMs = Date.now();
+    sfxEngine.playUpgrade();
+    set({
+      activeExpeditions: [...st.activeExpeditions, { id: uid('exp'), defId, startedAt: nowMs, endsAt: nowMs + def.durationSec * 1000 }],
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `ARMADA EXPEDITION LAUNCHED: ${def.name}`, color: def.accent, createdAt: nowMs },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  claimExpedition: (expId) => {
+    const st = get();
+    const active = st.activeExpeditions.find((e) => e.id === expId);
+    if (!active || Date.now() < active.endsAt) return false;
+    const def = EXPEDITIONS.find((e) => e.id === active.defId);
+    if (!def) return false;
+
+    const nextInv = { ...st.inventory };
+    for (const ri of def.rewardItems) {
+      nextInv[ri.itemId] = (nextInv[ri.itemId] ?? 0) + ri.qty;
+    }
+
+    let nextDiscovered = st.discoveredBlueprints;
+    let bpMsg = '';
+    if (def.rewardBlueprintPool && def.rewardBlueprintPool.length > 0) {
+      const missing = def.rewardBlueprintPool.filter((id) => !nextDiscovered.includes(id));
+      if (missing.length > 0) {
+        const gainedId = missing[0];
+        nextDiscovered = [...nextDiscovered, gainedId];
+        bpMsg = ` + Blueprint: ${PART_BLUEPRINT_MAP[gainedId]?.name ?? gainedId}`;
+      }
+    }
+
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + def.rewardCredits,
+      inventory: nextInv,
+      discoveredBlueprints: nextDiscovered,
+      activeExpeditions: st.activeExpeditions.filter((e) => e.id !== expId),
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `EXPEDITION RETURNED: +${def.rewardCredits.toLocaleString()} CR${bpMsg}!`, color: def.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  buyAscensionPerk: (perkId) => {
+    const st = get();
+    const def = ASCENSION_PERKS.find((p) => p.id === perkId);
+    if (!def) return false;
+    const cur = st.ascensionPerks[perkId] ?? 0;
+    if (cur >= def.maxRank) return false;
+    const cost = def.baseCost + cur * def.costStep;
+    if (st.quantumPoints < cost) return false;
+    sfxEngine.playUpgrade();
+    set({
+      quantumPoints: st.quantumPoints - cost,
+      ascensionPerks: { ...st.ascensionPerks, [perkId]: cur + 1 },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `ASCENSION PERK UPGRADED: ${def.name} (Rank ${cur + 1})!`, color: def.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  performAscension: () => {
+    const st = get();
+    const pending = st.getPendingQuantumPoints();
+    if (pending <= 0) return false;
+    sfxEngine.playRareDrop();
+    // Horizon Protocol Ascension: Keep ALL Discovered Blueprints, Unlocked Paints, Owned Epic/Legendary Parts, Achievements, Star Nodes & Quantum Perks!
+    const keptParts = st.ownedParts.filter((p) => p.rarity === 'epic' || p.rarity === 'legendary' || p.rarity === 'omega');
+    const keptEquipped: Partial<Record<ShipModuleFamily, string>> = {};
+    for (const p of keptParts) {
+      if (!keptEquipped[p.family]) keptEquipped[p.family] = p.uid;
+    }
+    set({
+      ascensionCount: st.ascensionCount + 1,
+      quantumPoints: st.quantumPoints + pending,
+      credits: 1500 * (st.ascensionCount + 1),
+      inventory: { patch_gel: 20, ferrite_plate: 25, solar_cell_charge: 15 },
+      ship: {
+        ...st.ship,
+        hullTier: 1,
+        currentHp: 120,
+        currentShield: 35,
+        modules: createInitialModules(),
+      },
+      unlockedHulls: [1],
+      ownedParts: keptParts.length > 0 ? keptParts : createStarterParts(),
+      equippedParts: keptParts.length > 0 ? keptEquipped : { turret: 'starter_turret_1', mining: 'starter_mining_1' },
+      skills: createInitialSkills(),
+      activeSkillTask: null,
+      activeCombat: null,
+      escortDrones: [],
+      selectedSectorId: 1,
+      highestSectorBossCleared: 0,
+      enemyKillCounts: {},
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `HORIZON ASCENSION #${st.ascensionCount + 1} COMPLETE! +${pending} QUANTUM POINTS!`, color: '#c084fc', createdAt: Date.now() },
       ],
     });
     get().saveGame();
@@ -946,6 +1692,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     let unlockedAchievements = st.unlockedAchievements;
     let sectorAnomalies = st.sectorAnomalies;
     let nextAnomalyAt = st.nextAnomalyAt;
+    let escortDrones = st.escortDrones;
+    let overdriveCharge = st.overdriveCharge;
+    let resonanceCharge = st.resonanceCharge;
+    let discoveredBlueprints = st.discoveredBlueprints;
+    let ownedParts = st.ownedParts;
+    let screenShakeUntil = st.screenShakeUntil;
+    const burstChargeMult = 1 + (st.ascensionPerks?.asc_overdrive_charge ?? 0) * 0.25;
 
     // Live Random Sector Anomaly Lifecycle (expire old ones & spawn fresh ones every 40-65s!)
     const filteredAnoms = sectorAnomalies.filter((a) => a.expiresAt > nowMs);
@@ -1188,6 +1941,15 @@ export const useGameStore = create<GameState>((set, get) => ({
               }
               const latestSkillDrop = newDrops.find((d) => Boolean(d.itemId)) ?? newDrops[0];
 
+              resonanceCharge = Math.min(100, resonanceCharge + 14 * burstChargeMult);
+              if (leveledUp && nextLvl % 10 === 0) {
+                screenShakeUntil = nowMs + 280;
+                lootPopups = [
+                  ...lootPopups.slice(-4),
+                  { id: uid('pop'), text: `RANK ${nextLvl} MILESTONE: ${skillDef.name.toUpperCase()}!`, color: '#f6c445', createdAt: nowMs },
+                ];
+              }
+
               // Hold 100% completion pulse for 155ms BEFORE resetting elapsed cleanly to 0!
               activeSkillTask = {
                 ...activeSkillTask,
@@ -1286,6 +2048,8 @@ export const useGameStore = create<GameState>((set, get) => ({
             }
 
             stats = { ...stats, totalDamageDealt: stats.totalDamageDealt + dmg };
+            overdriveCharge = Math.min(100, overdriveCharge + (isCrit ? 16 : 11) * burstChargeMult);
+            if (isCrit) screenShakeUntil = nowMs + 140;
             sfxEngine.playWeaponFire(isCrit);
             vfxQueue = [
               ...vfxQueue.slice(-14),
@@ -1489,6 +2253,50 @@ export const useGameStore = create<GameState>((set, get) => ({
                 ...c.combatLog.slice(0, 24),
               ];
 
+              // Boss Kill Bonus: Chance to drop an actual Rare/Epic/Legendary 3D Ship Part & Discover New Blueprints!
+              if (enemy.isBoss) {
+                screenShakeUntil = nowMs + 420;
+                const dropTier = enemy.sectorId >= 18 ? 'legendary' : enemy.sectorId >= 8 ? 'epic' : 'rare';
+                const pool = SHIP_PART_BLUEPRINTS.filter((b) => b.rarity === dropTier);
+                if (pool.length > 0 && (wasFirstKill || Math.random() < 0.35)) {
+                  const undiscovered = pool.filter((b) => !discoveredBlueprints.includes(b.id));
+                  const picked = undiscovered.length > 0 ? undiscovered[0] : pool[Math.floor(Math.random() * pool.length)];
+                  if (!discoveredBlueprints.includes(picked.id)) {
+                    discoveredBlueprints = [...discoveredBlueprints, picked.id];
+                  }
+                  const droppedPart: OwnedShipPart = {
+                    uid: uid('part'),
+                    blueprintId: picked.id,
+                    family: picked.family,
+                    rarity: picked.rarity,
+                    enhanceLevel: wasFirstKill ? 1 : 0,
+                    obtainedAt: nowMs,
+                  };
+                  ownedParts = [droppedPart, ...ownedParts];
+                  rareDropBanner = {
+                    id: uid('rare'),
+                    title: `${picked.name} (3D Ship Part!)`,
+                    subtitle: `Looted from ${enemy.name} — Equip in 3D Ship Builder!`,
+                    rarity: picked.rarity === 'omega' ? 'legendary' : (picked.rarity as 'rare' | 'epic' | 'legendary'),
+                    color: RARITY_META[picked.rarity].color,
+                    qty: 1,
+                    timestamp: nowMs,
+                  };
+                }
+              }
+
+              // Auto-Advance to Next Unlocked Hostile if Ascension Auto-Advance AI Perk is active!
+              if (wasFirstKill && (st.ascensionPerks?.asc_auto_advance ?? 0) > 0 && !enemy.isBoss) {
+                const sec = SECTORS.find((s) => s.id === enemy.sectorId);
+                const nextEn = sec?.enemies[enemy.orderIndex + 1];
+                if (nextEn) {
+                  c.enemyId = nextEn.id;
+                  c.enemyMaxHp = nextEn.maxHp;
+                  c.enemyMaxShield = nextEn.maxShield;
+                  c.enemyAttackInterval = nextEn.attackInterval;
+                }
+              }
+
               // Trigger Respawn Delay (enemy stays destroyed for 2.4s / Boss 3.2s before next hostile warps in!)
               c.enemyHp = 0;
               c.enemyShield = 0;
@@ -1586,6 +2394,59 @@ export const useGameStore = create<GameState>((set, get) => ({
       }
     }
 
+    // ==================== 2.5 PARALLEL AUTOMATED ESCORT DRONES (MULTI-TASKING!) ====================
+    if (escortDrones.length > 0) {
+      const droneEff = 0.72 + Math.min(0.45, (skills.drone_warfare?.level ?? 1) * 0.005);
+      const nextDrones: EscortDroneSlot[] = [];
+      let droneUpdated = false;
+      for (const dr of escortDrones) {
+        const dSk = SKILL_MAP[dr.skillId];
+        const dAct = dSk?.actions.find((a) => a.id === dr.actionId);
+        if (!dSk || !dAct) continue;
+        const dDur = Math.max(0.85, dAct.baseTime / (shipStats.actionSpeedMult * droneEff));
+        const nextEl = dr.elapsed + dtSec;
+        if (nextEl >= dDur) {
+          // Check material inputs if any
+          const canPay = !dAct.inputs || dAct.inputs.every((c) => (inventory[c.itemId] ?? 0) >= c.qty);
+          if (canPay) {
+            droneUpdated = true;
+            inventory = { ...inventory };
+            if (dAct.inputs) {
+              for (const c of dAct.inputs) inventory[c.itemId] = Math.max(0, (inventory[c.itemId] ?? 0) - c.qty);
+            }
+            const gXp = Math.round(dAct.xp * shipStats.xpMult);
+            const gCr = Math.round(dAct.creditsReward * shipStats.lootBonusMult);
+            credits += gCr;
+            const prevSp = skills[dSk.id];
+            const nxp = (prevSp?.xp ?? 0) + gXp;
+            skills = {
+              ...skills,
+              [dSk.id]: { ...prevSp, xp: nxp, level: levelFromXp(nxp), masteryPoolXp: (prevSp?.masteryPoolXp ?? 0) + dAct.masteryXp },
+            };
+            if (dAct.outputItemId) {
+              const outQ = (dAct.outputQty ?? 1) * (Math.random() < shipStats.doubleOutputChance ? 2 : 1);
+              inventory[dAct.outputItemId] = (inventory[dAct.outputItemId] ?? 0) + outQ;
+            }
+            stats = {
+              ...stats,
+              totalActionsCompleted: stats.totalActionsCompleted + 1,
+              totalCreditsEarned: stats.totalCreditsEarned + gCr,
+            };
+            nextDrones.push({ ...dr, elapsed: 0, duration: dDur, sessionCycles: dr.sessionCycles + 1 });
+          } else {
+            nextDrones.push({ ...dr, elapsed: 0, duration: dDur });
+          }
+        } else {
+          droneUpdated = true;
+          nextDrones.push({ ...dr, elapsed: nextEl, duration: dDur });
+        }
+      }
+      if (droneUpdated) {
+        escortDrones = nextDrones;
+        changed = true;
+      }
+    }
+
     // ==================== 3. ACHIEVEMENT CHECKS (STEAMWORKS SYNC) ====================
     if (changed) {
       const checkProxy = {
@@ -1635,6 +2496,12 @@ export const useGameStore = create<GameState>((set, get) => ({
         unlockedAchievements,
         sectorAnomalies,
         nextAnomalyAt,
+        escortDrones,
+        overdriveCharge,
+        resonanceCharge,
+        discoveredBlueprints,
+        ownedParts,
+        screenShakeUntil,
       });
     }
   },
@@ -1649,6 +2516,18 @@ export const useGameStore = create<GameState>((set, get) => ({
       equippedRepairItemId: st.equippedRepairItemId,
       autoRepairThresholdPct: st.autoRepairThresholdPct,
       ship: st.ship,
+      unlockedHulls: st.unlockedHulls,
+      discoveredBlueprints: st.discoveredBlueprints,
+      ownedParts: st.ownedParts,
+      equippedParts: st.equippedParts,
+      loadoutPresets: st.loadoutPresets,
+      escortDrones: st.escortDrones,
+      exploredPlanets: st.exploredPlanets,
+      planetCooldowns: st.planetCooldowns,
+      activeExpeditions: st.activeExpeditions,
+      ascensionCount: st.ascensionCount,
+      quantumPoints: st.quantumPoints,
+      ascensionPerks: st.ascensionPerks,
       combatStyle: st.combatStyle,
       combatStance: st.combatStance,
       directives: st.directives,
@@ -1735,9 +2614,21 @@ export const useGameStore = create<GameState>((set, get) => ({
         ? {
             ...get().ship,
             ...data.ship,
+            paint: data.ship.paint ?? 'default',
             modules: { ...createInitialModules(), ...(data.ship.modules ?? {}) },
           }
         : get().ship;
+
+      const loadedUnlockedHulls: number[] = Array.isArray(data.unlockedHulls) && data.unlockedHulls.length > 0
+        ? data.unlockedHulls
+        : Array.from({ length: loadedShip.hullTier }, (_, i) => i + 1);
+      const loadedBlueprints: string[] = Array.from(
+        new Set([...DEFAULT_DISCOVERED_BLUEPRINTS, ...(Array.isArray(data.discoveredBlueprints) ? data.discoveredBlueprints : [])])
+      );
+      const loadedParts: OwnedShipPart[] =
+        Array.isArray(data.ownedParts) && data.ownedParts.length > 0 ? data.ownedParts : createStarterParts();
+      const loadedEquipped: Partial<Record<ShipModuleFamily, string>> =
+        data.equippedParts ?? (Array.isArray(data.ownedParts) ? {} : { turret: 'starter_turret_1', mining: 'starter_mining_1' });
 
       set({
         credits,
@@ -1745,6 +2636,18 @@ export const useGameStore = create<GameState>((set, get) => ({
         equippedRepairItemId: data.equippedRepairItemId ?? 'patch_gel',
         autoRepairThresholdPct: data.autoRepairThresholdPct ?? 45,
         ship: loadedShip,
+        unlockedHulls: loadedUnlockedHulls,
+        discoveredBlueprints: loadedBlueprints,
+        ownedParts: loadedParts,
+        equippedParts: loadedEquipped,
+        loadoutPresets: Array.isArray(data.loadoutPresets) && data.loadoutPresets.length === 3 ? data.loadoutPresets : createInitialPresets(),
+        escortDrones: Array.isArray(data.escortDrones) ? data.escortDrones : [],
+        exploredPlanets: Array.isArray(data.exploredPlanets) ? data.exploredPlanets : [],
+        planetCooldowns: data.planetCooldowns ?? {},
+        activeExpeditions: Array.isArray(data.activeExpeditions) ? data.activeExpeditions : [],
+        ascensionCount: data.ascensionCount ?? 0,
+        quantumPoints: data.quantumPoints ?? 0,
+        ascensionPerks: data.ascensionPerks ?? {},
         combatStyle: data.combatStyle ?? 'kinetic',
         combatStance: data.combatStance ?? 'balanced',
         directives: data.directives ?? get().directives,

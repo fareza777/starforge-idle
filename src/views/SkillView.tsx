@@ -37,6 +37,13 @@ export const SkillView: React.FC = () => {
   const selectSkill = useGameStore((s) => s.selectSkill);
   const setView = useGameStore((s) => s.setView);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
+  const resonanceCharge = useGameStore((s) => s.resonanceCharge);
+  const triggerSkillResonance = useGameStore((s) => s.triggerSkillResonance);
+  const escortDrones = useGameStore((s) => s.escortDrones);
+  const getMaxDroneSlots = useGameStore((s) => s.getMaxDroneSlots);
+  const assignDroneTask = useGameStore((s) => s.assignDroneTask);
+  const stopDroneTask = useGameStore((s) => s.stopDroneTask);
+  const maxDroneSlots = getMaxDroneSlots();
 
   const skill = SKILL_MAP[selectedSkillId];
   if (!skill) return null;
@@ -145,11 +152,11 @@ export const SkillView: React.FC = () => {
         <div
           className="baked-panel"
           style={{
-            padding: '9px 14px',
+            padding: '8px 11px',
             display: 'grid',
-            gridTemplateColumns: 'minmax(180px, 1.1fr) minmax(170px, 1fr) auto auto',
+            gridTemplateColumns: 'minmax(125px, 1.1fr) minmax(125px, 1fr) auto auto',
             alignItems: 'center',
-            gap: 14,
+            gap: 10,
             flexShrink: 0,
           }}
         >
@@ -202,19 +209,35 @@ export const SkillView: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Engage / Abort Button */}
-          <div>
+          {/* Quick Engage / Abort + 5× Hyper-Resonance Active Burst Trigger */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {isThisSkillActive && (
+              <button
+                className="baked-btn baked-btn-gold"
+                disabled={resonanceCharge < 100}
+                onClick={triggerSkillResonance}
+                title="Active Play Burst: Instantly harvest 5× cycles & bonus crystals when charged to 100%!"
+                style={{
+                  padding: '5px 9px',
+                  fontSize: 12,
+                  whiteSpace: 'nowrap',
+                  boxShadow: resonanceCharge >= 100 ? '0 0 16px rgba(246,196,69,0.58)' : undefined,
+                }}
+              >
+                <Sparkles size={12} /> {resonanceCharge >= 100 ? '5× PULSE!' : `${Math.floor(resonanceCharge)}%`}
+              </button>
+            )}
             {isThisSkillActive ? (
-              <button className="baked-btn baked-btn-danger" style={{ minWidth: 118 }} onClick={stopSkillAction}>
-                <Square size={12} /> Abort
+              <button className="baked-btn baked-btn-danger" style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }} onClick={stopSkillAction}>
+                <Square size={11} /> Abort
               </button>
             ) : (
               <button
                 className="baked-btn baked-btn-primary"
-                style={{ minWidth: 118 }}
+                style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 onClick={() => activeAction && startSkillAction(skill.id, activeAction.id)}
               >
-                <Play size={12} /> Engage
+                <Play size={11} /> Engage
               </button>
             )}
           </div>
@@ -316,6 +339,69 @@ export const SkillView: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Parallel Automated Escort Drone Multi-Tasking Strip */}
+        <div className="baked-panel" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#34d399', letterSpacing: '0.06em' }}>
+              PARALLEL ESCORT DRONES ({escortDrones.length}/{maxDroneSlots}):
+            </span>
+            {maxDroneSlots === 0 ? (
+              <span style={{ fontSize: 12, color: '#cbd5e1' }}>
+                Reach Asteroid Mining Rank 5 (or Clear S01 Boss) to unlock your 1st Parallel Drone!
+              </span>
+            ) : (
+              Array.from({ length: maxDroneSlots }, (_, idx) => {
+                const dr = escortDrones.find((d) => d.slotIndex === idx);
+                const dSk = dr ? SKILL_MAP[dr.skillId] : null;
+                const dAct = dSk?.actions.find((a) => a.id === dr?.actionId);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '3px 9px',
+                      borderRadius: 5,
+                      background: dr ? 'rgba(16,185,129,0.20)' : 'rgba(10,18,34,0.82)',
+                      border: `1px solid ${dr ? '#34d399' : 'rgba(56,189,248,0.28)'}`,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: '#ffffff',
+                    }}
+                  >
+                    {dr && dSk ? (
+                      <>
+                        <span className="live-skill-dot" />
+                        <span>D{idx + 1}: {dSk.shortName} · {dAct?.name} ({dr.sessionCycles})</span>
+                        <button
+                          onClick={() => stopDroneTask(idx)}
+                          style={{ background: 'none', border: 'none', color: '#fda4af', cursor: 'pointer', fontWeight: 800, padding: '0 2px', fontSize: 12 }}
+                          title="Recall Drone"
+                        >
+                          ✕
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => activeAction && assignDroneTask(idx, skill.id, activeAction.id)}
+                        disabled={!activeAction || rank < activeAction.levelReq}
+                        style={{ background: 'none', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 800, padding: 0, fontSize: 12 }}
+                        title="Deploy Drone to run this skill in parallel while you do Combat or another Skill!"
+                      >
+                        + Deploy Drone #{idx + 1} Here
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <span style={{ fontSize: 12, color: '#9fb4d1' }}>
+            Drones farm continuously even while you battle Bosses!
+          </span>
+        </div>
 
         {/* 2-Column Horizontal Aerospace Flight-Deck Contract Cards */}
         <div className="command-contract-grid" style={{ paddingBottom: 8 }}>

@@ -3,24 +3,28 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RotateCw, ZoomIn, ZoomOut, RotateCcw, Pause, Play } from 'lucide-react';
-import { ShipModuleFamily } from '../types/game';
-import { moduleVisualTier, SHIP_MODULES } from '../data/shipEvolution';
+import { ShipModuleFamily, ShipPaintScheme } from '../types/game';
+import { SHIP_MODULES } from '../data/shipEvolution';
+import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 
 interface Hangar3DViewerProps {
   hullTier: number;
-  modules: Record<ShipModuleFamily, number>;
-  highlightTrigger: number; // increments when upgrading/evolving for assembly flash!
+  visualTiers?: Partial<Record<ShipModuleFamily, number>>; // 0..3 per family (combines Equipped RPG Parts + Core Tuning!)
+  modules?: Partial<Record<ShipModuleFamily, number>>; // backward-compat fallback
+  paint?: ShipPaintScheme;
+  highlightTrigger: number; // triggers welding sparks + assembly pop flash!
 }
 
 /**
- * Super-Premium Interactive 3D Flagship Hangar & Part Customizer.
- * Loads REAL Blender 5.3 exported .glb 3D models (hull_t1..t10.glb + mod_<family>_1..3.glb)
- * into a Three.js Orbital Drydock with smooth 360-degree damped OrbitControls,
- * Zoom In/Out (wheel + buttons), Auto-Turntable toggle, Reset View, and assembly flash VFX!
+ * Super-Premium Interactive 3D Flagship Builder Drydock.
+ * Loads REAL Blender 5.3 exported .glb 3D models (10 distinct hulls + 42 modular part tiers),
+ * applies live Hull Paint Coatings, renders glowing plasma thruster trails & assembly welding sparks!
  */
 export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
   hullTier,
+  visualTiers,
   modules,
+  paint = 'default',
   highlightTrigger,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -28,15 +32,14 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const shipGroupRef = useRef<THREE.Group | null>(null);
   const flashLightRef = useRef<THREE.PointLight | null>(null);
+  const sparkVelRef = useRef<{ pts: THREE.Points; vels: Float32Array; age: number } | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
   const autoRotateRef = useRef(true);
   const [loadingCount, setLoadingCount] = useState(0);
 
   useEffect(() => {
     autoRotateRef.current = autoRotate;
-    if (controlsRef.current) {
-      controlsRef.current.autoRotate = autoRotate;
-    }
+    if (controlsRef.current) controlsRef.current.autoRotate = autoRotate;
   }, [autoRotate]);
 
   // Initialize Three.js Orbital Drydock Scene once
@@ -52,7 +55,7 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
       0.1,
       100
     );
-    camera.position.set(0, 4.6, 5.8);
+    camera.position.set(0, 4.7, 5.9);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -69,51 +72,80 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
     controls.minDistance = 2.6;
     controls.maxDistance = 12.5;
     controls.autoRotate = autoRotateRef.current;
-    controls.autoRotateSpeed = 1.35;
+    controls.autoRotateSpeed = 1.25;
     controlsRef.current = controls;
 
-    // Bright High-Contrast AAA Orbital Drydock Studio Lighting so 3D ships gleam cleanly!
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e3a5f, 1.45);
-    scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+    // Studio Orbital Drydock Lighting
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e3a5f, 1.5));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.3);
     keyLight.position.set(6, 10, 7);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 2.1);
+    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 2.2);
     fillLight.position.set(-7, 5, -5);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xf6c445, 1.5);
+    const rimLight = new THREE.DirectionalLight(0xf6c445, 1.6);
     rimLight.position.set(0, -4, -7);
     scene.add(rimLight);
 
-    // Dynamic Assembly Flash Light
     const flashLight = new THREE.PointLight(0x38bdf8, 0, 14);
     flashLight.position.set(0, 1.8, 0);
     scene.add(flashLight);
     flashLightRef.current = flashLight;
 
-    // Sleek Holographic Drydock Platform Grid & Rings
+    // Holographic Drydock Platform Grid & Rotating Rings
     const grid = new THREE.PolarGridHelper(4.8, 12, 5, 64, 0x38bdf8, 0x1e293b);
     grid.position.y = -1.15;
     (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.32;
+    (grid.material as THREE.Material).opacity = 0.34;
     scene.add(grid);
 
-    const ringGeo = new THREE.RingGeometry(2.65, 2.74, 64);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.28,
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.65, 2.74, 64),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.30 })
+    );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -1.14;
     scene.add(ring);
 
-    // Root Ship Group (Blender exports Y-up with ship nose along -Z/+Z; rotate so nose faces hero camera nicely)
+    const ring2 = new THREE.Mesh(
+      new THREE.RingGeometry(3.25, 3.30, 64),
+      new THREE.MeshBasicMaterial({ color: 0xf6c445, side: THREE.DoubleSide, transparent: true, opacity: 0.20 })
+    );
+    ring2.rotation.x = -Math.PI / 2;
+    ring2.position.y = -1.13;
+    scene.add(ring2);
+
+    // Subtle Plasma Engine Exhaust Glow Particles drifting behind stern (+Z in glTF Y-up)
+    const exhaustCount = 65;
+    const exhaustPos = new Float32Array(exhaustCount * 3);
+    for (let i = 0; i < exhaustCount; i++) {
+      exhaustPos[i * 3] = (Math.random() - 0.5) * 1.4;
+      exhaustPos[i * 3 + 1] = (Math.random() - 0.5) * 0.25;
+      exhaustPos[i * 3 + 2] = 1.6 + Math.random() * 2.4;
+    }
+    const exhaustGeo = new THREE.BufferGeometry();
+    exhaustGeo.setAttribute('position', new THREE.BufferAttribute(exhaustPos, 3));
+    const exhaustPts = new THREE.Points(
+      exhaustGeo,
+      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.085, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    scene.add(exhaustPts);
+
+    // Welding Spark Burst System (triggers on Equip / Craft / Paint / Evolve!)
+    const sparkCount = 90;
+    const sparkPos = new Float32Array(sparkCount * 3);
+    const sparkVels = new Float32Array(sparkCount * 3);
+    const sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+    const sparkPts = new THREE.Points(
+      sparkGeo,
+      new THREE.PointsMaterial({ color: 0xfde047, size: 0.11, transparent: true, opacity: 0, blending: THREE.AdditiveBlending })
+    );
+    scene.add(sparkPts);
+    sparkVelRef.current = { pts: sparkPts, vels: sparkVels, age: 99 };
+
     const shipGroup = new THREE.Group();
     scene.add(shipGroup);
     shipGroupRef.current = shipGroup;
@@ -122,14 +154,47 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
     const clock = new THREE.Clock();
     const animate = () => {
       rafId = requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
       const t = clock.getElapsedTime();
+
       if (shipGroupRef.current) {
-        shipGroupRef.current.position.y = Math.sin(t * 1.8) * 0.09;
+        shipGroupRef.current.position.y = Math.sin(t * 1.8) * 0.08;
       }
       if (flashLightRef.current && flashLightRef.current.intensity > 0.02) {
-        flashLightRef.current.intensity *= 0.92;
+        flashLightRef.current.intensity *= 0.91;
       }
+
+      // Drift plasma exhaust aft
+      const ep = exhaustGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < exhaustCount; i++) {
+        let z = ep.getZ(i) + dt * 2.4;
+        if (z > 4.2) {
+          z = 1.55 + Math.random() * 0.35;
+          ep.setX(i, (Math.random() - 0.5) * 1.45);
+          ep.setY(i, (Math.random() - 0.5) * 0.22);
+        }
+        ep.setZ(i, z);
+      }
+      ep.needsUpdate = true;
+
+      // Animate welding sparks if active
+      if (sparkVelRef.current && sparkVelRef.current.age < 1.1) {
+        sparkVelRef.current.age += dt;
+        const f = Math.max(0, 1 - sparkVelRef.current.age / 1.1);
+        (sparkVelRef.current.pts.material as THREE.PointsMaterial).opacity = f * 0.95;
+        const sp = sparkVelRef.current.pts.geometry.attributes.position as THREE.BufferAttribute;
+        const vels = sparkVelRef.current.vels;
+        for (let i = 0; i < sparkCount; i++) {
+          sp.setX(i, sp.getX(i) + vels[i * 3] * dt);
+          sp.setY(i, sp.getY(i) + vels[i * 3 + 1] * dt);
+          sp.setZ(i, sp.getZ(i) + vels[i * 3 + 2] * dt);
+          vels[i * 3 + 1] -= 3.2 * dt; // subtle gravity arc
+        }
+        sp.needsUpdate = true;
+      }
+
       ring.rotation.z = t * 0.14;
+      ring2.rotation.z = -t * 0.09;
       controls.update();
       renderer.render(scene, camera);
     };
@@ -150,14 +215,12 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
       window.removeEventListener('resize', onResize);
       controls.dispose();
       renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
+      if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
     };
   }, []);
 
-  // Dynamically load/swap Blender-exported .glb Hull + ALL 8 Modular Attachments whenever hullTier or modules change!
-  const moduleKey = SHIP_MODULES.map((m) => `${m.family}:${moduleVisualTier(modules[m.family] ?? 0)}`).join('|');
+  const safeTiers: Partial<Record<ShipModuleFamily, number>> = visualTiers ?? modules ?? {};
+  const moduleKey = SHIP_MODULES.map((m) => `${m.family}:${safeTiers[m.family] ?? 0}`).join('|');
 
   useEffect(() => {
     const group = shipGroupRef.current;
@@ -165,13 +228,13 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
 
     let cancelled = false;
     const loader = new GLTFLoader();
+    const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === paint);
+    const tintColor = paintDef?.threeTintHex != null ? new THREE.Color(paintDef.threeTintHex) : null;
 
     const urls: string[] = [`assets/models/ship/hull_t${hullTier}.glb`];
     for (const m of SHIP_MODULES) {
-      const vt = moduleVisualTier(modules[m.family] ?? 0);
-      if (vt > 0) {
-        urls.push(`assets/models/ship/mod_${m.family}_${vt}.glb`);
-      }
+      const vt = Math.min(3, Math.max(0, safeTiers[m.family] ?? 0));
+      if (vt > 0) urls.push(`assets/models/ship/mod_${m.family}_${vt}.glb`);
     }
 
     setLoadingCount(urls.length);
@@ -180,35 +243,33 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
       urls.map(
         (url) =>
           new Promise<THREE.Object3D | null>((resolve) => {
-            loader.load(
-              url,
-              (gltf) => resolve(gltf.scene),
-              undefined,
-              () => resolve(null)
-            );
+            loader.load(url, (gltf) => resolve(gltf.scene), undefined, () => resolve(null));
           })
       )
     ).then((loadedScenes) => {
       if (cancelled || !shipGroupRef.current) return;
-      // Clear previous meshes
       while (shipGroupRef.current.children.length > 0) {
         shipGroupRef.current.remove(shipGroupRef.current.children[0]);
       }
 
       const wrapper = new THREE.Group();
-      const hullScaleFit = 0.54 + (hullTier - 1) * 0.051;
-      // Blender ship was authored in XY plane (nose +Y, depth Z); glTF Y-up converts Z->Y, Y->-Z so ship lies cleanly horizontal!
+      const hullScaleFit = 0.72 + (hullTier - 1) * 0.028;
+
       loadedScenes.forEach((s, idx) => {
         if (!s) return;
-        // Scale modular attachments (idx > 0) tightly to hull tier so turrets sit flush on Mk-I wings and scale up to Mk-X!
         if (idx > 0) {
-          s.scale.setScalar(Math.min(1, hullScaleFit * 0.92));
+          s.scale.setScalar(Math.min(1.04, hullScaleFit * 0.96));
         }
         s.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
-            if (mesh.material && 'metalness' in mesh.material) {
-              (mesh.material as THREE.MeshStandardMaterial).envMapIntensity = 1.2;
+            const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+            if (mat && 'color' in mat) {
+              mat.envMapIntensity = 1.25;
+              // Apply Hull Paint Coating cleanly to primary hull body materials (preserving emissive glows!)
+              if (tintColor && idx === 0 && (!mat.emissiveIntensity || mat.emissiveIntensity < 0.5)) {
+                mat.color.lerp(tintColor, 0.52);
+              }
             }
           }
         });
@@ -217,27 +278,42 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
       shipGroupRef.current.add(wrapper);
       setLoadingCount(0);
 
-      // Assembly pop & flash VFX!
+      // Assembly pop + Welding Spark Burst VFX!
       if (highlightTrigger > 0) {
         wrapper.scale.setScalar(0.86);
         const start = performance.now();
         const popAnim = (now: number) => {
           const p = Math.min(1, (now - start) / 360);
           const eased = 1 + Math.sin(p * Math.PI) * 0.08 * (1 - p);
-          const s = 0.86 + (1 - 0.86) * (1 - Math.pow(1 - p, 3));
-          wrapper.scale.setScalar(s * eased);
+          const sc = 0.86 + (1 - 0.86) * (1 - Math.pow(1 - p, 3));
+          wrapper.scale.setScalar(sc * eased);
           if (p < 1) requestAnimationFrame(popAnim);
           else wrapper.scale.setScalar(1);
         };
         requestAnimationFrame(popAnim);
-        if (flashLightRef.current) flashLightRef.current.intensity = 18;
+        if (flashLightRef.current) flashLightRef.current.intensity = 22;
+
+        if (sparkVelRef.current) {
+          const sp = sparkVelRef.current.pts.geometry.attributes.position as THREE.BufferAttribute;
+          const vels = sparkVelRef.current.vels;
+          for (let i = 0; i < sp.count; i++) {
+            sp.setXYZ(i, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.4);
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 1.5 + Math.random() * 3.2;
+            vels[i * 3] = Math.cos(ang) * spd;
+            vels[i * 3 + 1] = 1.2 + Math.random() * 2.8;
+            vels[i * 3 + 2] = Math.sin(ang) * spd;
+          }
+          sp.needsUpdate = true;
+          sparkVelRef.current.age = 0;
+        }
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [hullTier, moduleKey, highlightTrigger]);
+  }, [hullTier, moduleKey, paint, highlightTrigger]);
 
   const zoomBy = (factor: number) => {
     const cam = cameraRef.current;
@@ -254,120 +330,68 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
-    cam.position.set(0, 4.6, 5.8);
+    cam.position.set(0, 4.7, 5.9);
     ctrl.target.set(0, 0, 0);
     ctrl.update();
   };
 
-  return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 420 }}>
-      <div
-        ref={mountRef}
-        style={{
-          width: '100%',
-          height: '100%',
-          cursor: 'grab',
-          borderRadius: 8,
-          overflow: 'hidden',
-        }}
-      />
+  const mountedCount = SHIP_MODULES.filter((m) => (safeTiers[m.family] ?? 0) > 0).length;
 
-      {/* Interactive 3D Viewport Controls Overlay */}
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', borderRadius: 8 }}>
+      <div ref={mountRef} style={{ width: '100%', height: '100%', cursor: 'grab' }} />
+
+      {/* Top-Left Live 3D Telemetry Badge */}
       <div
         style={{
           position: 'absolute',
-          top: 12,
-          left: 12,
+          left: 10,
+          top: 10,
+          padding: '4px 10px',
+          borderRadius: 99,
+          background: 'rgba(6, 12, 24, 0.84)',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
+          fontSize: 12,
+          fontWeight: 700,
+          color: '#7dd3fc',
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
-          background: 'rgba(8, 12, 22, 0.78)',
-          border: '1px solid rgba(56, 189, 248, 0.28)',
-          borderRadius: 6,
-          padding: '5px 10px',
-          fontSize: 11,
-          color: '#cbd5e1',
+          gap: 6,
           pointerEvents: 'none',
         }}
       >
-        <RotateCw size={13} color="#38bdf8" />
-        <span>Drag 360° to Inspect • Scroll to Zoom • Real Blender 3D .GLB</span>
+        <RotateCw size={12} /> 360° LIVE 3D • {mountedCount}/14 PARTS MOUNTED
+        {loadingCount > 0 && <span style={{ color: '#f6c445' }}>• Mounting...</span>}
       </div>
 
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 14,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          display: 'flex',
-          gap: 6,
-          background: 'rgba(8, 12, 22, 0.84)',
-          border: '1px solid rgba(148, 163, 184, 0.22)',
-          borderRadius: 8,
-          padding: '5px 8px',
-        }}
-      >
-        <button
-          onClick={() => zoomBy(0.8)}
-          title="Zoom In"
-          style={ctrlBtnStyle}
-        >
-          <ZoomIn size={14} /> Zoom In
+      {/* Bottom-Right Interactive Camera Controls */}
+      <div style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', gap: 5 }}>
+        <button onClick={() => setAutoRotate((v) => !v)} title={autoRotate ? 'Pause Turntable' : 'Resume Turntable'} style={ctrlBtnStyle}>
+          {autoRotate ? <Pause size={14} /> : <Play size={14} />}
         </button>
-        <button
-          onClick={() => zoomBy(1.25)}
-          title="Zoom Out"
-          style={ctrlBtnStyle}
-        >
-          <ZoomOut size={14} /> Zoom Out
+        <button onClick={() => zoomBy(0.82)} title="Zoom In" style={ctrlBtnStyle}>
+          <ZoomIn size={14} />
         </button>
-        <button
-          onClick={() => setAutoRotate((v) => !v)}
-          title="Toggle Auto-Turntable"
-          style={{
-            ...ctrlBtnStyle,
-            borderColor: autoRotate ? 'rgba(56,189,248,0.55)' : 'rgba(148,163,184,0.2)',
-            color: autoRotate ? '#38bdf8' : '#cbd5e1',
-          }}
-        >
-          {autoRotate ? <Pause size={14} /> : <Play size={14} />} Turntable
+        <button onClick={() => zoomBy(1.22)} title="Zoom Out" style={ctrlBtnStyle}>
+          <ZoomOut size={14} />
         </button>
         <button onClick={resetCamera} title="Reset Camera" style={ctrlBtnStyle}>
-          <RotateCcw size={14} /> Reset
+          <RotateCcw size={14} />
         </button>
       </div>
-
-      {loadingCount > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 12,
-            right: 12,
-            fontSize: 11,
-            color: '#38bdf8',
-            background: 'rgba(8, 12, 22, 0.82)',
-            padding: '4px 10px',
-            borderRadius: 6,
-          }}
-        >
-          Mounting 3D Mesh...
-        </div>
-      )}
     </div>
   );
 };
 
 const ctrlBtnStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: 6,
+  background: 'rgba(10, 18, 34, 0.88)',
+  border: '1px solid rgba(56, 189, 248, 0.34)',
+  color: '#e2e8f0',
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 5,
-  background: 'rgba(15, 23, 42, 0.85)',
-  border: '1px solid rgba(148, 163, 184, 0.22)',
-  color: '#e2e8f0',
-  borderRadius: 5,
-  padding: '4px 9px',
-  fontSize: 11,
-  fontWeight: 600,
+  justifyContent: 'center',
   cursor: 'pointer',
 };

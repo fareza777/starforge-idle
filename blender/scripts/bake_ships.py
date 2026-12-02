@@ -157,16 +157,16 @@ def build_hull_tier(tier: int):
     ol = 0.044
 
     palettes = {
-        1: ((0.64, 0.67, 0.72), (0.34, 0.39, 0.48), (0.92, 0.52, 0.16), (0.20, 0.90, 1.00), (0.15, 0.18, 0.25)),
-        2: ((0.56, 0.66, 0.78), (0.28, 0.42, 0.60), (0.18, 0.76, 0.96), (0.22, 0.94, 1.00), (0.14, 0.18, 0.26)),
-        3: ((0.44, 0.56, 0.72), (0.22, 0.34, 0.52), (0.16, 0.86, 0.92), (0.20, 0.96, 1.00), (0.13, 0.17, 0.25)),
-        4: ((0.38, 0.50, 0.66), (0.20, 0.36, 0.48), (0.18, 0.88, 0.70), (0.22, 0.98, 0.84), (0.12, 0.16, 0.24)),
-        5: ((0.34, 0.42, 0.58), (0.22, 0.28, 0.42), (0.94, 0.72, 0.22), (0.24, 0.94, 1.00), (0.12, 0.15, 0.23)),
-        6: ((0.28, 0.36, 0.54), (0.18, 0.24, 0.38), (0.95, 0.74, 0.24), (0.24, 0.96, 0.92), (0.11, 0.14, 0.22)),
-        7: ((0.26, 0.32, 0.48), (0.17, 0.22, 0.35), (0.96, 0.76, 0.22), (0.28, 0.94, 1.00), (0.10, 0.13, 0.20)),
-        8: ((0.21, 0.25, 0.38), (0.14, 0.17, 0.28), (0.98, 0.78, 0.24), (0.24, 0.98, 1.00), (0.09, 0.11, 0.18)),
-        9: ((0.19, 0.22, 0.36), (0.13, 0.15, 0.26), (1.00, 0.82, 0.26), (0.36, 0.94, 1.00), (0.08, 0.10, 0.16)),
-        10: ((0.17, 0.20, 0.34), (0.12, 0.14, 0.24), (1.00, 0.86, 0.30), (0.26, 0.98, 1.00), (0.08, 0.09, 0.15)),
+        1: ((0.64, 0.67, 0.72), (0.34, 0.39, 0.48), (0.94, 0.50, 0.14), (0.20, 0.90, 1.00), (0.15, 0.18, 0.25)),
+        2: ((0.54, 0.68, 0.84), (0.24, 0.42, 0.66), (0.16, 0.78, 0.98), (0.22, 0.96, 1.00), (0.13, 0.17, 0.26)),
+        3: ((0.40, 0.58, 0.72), (0.18, 0.36, 0.52), (0.14, 0.88, 0.86), (0.22, 0.98, 0.94), (0.12, 0.17, 0.25)),
+        4: ((0.34, 0.52, 0.58), (0.18, 0.34, 0.42), (0.20, 0.90, 0.62), (0.24, 0.98, 0.78), (0.12, 0.16, 0.23)),
+        5: ((0.38, 0.44, 0.58), (0.22, 0.28, 0.44), (0.95, 0.72, 0.20), (0.24, 0.94, 1.00), (0.12, 0.15, 0.23)),
+        6: ((0.26, 0.36, 0.56), (0.16, 0.24, 0.40), (0.96, 0.70, 0.18), (0.24, 0.96, 0.92), (0.11, 0.14, 0.22)),
+        7: ((0.30, 0.34, 0.48), (0.18, 0.22, 0.36), (0.98, 0.78, 0.24), (0.30, 0.94, 1.00), (0.10, 0.13, 0.20)),
+        8: ((0.20, 0.24, 0.36), (0.13, 0.16, 0.28), (0.96, 0.34, 0.28), (0.26, 0.98, 1.00), (0.09, 0.11, 0.18)),
+        9: ((0.22, 0.22, 0.40), (0.14, 0.14, 0.30), (1.00, 0.82, 0.26), (0.58, 0.44, 1.00), (0.08, 0.10, 0.18)),
+        10: ((0.16, 0.19, 0.32), (0.11, 0.13, 0.24), (1.00, 0.86, 0.30), (0.24, 0.98, 1.00), (0.07, 0.09, 0.15)),
     }
     hull_rgb, sec_rgb, trim_rgb, glow_rgb, dark_rgb = palettes[tier]
 
@@ -176,11 +176,11 @@ def build_hull_tier(tier: int):
     m_dark = make_cel_material("HullDark", srgb_lin(*dark_rgb), shadow_mult=0.45, highlight_boost=1.24)
     m_cockpit = make_pbr_material(
         "CockpitGlass",
-        (*srgb_lin(0.10, 0.76, 0.98), 1.0),
+        (*srgb_lin(0.10, 0.78, 0.98), 1.0),
         metallic=0.35,
         roughness=0.10,
-        emission=(*srgb_lin(0.14, 0.84, 1.00), 1.0),
-        emission_strength=2.4,
+        emission=(*srgb_lin(0.14, 0.86, 1.00), 1.0),
+        emission_strength=2.5,
     )
     m_glow = make_pbr_material(
         "ReactorGlow",
@@ -188,205 +188,318 @@ def build_hull_tier(tier: int):
         metallic=0.05,
         roughness=0.14,
         emission=(*srgb_lin(*glow_rgb), 1.0),
-        emission_strength=4.2,
+        emission_strength=4.3,
     )
     m_port_nav = make_pbr_material("NavRed", (*srgb_lin(1.0, 0.22, 0.28), 1.0), emission=(*srgb_lin(1.0, 0.22, 0.28), 1.0), emission_strength=4.2)
     m_stbd_nav = make_pbr_material("NavGreen", (*srgb_lin(0.20, 0.98, 0.56), 1.0), emission=(*srgb_lin(0.20, 0.98, 0.56), 1.0), emission_strength=4.2)
 
-    scale = 0.68 + (tier - 1) * 0.036
-    nose_y = 2.68 + tier * 0.12
-    tail_y = -(1.74 + tier * 0.10)
-    wing_span = 2.08 + tier * 0.18
-    fuse_w = 0.56 + tier * 0.032
-
-    # 1. TRUE 3D LOFTED AERODYNAMIC STARFIGHTER FUSELAGE
-    hull_sections = [
-        (tail_y - 0.14, oct_section(fuse_w * 0.58, 0.22, 0.18, chine_z=-0.02, top_ratio=0.62)),
-        (tail_y + 0.32, oct_section(fuse_w * 0.96, 0.34, 0.24, chine_z=0.00, top_ratio=0.64)),
-        (-0.45, oct_section(fuse_w * 1.10, 0.40, 0.28, chine_z=0.02, top_ratio=0.62)),
-        (0.35, oct_section(fuse_w * 0.96, 0.36, 0.25, chine_z=0.02, top_ratio=0.58)),
-        (nose_y * 0.44, oct_section(fuse_w * 0.68, 0.28, 0.20, chine_z=-0.01, top_ratio=0.54)),
-        (nose_y * 0.74, oct_section(fuse_w * 0.38, 0.18, 0.14, chine_z=-0.03, top_ratio=0.48)),
-        (nose_y * 0.94, oct_section(fuse_w * 0.14, 0.08, 0.07, chine_z=-0.04, top_ratio=0.45)),
-        (nose_y + 0.12, oct_section(0.035, 0.028, 0.025, chine_z=-0.04, top_ratio=0.50)),
-    ]
-    add_lofted_hull("MainFuselage", hull_sections, mat=m_hull, bevel=0.018, outline=ol)
-
-    # 2. LAYERED UPPER ARMOR COWLING + DORSAL SPINE + MICRO-HEAT-SINK FINS + FLANK CONDUITS
-    spine_w = fuse_w * 0.54
-    spine_sections = [
-        (tail_y + 0.20, oct_section(spine_w * 0.85, 0.16, 0.04, chine_z=0.04)),
-        (-0.55, oct_section(spine_w * 1.06, 0.22, 0.04, chine_z=0.04)),
-        (0.20, oct_section(spine_w * 0.92, 0.20, 0.04, chine_z=0.04)),
-        (nose_y * 0.46, oct_section(spine_w * 0.62, 0.13, 0.03, chine_z=0.03)),
-        (nose_y * 0.84, oct_section(spine_w * 0.22, 0.06, 0.02, chine_z=0.01)),
-    ]
-    add_lofted_hull("DorsalSpine", spine_sections, loc=(0, 0, 0.31), mat=m_trim, bevel=0.014, outline=ol * 0.72)
-
-    # Micro-detailing: recessed heat-sink louver slats along dorsal back & nose + twin flank glowing conduits!
-    for i, ry in enumerate((-1.26, -1.04, -0.82, -0.60, 0.92, 1.18, 1.44)):
-        rw = (0.46 if ry < 0 else 0.28) + tier * 0.015
-        add_box(f"SpineVent_{i}", (rw, 0.08, 0.08), loc=(0, ry, 0.46 if ry < 0 else 0.33), mat=m_dark, bevel=0.008)
-
-    for sx in (-1, 1):
-        # Twin glowing flank plasma coolant conduits
-        add_box(f"FlankConduit_{sx}", (0.045, 1.45, 0.045), loc=(sx * (fuse_w * 0.78), -0.35, 0.36), mat=m_glow, bevel=0.005)
-        # Forward nose twin rotary gun bays
-        add_cylinder(f"NoseGun_{sx}", 0.035, 0.56, 8, loc=(sx * 0.22, nose_y * 0.78, 0.08), rot=(math.radians(90), 0, 0), mat=m_dark, bevel=0.005)
-
-    # Forward Nose Sensor Probe / Pitot Lance + Ventral Chin Radar Pod
-    add_cone("NoseProbe", radius1=0.055, radius2=0.008, depth=0.62, vertices=8, loc=(0, nose_y + 0.34, -0.04), rot=(math.radians(-90), 0, 0), mat=m_dark, bevel=0.005)
-    add_box("ChinSensor", (0.16, 0.46, 0.14), loc=(0, nose_y * 0.66, -0.22), mat=m_dark, bevel=0.014)
-    add_box("NoseAccent", (0.14, 0.86, 0.08), loc=(0, nose_y * 0.62, 0.27), rot=(math.radians(-11), 0, 0), mat=m_trim, bevel=0.012)
-
-    # 3. STREAMLINED TEAR-DROP FIGHTER COCKPIT CANOPY + ANGLED V-CHEVRON HOOD (zero cross shapes!)
-    cockpit_y = nose_y * 0.20
-    canopy_frame_sections = [
-        (cockpit_y - 0.62, oct_section(0.28 + tier * 0.010, 0.22, 0.05, chine_z=0.02, top_ratio=0.52)),
-        (cockpit_y - 0.12, oct_section(0.32 + tier * 0.012, 0.28, 0.05, chine_z=0.02, top_ratio=0.46)),
-        (cockpit_y + 0.36, oct_section(0.25 + tier * 0.008, 0.21, 0.04, chine_z=0.01, top_ratio=0.42)),
-        (cockpit_y + 0.74, oct_section(0.11, 0.08, 0.02, chine_z=0.00, top_ratio=0.45)),
-    ]
-    add_lofted_hull("CockpitFrame", canopy_frame_sections, loc=(0, 0, 0.35), mat=m_dark, bevel=0.015, outline=ol * 0.70)
-
-    canopy_glass_sections = [
-        (cockpit_y - 0.46, oct_section(0.21 + tier * 0.008, 0.20, 0.03, chine_z=0.03, top_ratio=0.48)),
-        (cockpit_y - 0.04, oct_section(0.25 + tier * 0.010, 0.25, 0.03, chine_z=0.03, top_ratio=0.42)),
-        (cockpit_y + 0.34, oct_section(0.19 + tier * 0.006, 0.18, 0.02, chine_z=0.02, top_ratio=0.40)),
-        (cockpit_y + 0.64, oct_section(0.08, 0.06, 0.01, chine_z=0.01, top_ratio=0.45)),
-    ]
-    add_lofted_hull("CockpitGlass", canopy_glass_sections, loc=(0, 0, 0.39), mat=m_cockpit, bevel=0.012)
-    add_box("CanopyHoodRear", (0.44 + tier * 0.014, 0.12, 0.08), loc=(0, cockpit_y - 0.36, 0.57), mat=m_dark, bevel=0.012)
-    for sx in (-1, 1):
-        add_box(f"CanopyRib_{sx}", (0.045, 0.42, 0.05), loc=(sx * 0.14, cockpit_y + 0.14, 0.59), rot=(math.radians(-6), 0, sx * math.radians(-14)), mat=m_dark, bevel=0.006)
-
-    # 4. SCULPTED SIDE AIR/ION INTAKE NACELLES WITH SPLITTER VANES
-    for sx in (-1, 1):
-        nac_x = sx * (fuse_w + 0.26)
-        nac_sections = [
-            (tail_y - 0.05, oct_section(0.24 + tier * 0.010, 0.24, 0.20)),
-            (-0.70, oct_section(0.30 + tier * 0.012, 0.27, 0.22)),
-            (0.18, oct_section(0.26 + tier * 0.010, 0.24, 0.20)),
-            (0.68, oct_section(0.20 + tier * 0.008, 0.18, 0.16)),
+    def add_cockpit(cy, w=0.30, l=0.68, z=0.36):
+        cf = [
+            (cy - l * 0.88, oct_section(w * 0.90, 0.22, 0.05, chine_z=0.02, top_ratio=0.52)),
+            (cy - l * 0.14, oct_section(w * 1.05, 0.28, 0.05, chine_z=0.02, top_ratio=0.46)),
+            (cy + l * 0.52, oct_section(w * 0.82, 0.21, 0.04, chine_z=0.01, top_ratio=0.42)),
+            (cy + l * 1.05, oct_section(w * 0.34, 0.08, 0.02, chine_z=0.00, top_ratio=0.45)),
         ]
-        add_lofted_hull(f"SideNacelle_{sx}", nac_sections, loc=(nac_x, 0, 0.02), mat=m_sec, bevel=0.015, outline=ol * 0.76)
-        add_box(f"IntakeScoop_{sx}", (0.28, 0.12, 0.22), loc=(nac_x, 0.68, 0.02), mat=m_dark, bevel=0.01)
-        add_box(f"IntakeVane_{sx}", (0.04, 0.16, 0.24), loc=(nac_x, 0.72, 0.02), mat=m_trim, bevel=0.005)
-        add_box(f"IntakeGlow_{sx}", (0.20, 0.07, 0.12), loc=(nac_x, 0.73, 0.02), mat=m_glow, bevel=0.006)
-        add_box(f"NacelleStripe_{sx}", (0.09, 1.38, 0.07), loc=(nac_x + sx * 0.18, -0.35, 0.24), mat=m_trim, bevel=0.008)
-
-    # 5. TRUE 3D AIRFOIL-TAPERED SWEPT STARSHIP WINGS + WING FENCE STRAKES + WINGTIP PODS + CANTED TAIL FINS
-    sweep_back = 0.78 + tier * 0.08
-    for sx in (-1, 1):
-        root_x = sx * (fuse_w + 0.36)
-        mid_x = sx * (wing_span * 0.62)
-        tip_x = sx * wing_span
-
-        inner_root = wing_chord(root_x, 0.44 + tier * 0.03, tail_y * 0.78, 0.00, 0.24 + tier * 0.01)
-        inner_mid = wing_chord(mid_x, -0.10 - sweep_back * 0.42, tail_y * 0.84, -0.05, 0.16)
-        if sx < 0:
-            inner_root, inner_mid = list(reversed(inner_root)), list(reversed(inner_mid))
-        add_tapered_wing(f"InnerWing_{sx}", inner_root, inner_mid, mat=m_hull, bevel=0.012, outline=ol * 0.88)
-
-        outer_mid = wing_chord(mid_x, -0.10 - sweep_back * 0.42, tail_y * 0.84, -0.05, 0.15)
-        outer_tip = wing_chord(tip_x, -0.45 - sweep_back, tail_y * 0.76 - 0.18, -0.16, 0.07)
-        if sx < 0:
-            outer_mid, outer_tip = list(reversed(outer_mid)), list(reversed(outer_tip))
-        add_tapered_wing(f"OuterWing_{sx}", outer_mid, outer_tip, mat=m_sec, bevel=0.010, outline=ol * 0.82)
-
-        # Layered accent armor flap + aerodynamic wing fence strake
-        flap_r = wing_chord(sx * (fuse_w + 0.48), 0.16, -0.78, 0.12, 0.09)
-        flap_t = wing_chord(sx * (wing_span * 0.76), -0.34 - sweep_back * 0.55, -1.08, 0.03, 0.06)
-        if sx < 0:
-            flap_r, flap_t = list(reversed(flap_r)), list(reversed(flap_t))
-        add_tapered_wing(f"WingFlap_{sx}", flap_r, flap_t, mat=m_trim, bevel=0.008, outline=ol * 0.58)
-        add_box(f"WingFence_{sx}", (0.05, 0.88, 0.18), loc=(mid_x, -0.68 - sweep_back * 0.22, 0.06), mat=m_dark, bevel=0.008)
-
-        # Forward Aerodynamic Canard Winglets
-        can_r = wing_chord(sx * (fuse_w * 0.56), nose_y * 0.62, nose_y * 0.30, 0.00, 0.11)
-        can_t = wing_chord(sx * (fuse_w + 0.54 + tier * 0.04), nose_y * 0.34, nose_y * 0.14, -0.04, 0.05)
-        if sx < 0:
-            can_r, can_t = list(reversed(can_r)), list(reversed(can_t))
-        add_tapered_wing(f"Canard_{sx}", can_r, can_t, mat=m_trim, bevel=0.008, outline=ol * 0.70)
-
-        # Wingtip Stabilizer Pod + Forward Blaster Barrel + Port/Starboard Nav Strobe!
-        tip_y = -0.78 - sweep_back * 0.85
-        add_cylinder(f"TipPod_{sx}", radius=0.11, depth=1.22 + tier * 0.05, vertices=12, loc=(tip_x, tip_y + 0.18, -0.14), rot=(math.radians(90), 0, 0), mat=m_dark, bevel=0.012, outline=ol * 0.70)
-        add_cone(f"TipBlaster_{sx}", radius1=0.065, radius2=0.016, depth=0.56, vertices=10, loc=(tip_x, tip_y + 0.98, -0.14), rot=(math.radians(-90), 0, 0), mat=m_trim, bevel=0.006)
-        add_box(f"TipNavGlow_{sx}", (0.05, 0.68, 0.05), loc=(tip_x, tip_y + 0.14, -0.02), mat=m_glow, bevel=0.006)
-        add_box(f"NavStrobe_{sx}", (0.06, 0.12, 0.06), loc=(tip_x + sx * 0.09, tip_y - 0.18, -0.12), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
-
-        # Canted Twin Vertical Tail Stabilizer Fins
-        fin_x = sx * (fuse_w + 0.24)
-        fin_r = [(fin_x, -0.45, 0.22), (fin_x + sx * 0.04, -0.78, 0.24), (fin_x, tail_y + 0.12, 0.20), (fin_x - sx * 0.04, -0.78, 0.20)]
-        fin_t = [(fin_x + sx * 0.34, -0.96, 0.84 + tier * 0.02), (fin_x + sx * 0.36, -1.16, 0.86 + tier * 0.02), (fin_x + sx * 0.34, tail_y - 0.10, 0.78 + tier * 0.02), (fin_x + sx * 0.32, -1.16, 0.82 + tier * 0.02)]
-        if sx < 0:
-            fin_r, fin_t = list(reversed(fin_r)), list(reversed(fin_t))
-        add_tapered_wing(f"TailFin_{sx}", fin_r, fin_t, mat=m_hull, bevel=0.008, outline=ol * 0.66)
-
-    # 6. TIER-SPECIFIC CAPITAL EVOLUTION FEATURES
-    if tier >= 3:
-        for sx in (-1, 1):
-            px = sx * (fuse_w * 0.82 + 0.18)
-            prong_sections = [
-                (0.25, oct_section(0.18 + tier * 0.008, 0.16, 0.14)),
-                (nose_y * 0.62, oct_section(0.16 + tier * 0.006, 0.14, 0.12)),
-                (nose_y * 0.96, oct_section(0.08, 0.08, 0.07)),
-                (nose_y + 0.30, oct_section(0.025, 0.03, 0.03)),
-            ]
-            add_lofted_hull(f"BowLance_{sx}", prong_sections, loc=(px, 0, -0.02), mat=m_trim, bevel=0.012, outline=ol * 0.76)
-            add_box(f"BowGlow_{sx}", (0.045, 1.08, 0.05), loc=(px, nose_y * 0.56, 0.14), mat=m_glow, bevel=0.006)
-
-    if tier >= 4:
-        for sx in (-1, 1):
-            ox = sx * (wing_span * 0.72)
-            out_sections = [
-                (tail_y * 0.88, oct_section(0.22 + tier * 0.010, 0.20, 0.16)),
-                (-0.45, oct_section(0.28 + tier * 0.012, 0.24, 0.18)),
-                (0.38, oct_section(0.22 + tier * 0.010, 0.19, 0.15)),
-                (0.92 + tier * 0.06, oct_section(0.07, 0.07, 0.06)),
-            ]
-            add_lofted_hull(f"Outrigger_{sx}", out_sections, loc=(ox, 0, -0.02), mat=m_dark, bevel=0.014, outline=ol * 0.78)
-            add_box(f"OutriggerGlow_{sx}", (0.06, 1.18, 0.06), loc=(ox, -0.15, 0.22), mat=m_glow, bevel=0.006)
-
-    if tier >= 5:
-        ring_r = 0.38 + (tier - 5) * 0.06
-        add_cylinder("ReactorCollar", radius=ring_r + 0.14, depth=0.18, vertices=24, loc=(0, -0.58, 0.44), mat=m_trim, bevel=0.02, outline=ol * 0.70)
-        add_cylinder("ReactorCore", radius=ring_r, depth=0.22, vertices=24, loc=(0, -0.58, 0.46), mat=m_glow, bevel=0.015)
-
-    if tier >= 6:
-        for sx in (-1, 1):
-            cx = sx * (wing_span * 0.54)
-            add_box(f"CarrierDeck_{sx}", (0.44, 1.98 + tier * 0.06, 0.24), loc=(cx, -0.25, 0.18), mat=m_sec, bevel=0.025, outline=ol * 0.76)
-            add_box(f"DeckStrip_{sx}", (0.08, 1.58, 0.05), loc=(cx, -0.25, 0.32), mat=m_glow, bevel=0.008)
-
-    if tier >= 7:
-        bridge_sec = [
-            (tail_y + 0.18, oct_section(0.28, 0.22, 0.05)),
-            (-1.42, oct_section(0.38, 0.28, 0.06)),
-            (-1.08, oct_section(0.26, 0.20, 0.05)),
+        add_lofted_hull("CockpitFrame", cf, loc=(0, 0, z), mat=m_dark, bevel=0.014, outline=ol * 0.70)
+        cg = [
+            (cy - l * 0.65, oct_section(w * 0.70, 0.20, 0.03, chine_z=0.03, top_ratio=0.48)),
+            (cy - l * 0.05, oct_section(w * 0.84, 0.25, 0.03, chine_z=0.03, top_ratio=0.42)),
+            (cy + l * 0.48, oct_section(w * 0.62, 0.18, 0.02, chine_z=0.02, top_ratio=0.40)),
+            (cy + l * 0.90, oct_section(w * 0.26, 0.06, 0.01, chine_z=0.01, top_ratio=0.45)),
         ]
-        add_lofted_hull("BridgeTower", bridge_sec, loc=(0, 0, 0.44), mat=m_sec, bevel=0.014, outline=ol * 0.70)
-        add_box("BridgeVisor", (0.38, 0.10, 0.09), loc=(0, -1.16, 0.60), mat=m_glow, bevel=0.01)
+        add_lofted_hull("CockpitGlass", cg, loc=(0, 0, z + 0.04), mat=m_cockpit, bevel=0.010)
+        for sx in (-1, 1):
+            add_box(f"CanopyRib_{sx}", (0.04, l * 0.58, 0.05), loc=(sx * w * 0.46, cy + l * 0.18, z + 0.23), rot=(math.radians(-6), 0, sx * math.radians(-14)), mat=m_dark, bevel=0.006)
 
-    if tier >= 9:
-        halo_r = 2.45 + (tier - 9) * 0.26
-        bpy.ops.mesh.primitive_torus_add(major_radius=halo_r, minor_radius=0.085, major_segments=48, minor_segments=12, location=(0, -0.22, -0.18))
-        halo = bpy.context.active_object
-        halo.data.materials.append(m_trim)
-        add_toon_outline(halo, ol * 0.68)
-        bpy.ops.mesh.primitive_torus_add(major_radius=halo_r - 0.18, minor_radius=0.048, major_segments=48, minor_segments=12, location=(0, -0.22, -0.14))
+    scale = 0.78 if tier <= 2 else 0.84 if tier <= 5 else 0.90 if tier <= 8 else 0.96
+
+    if tier == 1:
+        # T1: MK-I SCRAP PROSPECTOR — Compact Industrial Twin-Boom Mining Utility Shuttle!
+        body = [
+            (-1.55, oct_section(0.76, 0.34, 0.26, top_ratio=0.72)),
+            (-0.65, oct_section(0.88, 0.42, 0.30, top_ratio=0.74)),
+            (0.65, oct_section(0.82, 0.38, 0.28, top_ratio=0.72)),
+            (1.38, oct_section(0.56, 0.24, 0.20, top_ratio=0.66)),
+        ]
+        add_lofted_hull("ShuttleCore", body, mat=m_hull, bevel=0.022, outline=ol)
+        add_box("UtilityRack", (1.05, 1.35, 0.14), loc=(0, -0.35, 0.44), mat=m_trim, bevel=0.018, outline=ol * 0.72)
+        add_box("CargoClamp", (0.76, 0.52, 0.18), loc=(0, -0.85, 0.52), mat=m_sec, bevel=0.016, outline=ol * 0.65)
+        add_cockpit(0.75, w=0.34, l=0.58, z=0.36)
+        for sx in (-1, 1):
+            # Twin forward industrial cargo pincers + stubby stabilizer pods
+            add_box(f"Boom_{sx}", (0.34, 1.68, 0.26), loc=(sx * 1.18, 0.45, 0.00), mat=m_sec, bevel=0.02, outline=ol * 0.80)
+            add_box(f"PincerTip_{sx}", (0.24, 0.78, 0.20), loc=(sx * 1.05, 1.62, -0.02), rot=(0, 0, sx * math.radians(14)), mat=m_trim, bevel=0.016, outline=ol * 0.74)
+            add_box(f"WorkLight_{sx}", (0.14, 0.10, 0.14), loc=(sx * 1.02, 1.98, 0.02), mat=m_glow, bevel=0.008)
+            add_box(f"SideThrusterPod_{sx}", (0.48, 1.32, 0.34), loc=(sx * 1.48, -0.82, -0.02), mat=m_dark, bevel=0.02, outline=ol * 0.78)
+            add_box(f"NavStrobe_{sx}", (0.08, 0.14, 0.08), loc=(sx * 1.74, -0.62, 0.04), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.006)
+            build_turbine_nozzle(f"Thruster_{sx}", (sx * 1.48, -1.60, -0.02), 0.26, 0.66, m_dark, m_trim, m_glow, ol)
+        build_turbine_nozzle("Thruster_Mid", (0.0, -1.72, 0.0), 0.28, 0.64, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 2:
+        # T2: MK-II HORIZON CORVETTE — Razor-Sleek Needle-Nose Swept Recon Interceptor!
+        body = [
+            (-1.90, oct_section(0.42, 0.22, 0.18)),
+            (-0.70, oct_section(0.68, 0.36, 0.26)),
+            (0.55, oct_section(0.58, 0.30, 0.22)),
+            (1.95, oct_section(0.28, 0.15, 0.12)),
+            (2.95, oct_section(0.06, 0.05, 0.04)),
+        ]
+        add_lofted_hull("CorvetteSpine", body, mat=m_hull, bevel=0.016, outline=ol)
+        add_box("CenterStripe", (0.18, 2.85, 0.08), loc=(0, 0.55, 0.34), mat=m_trim, bevel=0.01)
+        add_cockpit(0.75, w=0.28, l=0.76, z=0.32)
+        for sx in (-1, 1):
+            r1 = wing_chord(sx * 0.56, 0.55, -1.42, 0.0, 0.20)
+            t1 = wing_chord(sx * 2.55, -1.18, -2.02, -0.14, 0.07)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"RazorWing_{sx}", r1, t1, mat=m_sec, bevel=0.010, outline=ol * 0.85)
+            f1 = wing_chord(sx * 0.62, 0.18, -0.95, 0.11, 0.08)
+            f2 = wing_chord(sx * 1.92, -0.82, -1.48, 0.02, 0.05)
+            if sx < 0: f1, f2 = list(reversed(f1)), list(reversed(f2))
+            add_tapered_wing(f"TrimStripe_{sx}", f1, f2, mat=m_trim, bevel=0.008)
+            add_cylinder(f"TipNeedle_{sx}", 0.08, 1.38, 10, loc=(sx * 2.55, -1.25, -0.12), rot=(math.radians(90), 0, 0), mat=m_dark, bevel=0.01, outline=ol * 0.65)
+            add_box(f"NavStrobe_{sx}", (0.06, 0.14, 0.06), loc=(sx * 2.64, -1.55, -0.10), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            add_box(f"TailFin_{sx}", (0.09, 0.96, 0.72), loc=(sx * 0.78, -1.36, 0.42), rot=(math.radians(-18), sx * math.radians(26), 0), mat=m_hull, bevel=0.01, outline=ol * 0.68)
+            build_turbine_nozzle(f"Thruster_{sx}", (sx * 0.68, -2.02, 0.0), 0.23, 0.72, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 3:
+        # T3: MK-III FRONTIER FRIGATE — Aggressive FORWARD-SWEPT Predator Wing Strike Frigate!
+        body = [
+            (-1.95, oct_section(0.64, 0.30, 0.24)),
+            (-0.45, oct_section(0.82, 0.40, 0.28)),
+            (0.85, oct_section(0.68, 0.32, 0.24)),
+            (2.15, oct_section(0.32, 0.16, 0.12)),
+            (2.85, oct_section(0.08, 0.06, 0.05)),
+        ]
+        add_lofted_hull("FrigateHull", body, mat=m_hull, bevel=0.016, outline=ol)
+        add_box("DorsalKeel", (0.28, 2.35, 0.14), loc=(0, -0.05, 0.42), mat=m_trim, bevel=0.014, outline=ol * 0.68)
+        add_cockpit(0.85, w=0.30, l=0.72, z=0.36)
+        for sx in (-1, 1):
+            # FORWARD-SWEPT PREDATOR WINGS (tips sweep sharply FORWARD to +1.55!)
+            r1 = wing_chord(sx * 0.72, -0.20, -1.65, 0.0, 0.22)
+            t1 = wing_chord(sx * 2.48, 1.52, 0.28, -0.06, 0.08)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"FwdWing_{sx}", r1, t1, mat=m_sec, bevel=0.012, outline=ol * 0.86)
+            f1 = wing_chord(sx * 0.84, -0.45, -1.28, 0.11, 0.08)
+            f2 = wing_chord(sx * 2.15, 1.05, 0.25, 0.05, 0.05)
+            if sx < 0: f1, f2 = list(reversed(f1)), list(reversed(f2))
+            add_tapered_wing(f"FwdTrim_{sx}", f1, f2, mat=m_trim, bevel=0.008)
+            add_cylinder(f"FwdPod_{sx}", 0.14, 1.55, 12, loc=(sx * 2.48, 0.98, -0.04), rot=(math.radians(90), 0, 0), mat=m_dark, bevel=0.014, outline=ol * 0.70)
+            add_box(f"FwdGlow_{sx}", (0.06, 0.92, 0.06), loc=(sx * 2.48, 1.02, 0.10), mat=m_glow, bevel=0.006)
+            add_box(f"NavStrobe_{sx}", (0.07, 0.14, 0.07), loc=(sx * 2.62, 1.45, -0.02), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"Thruster_{sx}", (sx * 0.78, -2.08, 0.0), 0.24, 0.74, m_dark, m_trim, m_glow, ol)
+        build_turbine_nozzle("Thruster_Mid", (0.0, -2.14, 0.02), 0.26, 0.78, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 4:
+        # T4: MK-IV AEGIS DESTROYER — Heavy Twin-Hull Catamaran Armored Gun-Destroyer!
+        add_box("CentralBridgeDeck", (2.10, 1.85, 0.34), loc=(0, -0.35, 0.04), mat=m_sec, bevel=0.025, outline=ol * 0.82)
+        add_cylinder("CenterCoreRing", 0.44, 0.22, 18, loc=(0, -0.35, 0.26), mat=m_trim, bevel=0.018, outline=ol * 0.68)
+        add_cylinder("CenterCoreGlow", 0.28, 0.26, 18, loc=(0, -0.35, 0.28), mat=m_glow, bevel=0.01)
+        add_cockpit(0.18, w=0.34, l=0.68, z=0.22)
+        for sx in (-1, 1):
+            # Twin Massive Parallel Catamaran Hulls extending far forward!
+            cat = [
+                (-2.05, oct_section(0.46, 0.32, 0.26)),
+                (-0.45, oct_section(0.56, 0.38, 0.30)),
+                (1.20, oct_section(0.48, 0.32, 0.24)),
+                (2.45, oct_section(0.28, 0.18, 0.14)),
+                (2.95, oct_section(0.10, 0.08, 0.06)),
+            ]
+            add_lofted_hull(f"CatHull_{sx}", cat, loc=(sx * 1.18, 0, 0.02), mat=m_hull, bevel=0.018, outline=ol)
+            add_box(f"CatRail_{sx}", (0.14, 3.20, 0.10), loc=(sx * 1.18, 0.35, 0.38), mat=m_trim, bevel=0.012)
+            add_box(f"CatConduit_{sx}", (0.06, 2.15, 0.06), loc=(sx * 0.88, 0.55, 0.32), mat=m_glow, bevel=0.006)
+            # Outer stabilizer stub wings
+            r1 = wing_chord(sx * 1.58, -0.15, -1.62, 0.0, 0.20)
+            t1 = wing_chord(sx * 2.55, -0.78, -1.78, -0.10, 0.08)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"OutFin_{sx}", r1, t1, mat=m_dark, bevel=0.010, outline=ol * 0.78)
+            add_box(f"NavStrobe_{sx}", (0.07, 0.14, 0.07), loc=(sx * 2.56, -1.22, -0.08), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"Thruster_{sx}", (sx * 1.18, -2.18, 0.0), 0.30, 0.82, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.52, -1.62, -0.02), 0.19, 0.60, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 5:
+        # T5: MK-V VANGUARD CRUISER — Iconic Hammerhead Broad-Bow Command Cruiser with Starforge Core!
+        body = [
+            (-2.15, oct_section(0.72, 0.34, 0.26)),
+            (-0.75, oct_section(0.92, 0.42, 0.30)),
+            (0.65, oct_section(0.66, 0.34, 0.24)),
+            (1.85, oct_section(0.58, 0.30, 0.22)),
+            (2.55, oct_section(0.46, 0.22, 0.18)),
+        ]
+        add_lofted_hull("CruiserSpine", body, mat=m_hull, bevel=0.018, outline=ol)
+        # Wide Armored Hammerhead Bow T-Prow
+        add_box("HammerBow", (2.85, 0.82, 0.32), loc=(0, 2.08, 0.02), mat=m_hull, bevel=0.032, outline=ol * 0.88)
+        add_box("HammerTrim", (2.68, 0.34, 0.38), loc=(0, 2.28, 0.04), mat=m_trim, bevel=0.022, outline=ol * 0.72)
+        add_box("HammerGlow", (2.15, 0.10, 0.12), loc=(0, 2.52, 0.04), mat=m_glow, bevel=0.008)
+        # Central Starforge Reactor Ring
+        add_cylinder("ReactorCollar", 0.62, 0.22, 24, loc=(0, -0.35, 0.40), mat=m_trim, bevel=0.02, outline=ol * 0.72)
+        add_cylinder("ReactorCore", 0.42, 0.26, 24, loc=(0, -0.35, 0.43), mat=m_glow, bevel=0.014)
+        add_cockpit(0.92, w=0.34, l=0.72, z=0.34)
+        for sx in (-1, 1):
+            r1 = wing_chord(sx * 0.82, 0.35, -1.78, 0.0, 0.26)
+            t1 = wing_chord(sx * 2.52, -0.65, -2.02, -0.10, 0.10)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"CruiserFlank_{sx}", r1, t1, mat=m_sec, bevel=0.012, outline=ol * 0.84)
+            add_box(f"HammerPod_{sx}", (0.36, 0.96, 0.36), loc=(sx * 1.48, 2.02, 0.02), mat=m_dark, bevel=0.02, outline=ol * 0.74)
+            add_box(f"NavStrobe_{sx}", (0.08, 0.14, 0.08), loc=(sx * 1.68, 2.25, 0.06), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"Thruster_{sx}", (sx * 1.05, -2.22, 0.0), 0.28, 0.84, m_dark, m_trim, m_glow, ol)
+        build_turbine_nozzle("Thruster_Mid", (0.0, -2.28, 0.02), 0.32, 0.86, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 6:
+        # T6: MK-VI HORIZON BATTLECRUISER — Massive Double-Delta Blade Assault Battlecruiser!
+        body = [
+            (-2.22, oct_section(0.86, 0.38, 0.28)),
+            (-0.55, oct_section(1.06, 0.46, 0.32)),
+            (0.95, oct_section(0.82, 0.36, 0.26)),
+            (2.25, oct_section(0.42, 0.20, 0.15)),
+            (3.10, oct_section(0.10, 0.07, 0.05)),
+        ]
+        add_lofted_hull("BCFuselage", body, mat=m_hull, bevel=0.018, outline=ol)
+        add_cylinder("ReactorCollar", 0.56, 0.20, 24, loc=(0, -0.45, 0.46), mat=m_trim, bevel=0.02, outline=ol * 0.70)
+        add_cylinder("ReactorCore", 0.38, 0.24, 24, loc=(0, -0.45, 0.49), mat=m_glow, bevel=0.012)
+        add_cockpit(1.05, w=0.34, l=0.78, z=0.36)
+        for sx in (-1, 1):
+            # Huge Broad Delta Main Wing + Secondary Upper Step-Delta Armor Wing
+            r1 = wing_chord(sx * 0.88, 1.35, -1.95, -0.02, 0.28)
+            t1 = wing_chord(sx * 2.86, -0.95, -2.18, -0.14, 0.09)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"DeltaMain_{sx}", r1, t1, mat=m_sec, bevel=0.012, outline=ol * 0.88)
+            r2 = wing_chord(sx * 0.78, 0.65, -1.55, 0.18, 0.14)
+            t2 = wing_chord(sx * 2.10, -0.58, -1.78, 0.08, 0.08)
+            if sx < 0: r2, t2 = list(reversed(r2)), list(reversed(t2))
+            add_tapered_wing(f"DeltaUpper_{sx}", r2, t2, mat=m_trim, bevel=0.010, outline=ol * 0.68)
+            add_box(f"Sponson_{sx}", (0.44, 2.05, 0.34), loc=(sx * 1.56, -0.42, 0.10), mat=m_dark, bevel=0.022, outline=ol * 0.76)
+            add_box(f"SponsonGlow_{sx}", (0.08, 1.55, 0.06), loc=(sx * 1.56, -0.35, 0.29), mat=m_glow, bevel=0.006)
+            add_box(f"NavStrobe_{sx}", (0.07, 0.16, 0.07), loc=(sx * 2.86, -1.55, -0.10), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"ThrusterOut_{sx}", (sx * 1.56, -2.26, 0.0), 0.27, 0.82, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.68, -2.32, 0.02), 0.26, 0.80, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 7:
+        # T7: MK-VII BASTION CARRIER — Wide Twin-Runway Capital Fleet Carrier!
+        body = [
+            (-2.30, oct_section(0.95, 0.40, 0.30)),
+            (0.00, oct_section(1.12, 0.44, 0.32)),
+            (1.95, oct_section(0.86, 0.34, 0.26)),
+            (2.75, oct_section(0.54, 0.22, 0.18)),
+        ]
+        add_lofted_hull("CarrierCore", body, mat=m_hull, bevel=0.020, outline=ol)
+        # Elevated Stern Command Island Tower
+        add_box("CommandTower", (0.78, 1.05, 0.56), loc=(0, -1.42, 0.52), mat=m_sec, bevel=0.025, outline=ol * 0.78)
+        add_box("TowerVisor", (0.62, 0.14, 0.14), loc=(0, -0.88, 0.66), mat=m_glow, bevel=0.01)
+        add_cockpit(1.48, w=0.38, l=0.72, z=0.34)
+        for sx in (-1, 1):
+            # Massive Port & Starboard Glowing Flight Deck Runways!
+            add_box(f"FlightDeck_{sx}", (1.12, 4.15, 0.32), loc=(sx * 1.72, 0.12, 0.04), mat=m_sec, bevel=0.028, outline=ol * 0.88)
+            add_box(f"DeckTrimOuter_{sx}", (0.18, 4.22, 0.36), loc=(sx * 2.28, 0.12, 0.06), mat=m_trim, bevel=0.018, outline=ol * 0.70)
+            add_box(f"RunwayStrip_{sx}", (0.14, 3.65, 0.06), loc=(sx * 1.72, 0.12, 0.22), mat=m_glow, bevel=0.008)
+            for ry in (-1.2, -0.4, 0.4, 1.2):
+                add_box(f"DeckBar_{sx}_{ry}", (0.68, 0.09, 0.05), loc=(sx * 1.72, ry, 0.22), mat=m_trim, bevel=0.005)
+            add_box(f"NavStrobe_{sx}", (0.08, 0.18, 0.08), loc=(sx * 2.40, 2.15, 0.08), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"ThrusterOut_{sx}", (sx * 1.72, -2.18, 0.02), 0.32, 0.86, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.66, -2.38, 0.02), 0.28, 0.82, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 8:
+        # T8: MK-VIII APEX DREADNOUGHT — Fearsome Tri-Prong Obsidian Trident Siege Dreadnought!
+        body = [
+            (-2.35, oct_section(0.92, 0.42, 0.30)),
+            (-0.35, oct_section(1.16, 0.50, 0.34)),
+            (1.15, oct_section(0.82, 0.36, 0.26)),
+            (2.85, oct_section(0.26, 0.14, 0.10)),
+            (3.48, oct_section(0.06, 0.05, 0.04)),
+        ]
+        add_lofted_hull("TridentCenter", body, mat=m_hull, bevel=0.018, outline=ol)
+        add_box("CenterLanceGlow", (0.10, 2.35, 0.08), loc=(0, 1.55, 0.34), mat=m_glow, bevel=0.006)
+        add_cylinder("DreadCore", 0.56, 0.26, 20, loc=(0, -0.58, 0.50), mat=m_glow, bevel=0.014)
+        add_cockpit(0.45, w=0.36, l=0.80, z=0.44)
+        for sx in (-1, 1):
+            # Twin Massive Outer Trident Siege Prongs jutting past the bow!
+            prong = [
+                (-1.95, oct_section(0.42, 0.30, 0.24)),
+                (-0.20, oct_section(0.54, 0.36, 0.28)),
+                (1.65, oct_section(0.38, 0.24, 0.18)),
+                (3.15, oct_section(0.10, 0.08, 0.06)),
+            ]
+            add_lofted_hull(f"TridentProng_{sx}", prong, loc=(sx * 1.65, 0, 0.00), mat=m_sec, bevel=0.016, outline=ol * 0.88)
+            add_box(f"ProngEdge_{sx}", (0.14, 3.85, 0.14), loc=(sx * 1.65, 0.65, 0.34), mat=m_trim, bevel=0.012)
+            add_box(f"ProngGlow_{sx}", (0.07, 2.45, 0.07), loc=(sx * 1.38, 0.95, 0.24), mat=m_glow, bevel=0.006)
+            # Swept armored dagger wings
+            r1 = wing_chord(sx * 1.85, 0.25, -1.85, 0.0, 0.22)
+            t1 = wing_chord(sx * 3.12, -1.15, -2.28, -0.14, 0.08)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"DreadWing_{sx}", r1, t1, mat=m_dark, bevel=0.010, outline=ol * 0.82)
+            add_box(f"NavStrobe_{sx}", (0.08, 0.16, 0.08), loc=(sx * 3.14, -1.68, -0.10), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"ThrusterOut_{sx}", (sx * 1.65, -2.18, 0.0), 0.32, 0.88, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.64, -2.42, 0.02), 0.28, 0.84, m_dark, m_trim, m_glow, ol)
+
+    elif tier == 9:
+        # T9: MK-IX CELESTIAL TITAN — Majestic Orbital-Halo Ring-Cruiser Titan!
+        body = [
+            (-2.30, oct_section(0.84, 0.38, 0.28)),
+            (-0.20, oct_section(1.08, 0.48, 0.34)),
+            (1.35, oct_section(0.76, 0.34, 0.24)),
+            (2.85, oct_section(0.32, 0.16, 0.12)),
+            (3.45, oct_section(0.08, 0.06, 0.04)),
+        ]
+        add_lofted_hull("TitanHull", body, mat=m_hull, bevel=0.018, outline=ol)
+        add_cockpit(0.95, w=0.36, l=0.82, z=0.42)
+        # Massive Stabilized Golden-Violet Orbital Gravity Halo Ring!
+        bpy.ops.mesh.primitive_torus_add(major_radius=2.68, minor_radius=0.16, major_segments=56, minor_segments=14, location=(0, -0.15, -0.06))
+        h_out = bpy.context.active_object
+        h_out.data.materials.append(m_trim)
+        add_toon_outline(h_out, ol * 0.78)
+        bpy.ops.mesh.primitive_torus_add(major_radius=2.42, minor_radius=0.08, major_segments=56, minor_segments=12, location=(0, -0.15, -0.02))
         bpy.context.active_object.data.materials.append(m_glow)
+        # 4 Diagonal Ring Pylons (angled X-chevron, NOT a cross!)
+        for ang in (38, 142, 218, 322):
+            rad = math.radians(ang)
+            add_box(f"HaloPylon_{ang}", (0.28, 1.55, 0.22), loc=(math.cos(rad) * 1.58, -0.15 + math.sin(rad) * 1.58, -0.04), rot=(0, 0, rad - math.radians(90)), mat=m_sec, bevel=0.018, outline=ol * 0.70)
+            add_box(f"HaloNode_{ang}", (0.34, 0.34, 0.32), loc=(math.cos(rad) * 2.68, -0.15 + math.sin(rad) * 2.68, -0.02), mat=m_dark, bevel=0.02, outline=ol * 0.65)
+        add_cylinder("TitanCore", 0.58, 0.28, 24, loc=(0, -0.42, 0.48), mat=m_glow, bevel=0.014)
+        for sx in (-1, 1):
+            build_turbine_nozzle(f"ThrusterOut_{sx}", (sx * 1.25, -2.28, 0.0), 0.28, 0.86, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.52, -2.42, 0.02), 0.28, 0.86, m_dark, m_trim, m_glow, ol)
 
-    # 7. SCULPTED TURBINE AFTERBURNER ENGINE BANK
-    if tier <= 3:
-        eng_specs = [(-(fuse_w + 0.26), 0.22, 0.68), (fuse_w + 0.26, 0.22, 0.68)]
-    elif tier <= 6:
-        eng_specs = [(-(fuse_w + 0.26), 0.23, 0.72), (0.0, 0.26, 0.78), (fuse_w + 0.26, 0.23, 0.72)]
     else:
-        eng_specs = [(-(wing_span * 0.72), 0.22, 0.72), (-(fuse_w + 0.26), 0.25, 0.78), (fuse_w + 0.26, 0.25, 0.78), (wing_span * 0.72, 0.22, 0.72)]
-    for i, (ex, er, elen) in enumerate(eng_specs):
-        build_turbine_nozzle(f"Thruster_{i}", (ex, tail_y - 0.12, 0.0), er, elen, m_dark, m_trim, m_glow, ol)
+        # T10: MK-X SOVEREIGN ARK — Supreme Crowned Multi-Wing Galactic Flagship!
+        body = [
+            (-2.45, oct_section(1.02, 0.44, 0.32)),
+            (-0.35, oct_section(1.24, 0.54, 0.36)),
+            (1.15, oct_section(0.92, 0.40, 0.28)),
+            (2.75, oct_section(0.42, 0.20, 0.14)),
+            (3.62, oct_section(0.08, 0.06, 0.04)),
+        ]
+        add_lofted_hull("SovereignSpine", body, mat=m_hull, bevel=0.018, outline=ol)
+        add_box("SovereignCrown", (0.86, 1.32, 0.36), loc=(0, -0.95, 0.58), mat=m_trim, bevel=0.024, outline=ol * 0.72)
+        add_cylinder("SovereignCore", 0.62, 0.30, 28, loc=(0, -0.20, 0.54), mat=m_glow, bevel=0.015)
+        add_cockpit(1.25, w=0.38, l=0.88, z=0.40)
+        # Double Concentric Sovereign Halo Rings
+        bpy.ops.mesh.primitive_torus_add(major_radius=2.92, minor_radius=0.12, major_segments=60, minor_segments=14, location=(0, -0.25, -0.18))
+        h1 = bpy.context.active_object
+        h1.data.materials.append(m_trim)
+        add_toon_outline(h1, ol * 0.72)
+        bpy.ops.mesh.primitive_torus_add(major_radius=2.66, minor_radius=0.065, major_segments=60, minor_segments=12, location=(0, -0.25, -0.12))
+        bpy.context.active_object.data.materials.append(m_glow)
+        for sx in (-1, 1):
+            # Twin-Tier Swept Sovereign Capital Wings + Forward Imperial Lances!
+            r1 = wing_chord(sx * 0.98, 1.10, -1.95, 0.00, 0.28)
+            t1 = wing_chord(sx * 3.32, -0.55, -2.25, -0.14, 0.09)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"SovWingLower_{sx}", r1, t1, mat=m_sec, bevel=0.012, outline=ol * 0.88)
+            r2 = wing_chord(sx * 0.92, 0.52, -1.45, 0.22, 0.16)
+            t2 = wing_chord(sx * 2.68, 0.72, -0.68, 0.10, 0.08)
+            if sx < 0: r2, t2 = list(reversed(r2)), list(reversed(t2))
+            add_tapered_wing(f"SovWingUpper_{sx}", r2, t2, mat=m_trim, bevel=0.010, outline=ol * 0.74)
+            # Twin Forward Sovereign Golden Lances
+            lance = [
+                (0.25, oct_section(0.28, 0.22, 0.18)),
+                (1.95, oct_section(0.22, 0.18, 0.14)),
+                (3.25, oct_section(0.08, 0.07, 0.06)),
+            ]
+            add_lofted_hull(f"SovLance_{sx}", lance, loc=(sx * 1.18, 0, 0.04), mat=m_trim, bevel=0.012, outline=ol * 0.76)
+            add_box(f"SovLanceGlow_{sx}", (0.06, 2.25, 0.06), loc=(sx * 1.18, 1.55, 0.26), mat=m_glow, bevel=0.006)
+            add_box(f"NavStrobe_{sx}", (0.08, 0.18, 0.08), loc=(sx * 3.35, -1.42, -0.12), mat=m_port_nav if sx < 0 else m_stbd_nav, bevel=0.005)
+            build_turbine_nozzle(f"ThrusterOut_{sx}", (sx * 1.88, -2.28, -0.02), 0.28, 0.86, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterMid_{sx}", (sx * 1.10, -2.44, 0.00), 0.30, 0.90, m_dark, m_trim, m_glow, ol)
+            build_turbine_nozzle(f"ThrusterIn_{sx}", (sx * 0.44, -2.54, 0.02), 0.26, 0.86, m_dark, m_trim, m_glow, ol)
 
     for obj in list(bpy.context.scene.objects):
         if obj.type == 'MESH':

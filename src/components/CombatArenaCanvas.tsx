@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { HULL_TIERS, moduleVisualTier, SHIP_MODULES } from '../data/shipEvolution';
+import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
+import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ENEMY_MAP, SECTORS } from '../data/combat';
 
 interface Projectile {
@@ -310,9 +311,33 @@ export const CombatArenaCanvas: React.FC = () => {
         ctx.restore();
       }
 
-      // 5. Draw Player Flagship + ALL Modular Attachments
+      if (st.screenShakeUntil > Date.now()) {
+        screenShake = Math.max(screenShake, 10);
+      }
+
+      // 4.5 Boss Phase II / III Warning Telegraph Beam (builds tension right before heavy boss strike!)
+      if (enemy && enemy.isBoss && st.activeCombat && respawnTimer <= 0 && st.activeCombat.enemyPhaseIndex >= 1) {
+        const chargeFrac = st.activeCombat.enemyAttackElapsed / Math.max(0.1, st.activeCombat.enemyAttackInterval);
+        if (chargeFrac > 0.68) {
+          const warnAlpha = Math.min(0.85, (chargeFrac - 0.68) / 0.32) * (0.6 + 0.4 * Math.sin(t * 28));
+          ctx.save();
+          ctx.strokeStyle = st.activeCombat.enemyPhaseIndex >= 2 ? `rgba(244, 63, 94, ${warnAlpha.toFixed(2)})` : `rgba(246, 196, 69, ${warnAlpha.toFixed(2)})`;
+          ctx.lineWidth = st.activeCombat.enemyPhaseIndex >= 2 ? 5 : 3;
+          ctx.setLineDash([10, 6]);
+          ctx.beginPath();
+          ctx.moveTo(enemyX, enemyY + 38);
+          ctx.lineTo(shipX, shipY - 20);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+      }
+
+      // 5. Draw Player Flagship (EXACT Built Silhouette + Live Paint Coating + ALL 14 Equipped 3D Parts!)
       const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
       const hullImg = getIm(hullDef.asset);
+      const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
+      const visualTiers = st.getEffectiveModuleVisualTiers();
       const sSize = 158;
       ctx.save();
       ctx.translate(shipX, shipY);
@@ -322,7 +347,7 @@ export const CombatArenaCanvas: React.FC = () => {
       const fl = 36 + Math.sin(t * 38) * 10 + st.ship.hullTier * 2.5;
       const fg = ctx.createLinearGradient(0, sSize * 0.22, 0, sSize * 0.22 + fl);
       fg.addColorStop(0, '#ffffff');
-      fg.addColorStop(0.4, '#38bdf8');
+      fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
       fg.addColorStop(1, 'rgba(56,189,248,0)');
       ctx.fillStyle = fg;
       ctx.beginPath();
@@ -330,16 +355,18 @@ export const CombatArenaCanvas: React.FC = () => {
       ctx.fill();
 
       if (hullImg) {
-        ctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
+        ctx.save();
+        if (paintDef && paintDef.canvasFilter !== 'none') ctx.filter = paintDef.canvasFilter;
+        ctx.shadowColor = `${paintDef?.accentSwatch ?? '#38bdf8'}88`;
         ctx.shadowBlur = 20;
         ctx.drawImage(hullImg, -sSize / 2, -sSize / 2, sSize, sSize);
-        ctx.shadowBlur = 0;
+        ctx.restore();
       }
-      const modFit = Math.min(1, (0.58 + (st.ship.hullTier - 1) * 0.048) * 1.12);
+      const modFit = Math.min(1, (0.66 + (st.ship.hullTier - 1) * 0.038) * 1.06);
       ctx.save();
       ctx.scale(modFit, modFit);
       for (const m of SHIP_MODULES) {
-        const vt = moduleVisualTier(st.ship.modules[m.family] ?? 0);
+        const vt = visualTiers[m.family] ?? 0;
         if (vt > 0) {
           const mImg = getIm(`assets/baked/ship/mod_${m.family}_${vt}.png`);
           if (mImg) ctx.drawImage(mImg, -sSize / 2, -sSize / 2, sSize, sSize);

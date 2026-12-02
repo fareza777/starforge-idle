@@ -37,6 +37,9 @@ export const CombatView: React.FC = () => {
   const setEquippedRepairItem = useGameStore((s) => s.setEquippedRepairItem);
   const setAutoRepairThreshold = useGameStore((s) => s.setAutoRepairThreshold);
   const manualRepair = useGameStore((s) => s.manualRepair);
+  const overdriveCharge = useGameStore((s) => s.overdriveCharge);
+  const triggerCombatOverdrive = useGameStore((s) => s.triggerCombatOverdrive);
+  const triggerShieldSurge = useGameStore((s) => s.triggerShieldSurge);
 
   const sector = SECTORS.find((s) => s.id === selectedSectorId) ?? SECTORS[0];
   const shipStats = getShipComputedStats();
@@ -404,7 +407,24 @@ export const CombatView: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+          <button
+            className="baked-btn baked-btn-gold"
+            disabled={!activeCombat || activeCombat.respawnTimer > 0 || overdriveCharge < 100}
+            onClick={triggerCombatOverdrive}
+            title="Fire a devastating 3.6× Overdrive Barrage salvo!"
+            style={{ boxShadow: overdriveCharge >= 100 && activeCombat ? '0 0 16px rgba(246,196,69,0.55)' : undefined }}
+          >
+            <Zap size={14} /> {overdriveCharge >= 100 ? 'OVERDRIVE 3.6×!' : `Overdrive ${Math.floor(overdriveCharge)}%`}
+          </button>
+          <button
+            className="baked-btn baked-btn-primary"
+            disabled={overdriveCharge < 50}
+            onClick={triggerShieldSurge}
+            title="Spend 50% Overdrive to restore +45% Max Shield immediately!"
+          >
+            <Shield size={14} /> Surge
+          </button>
           <button className="baked-btn baked-btn-gold" disabled={!activeCombat} onClick={togglePauseCombat}>
             {activeCombat?.paused ? <Play size={14} /> : <Pause size={14} />} {activeCombat?.paused ? 'Resume' : 'Pause'} <span className="keycap">SPACE</span>
           </button>

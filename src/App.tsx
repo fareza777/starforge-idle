@@ -12,6 +12,7 @@ import { StarMapView } from './views/StarMapView';
 import { CombatView } from './views/CombatView';
 import { ShipyardView } from './views/ShipyardView';
 import { QuestsView } from './views/QuestsView';
+import { AscensionView, CodexView } from './views/CodexAndAscensionViews';
 import {
   AchievementsView,
   CargoView,
@@ -90,6 +91,8 @@ export function App() {
           {activeView === 'cargo' && <CargoView />}
           {activeView === 'market' && <MarketView />}
           {activeView === 'achievements' && <AchievementsView />}
+          {activeView === 'codex' && <CodexView />}
+          {activeView === 'ascension' && <AscensionView />}
           {activeView === 'settings' && <SettingsView />}
         </main>
       </div>

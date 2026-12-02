@@ -511,6 +511,15 @@ html, body, #root {
   overflow: hidden;
 }
 
+.shipyard-builder-grid {
+  display: grid;
+  grid-template-columns: 1.02fr 1.18fr;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  overflow: hidden;
+}
+
 @media (max-width: 1220px) {
   .top-nav-sub,
   .top-util-label,
@@ -525,12 +534,16 @@ html, body, #root {
   }
 
   .top-nav-btn {
-    padding: 5px 8px !important;
-    gap: 5px !important;
+    padding: 4px 6px !important;
+    gap: 4px !important;
   }
 
   .top-nav-label {
-    font-size: 12.5px !important;
+    font-size: 11.5px !important;
+  }
+
+  .top-util-btn {
+    padding: 5px 6px !important;
   }
 
   .top-view-title {
@@ -544,6 +557,13 @@ html, body, #root {
   .starmap-grid {
     grid-template-columns: 1fr;
     grid-template-rows: 330px minmax(260px, 1fr);
+    overflow-y: auto;
+    padding: 10px;
+  }
+
+  .shipyard-builder-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 445px minmax(360px, 1fr);
     overflow-y: auto;
     padding: 10px;
   }

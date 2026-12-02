@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { HULL_TIERS, moduleVisualTier, SHIP_MODULES } from '../data/shipEvolution';
+import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
+import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { SKILL_MAP } from '../data/skills';
 
 interface Particle {
@@ -940,17 +941,22 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         ctx.fill();
       }
 
+      const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
+      const visualTiers = st.getEffectiveModuleVisualTiers();
+
       if (hullImg) {
-        ctx.shadowColor = `${accent}66`;
+        ctx.save();
+        if (paintDef && paintDef.canvasFilter !== 'none') ctx.filter = paintDef.canvasFilter;
+        ctx.shadowColor = `${paintDef?.accentSwatch ?? accent}66`;
         ctx.shadowBlur = 16;
         ctx.drawImage(hullImg, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
-        ctx.shadowBlur = 0;
+        ctx.restore();
       }
 
-      const modScale = Math.min(1, hullVisualRatio * 0.94);
+      const modScale = Math.min(1, hullVisualRatio * 0.96);
       ctx.scale(modScale, modScale);
       for (const m of SHIP_MODULES) {
-        const vt = moduleVisualTier(st.ship.modules[m.family] ?? 0);
+        const vt = visualTiers[m.family] ?? 0;
         if (vt > 0) {
           const mImg = loadImg(`assets/baked/ship/mod_${m.family}_${vt}.png`);
           if (mImg) ctx.drawImage(mImg, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
