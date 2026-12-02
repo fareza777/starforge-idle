@@ -13,8 +13,8 @@ export const RareDropBanner: React.FC = () => {
     if (!banner || !cardRef.current) return;
     gsap.fromTo(
       cardRef.current,
-      { y: -42, scale: 0.84, opacity: 0 },
-      { y: 0, scale: 1, opacity: 1, duration: 0.48, ease: 'back.out(1.6)' }
+      { y: 36, scale: 0.90, opacity: 0 },
+      { y: 0, scale: 1, opacity: 1, duration: 0.42, ease: 'back.out(1.5)' }
     );
   }, [banner?.id]);
 
@@ -31,7 +31,7 @@ export const RareDropBanner: React.FC = () => {
     <div
       style={{
         position: 'fixed',
-        top: 72,
+        bottom: 54,
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 60,
@@ -96,7 +96,7 @@ export const RareDropBanner: React.FC = () => {
           >
             +{banner.qty} {banner.title}
           </div>
-          <div style={{ fontSize: 11, color: '#cbd5e1', opacity: 0.86 }}>{banner.subtitle}</div>
+            <div style={{ fontSize: 12.5, color: '#cbd5e1', opacity: 0.92 }}>{banner.subtitle}</div>
         </div>
         <X size={15} color="#94a3b8" />
       </div>

@@ -18,6 +18,7 @@ export const BottomTelemetryBar: React.FC = () => {
   const inventory = useGameStore((s) => s.inventory);
   const telemetry = useGameStore((s) => s.telemetry);
   const lootPopups = useGameStore((s) => s.lootPopups);
+  const hasRareBanner = useGameStore((s) => Boolean(s.rareDropBanner));
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
 
@@ -81,31 +82,38 @@ export const BottomTelemetryBar: React.FC = () => {
 
   return (
     <>
-      {/* Top-Right Transient Toast Stack (Never obscures buttons) */}
+      {/* Bottom-Center Non-Blocking Toast Lane (Never overlaps Top Nav, Star-Map Dossier, or Mini-HUD!) */}
       <div
         style={{
           position: 'fixed',
-          right: 14,
-          top: 76,
+          left: '50%',
+          bottom: hasRareBanner ? 148 : 54,
+          transform: 'translateX(-50%)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 5,
-          zIndex: 45,
+          alignItems: 'center',
+          gap: 6,
+          zIndex: 55,
           pointerEvents: 'none',
+          maxWidth: 'min(540px, 86vw)',
+          transition: 'bottom 0.2s ease',
         }}
       >
         {lootPopups.map((p) => (
           <div
             key={p.id}
             style={{
-              padding: '6px 14px',
-              borderRadius: 7,
-              background: 'rgba(13, 21, 36, 0.94)',
+              padding: '7px 16px',
+              borderRadius: 99,
+              background: 'rgba(8, 15, 29, 0.94)',
+              backdropFilter: 'blur(12px)',
               border: `1.5px solid ${p.color}`,
               color: '#ffffff',
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: 700,
-              boxShadow: '0 6px 18px rgba(0,0,0,0.55)',
+              boxShadow: `0 6px 20px rgba(0,0,0,0.65), 0 0 14px ${p.color}33`,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
             }}
           >
             <span style={{ color: p.color }}>{p.text}</span>

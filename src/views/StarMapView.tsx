@@ -718,19 +718,21 @@ export const StarMapView: React.FC = () => {
               className="font-display"
               style={{
                 position: 'absolute',
-                top: 10,
+                bottom: 10,
                 left: '50%',
                 transform: 'translateX(-50%)',
                 zIndex: 10,
-                padding: '5px 16px',
+                padding: '6px 18px',
+                borderRadius: 99,
                 background: 'rgba(6, 20, 38, 0.94)',
                 border: '1.5px solid #22d3ee',
                 color: '#67e8f9',
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: 800,
                 letterSpacing: '0.07em',
                 boxShadow: '0 0 22px rgba(34, 211, 238, 0.50)',
                 whiteSpace: 'nowrap',
+                pointerEvents: 'none',
               }}
             >
               {warpBanner}
