@@ -31,6 +31,7 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const shipGroupRef = useRef<THREE.Group | null>(null);
+  const shieldMeshRef = useRef<THREE.Group | null>(null);
   const flashLightRef = useRef<THREE.PointLight | null>(null);
   const sparkVelRef = useRef<{ pts: THREE.Points; vels: Float32Array; age: number } | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -55,7 +56,7 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
       0.1,
       100
     );
-    camera.position.set(0, 4.7, 5.9);
+    camera.position.set(0, 4.2, 5.5);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -94,28 +95,96 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
     scene.add(flashLight);
     flashLightRef.current = flashLight;
 
-    // Holographic Drydock Platform Grid & Rotating Rings
-    const grid = new THREE.PolarGridHelper(4.8, 12, 5, 64, 0x38bdf8, 0x1e293b);
-    grid.position.y = -1.15;
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.34;
-    scene.add(grid);
-
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(2.65, 2.74, 64),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.30 })
+    // Sleek AAA Dark-Obsidian Hexagonal Orbital Drydock Pedestal (hollow neon edge trim, ZERO solid blue face or messy circles!)
+    const padGroup = new THREE.Group();
+    padGroup.position.y = -1.95;
+    const padBaseGeo = new THREE.CylinderGeometry(2.9, 3.25, 0.22, 6);
+    const padBase = new THREE.Mesh(
+      padBaseGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0x060b16,
+        metalness: 0.35,
+        roughness: 0.72,
+        transparent: true,
+        opacity: 0.78,
+      })
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -1.14;
-    scene.add(ring);
+    padGroup.add(padBase);
 
-    const ring2 = new THREE.Mesh(
-      new THREE.RingGeometry(3.25, 3.30, 64),
-      new THREE.MeshBasicMaterial({ color: 0xf6c445, side: THREE.DoubleSide, transparent: true, opacity: 0.20 })
+    const padOuterEdge = new THREE.LineSegments(
+      new THREE.EdgesGeometry(padBaseGeo, 20),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.46 })
     );
-    ring2.rotation.x = -Math.PI / 2;
-    ring2.position.y = -1.13;
-    scene.add(ring2);
+    padGroup.add(padOuterEdge);
+
+    const padInnerEdge = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.CylinderGeometry(2.1, 2.1, 0.02, 6), 20),
+      new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.24 })
+    );
+    padInnerEdge.position.y = 0.12;
+    padGroup.add(padInnerEdge);
+
+    // 6 Subtle Corner Docking Beacon Nodes on the Hex Pad
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * Math.PI) / 3;
+      const beacon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.08, 0.12),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0xf6c445, transparent: true, opacity: 0.72 })
+      );
+      beacon.position.set(Math.cos(ang) * 2.72, 0.15, Math.sin(ang) * 2.72);
+      beacon.rotation.y = -ang + Math.PI / 2;
+      padGroup.add(beacon);
+    }
+    scene.add(padGroup);
+
+    // Ambient Deep-Space Floating Starfield Dust (adds lush depth behind flagship)
+    const starCount = 120;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 6.5 + Math.random() * 14;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.5) * Math.PI;
+      starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
+      starPos[i * 3 + 1] = Math.sin(phi) * r * 0.7;
+      starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starPts = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.08, transparent: true, opacity: 0.55 })
+    );
+    scene.add(starPts);
+
+    // Real 3D Geodesic Faceted Energy Shield Dome (visible ONLY when a Shield part is mounted!)
+    const shieldGroup = new THREE.Group();
+    shieldGroup.visible = false;
+    const domeGeo = new THREE.IcosahedronGeometry(2.65, 2);
+    const domeShell = new THREE.Mesh(
+      domeGeo,
+      new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        roughness: 0.12,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.075,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      })
+    );
+    domeShell.scale.set(1.06, 0.58, 1.24);
+    shieldGroup.add(domeShell);
+
+    const domeWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(domeGeo, 1),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending })
+    );
+    domeWire.scale.set(1.065, 0.585, 1.245);
+    shieldGroup.add(domeWire);
+    scene.add(shieldGroup);
+    shieldMeshRef.current = shieldGroup;
 
     // Subtle Plasma Engine Exhaust Glow Particles drifting behind stern (+Z in glTF Y-up)
     const exhaustCount = 65;
@@ -193,8 +262,11 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
         sp.needsUpdate = true;
       }
 
-      ring.rotation.z = t * 0.14;
-      ring2.rotation.z = -t * 0.09;
+      padGroup.rotation.y = t * 0.08;
+      if (shieldMeshRef.current && shieldMeshRef.current.visible) {
+        shieldMeshRef.current.position.y = Math.sin(t * 1.8) * 0.08;
+        shieldMeshRef.current.rotation.y = -t * 0.22;
+      }
       controls.update();
       renderer.render(scene, camera);
     };
@@ -276,6 +348,15 @@ export const Hangar3DViewer: React.FC<Hangar3DViewerProps> = ({
         wrapper.add(s);
       });
       shipGroupRef.current.add(wrapper);
+      if (shieldMeshRef.current) {
+        const shdTier = Math.min(3, Math.max(0, safeTiers.shield ?? 0));
+        shieldMeshRef.current.visible = shdTier > 0;
+        const shdCol = shdTier >= 3 ? 0xf6c445 : shdTier === 2 ? 0x34d399 : 0x38bdf8;
+        shieldMeshRef.current.traverse((obj) => {
+          const mat = (obj as THREE.Mesh).material as THREE.MeshPhysicalMaterial | THREE.LineBasicMaterial | undefined;
+          if (mat && 'color' in mat) mat.color.setHex(shdCol);
+        });
+      }
       setLoadingCount(0);
 
       // Assembly pop + Welding Spark Burst VFX!

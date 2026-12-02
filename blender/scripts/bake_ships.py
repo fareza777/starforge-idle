@@ -537,12 +537,22 @@ def build_modular_attachment(family: str, level: int):
                 add_cone(f"Tip_{sx}_{r}", radius1=0.052, radius2=0.01, depth=0.22, vertices=8, loc=(px + sx * (-0.07 + r * 0.055), 0.26 + level * 0.06, 0.22), rot=(math.radians(-90), 0, 0), mat=m_glow, bevel=0.004)
 
     elif family == "shield":
-        m_arc = make_pbr_material("ShieldArc", (*srgb_lin(*tier_glow), 1.0), metallic=0.0, roughness=0.1, emission=(*srgb_lin(*tier_glow), 1.0), emission_strength=3.6, alpha=0.52)
-        bpy.ops.mesh.primitive_torus_add(major_radius=2.28 + level * 0.18, minor_radius=0.036 + level * 0.01, major_segments=48, minor_segments=12, location=(0, 0.05, 0.08))
-        bpy.context.active_object.data.materials.append(m_arc)
-        for angle_deg in (38, 142, 218, 322):
-            rad = math.radians(angle_deg)
-            add_cylinder(f"Emitter_{angle_deg}", radius=0.12 + level * 0.02, depth=0.16, vertices=6, loc=(math.cos(rad) * (1.28 + level * 0.08), math.sin(rad) * (1.28 + level * 0.08), 0.26), mat=m_glow, bevel=0.012, outline=ol * 0.65)
+        # 4 Sleek Hull-Mounted Armored Hex-Deflector Projector Pylons (ZERO ugly floating hula-hoop rings!)
+        pylon_locs = [
+            (-0.96, 0.72, 0.24, 18),
+            (0.96, 0.72, 0.24, -18),
+            (-1.08, -0.78, 0.24, -18),
+            (1.08, -0.78, 0.24, 18),
+        ]
+        for idx, (px, py, pz, yaw) in enumerate(pylon_locs):
+            scale_m = 1.0 + (level - 1) * 0.16
+            add_box(f"ShieldBase_{idx}", (0.22 * scale_m, 0.42 * scale_m, 0.16 * scale_m), loc=(px, py, pz), rot=(0, 0, math.radians(yaw)), mat=m_dark, bevel=0.018, outline=ol * 0.75)
+            add_box(f"ShieldFin_{idx}", (0.28 * scale_m, 0.24 * scale_m, 0.10 * scale_m), loc=(px, py, pz + 0.11 * scale_m), rot=(0, 0, math.radians(yaw)), mat=m_gold, bevel=0.014, outline=ol * 0.65)
+            add_cylinder(f"ShieldNode_{idx}", radius=0.095 * scale_m, depth=0.14 * scale_m, vertices=6, loc=(px, py, pz + 0.16 * scale_m), mat=m_glow, bevel=0.010)
+        if level >= 2:
+            # Central Dorsal Aegis Field Generator Core
+            add_cylinder("AegisHubBase", radius=0.22 + level * 0.03, depth=0.12, vertices=6, loc=(0, 0.12, 0.46), mat=m_gold, bevel=0.015, outline=ol * 0.70)
+            add_cylinder("AegisHubCore", radius=0.13 + level * 0.02, depth=0.16, vertices=6, loc=(0, 0.12, 0.50), mat=m_glow, bevel=0.010)
 
     elif family == "mining":
         for sx in (-1, 1):
