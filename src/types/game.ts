@@ -1,0 +1,227 @@
+export type SkillCategory = 'combat' | 'extraction' | 'fabrication' | 'science' | 'operations';
+
+export type SceneAnimKind =
+  | 'combat_fire'
+  | 'mining_laser'
+  | 'siphon_beam'
+  | 'salvage_claw'
+  | 'forge_arc'
+  | 'star_scan'
+  | 'probe_deploy'
+  | 'trade_warp'
+  | 'repair_nanites'
+  | 'quantum_pulse';
+
+export interface ResourceCost {
+  itemId: string;
+  qty: number;
+}
+
+export interface SkillActionDef {
+  id: string;
+  skillId: string;
+  name: string;
+  levelReq: number;
+  baseTime: number; // seconds
+  xp: number;
+  masteryXp: number;
+  creditsReward: number;
+  inputs?: ResourceCost[];
+  outputItemId?: string;
+  outputQty?: number;
+  bonusDropId?: string;
+  bonusDropChance?: number;
+  propAsset: string;
+  animKind: SceneAnimKind;
+  flavor: string;
+}
+
+export interface SkillUnlockReq {
+  type: 'starter' | 'skill_level' | 'sector_boss' | 'hull_tier';
+  skillId?: string;
+  level?: number;
+  sectorId?: number;
+  hullTier?: number;
+  label: string;
+}
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  shortName: string;
+  category: SkillCategory;
+  accent: string;
+  icon: string;
+  description: string;
+  propAsset: string;
+  animKind: SceneAnimKind;
+  unlockReq: SkillUnlockReq;
+  actions: SkillActionDef[];
+}
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  category: 'ore' | 'gas' | 'component' | 'ration' | 'blueprint' | 'artifact' | 'munition';
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+  sellValue: number;
+  healAmount?: number; // for repair/ration items
+  color: string;
+  description: string;
+}
+
+export interface EnemyDrop {
+  itemId: string;
+  minQty: number;
+  maxQty: number;
+  chance: number; // 0..1
+}
+
+export interface EnemyDef {
+  id: string;
+  sectorId: number;
+  orderIndex: number; // 0..5 regular, 6 = boss
+  isBoss: boolean;
+  name: string;
+  title: string;
+  level: number;
+  maxHp: number;
+  maxShield: number;
+  attackPower: number;
+  attackInterval: number; // seconds
+  defense: number;
+  xpReward: number;
+  creditsReward: number;
+  asset: string;
+  phases?: string[];
+  drops: EnemyDrop[];
+  weakness: CombatStyle;
+}
+
+export interface SectorDef {
+  id: number;
+  name: string;
+  subtitle: string;
+  dangerLevel: string;
+  nebulaColors: [string, string, string];
+  unlockHullBlueprint?: number;
+  enemies: EnemyDef[];
+}
+
+export type CombatStyle = 'kinetic' | 'energy' | 'ordnance' | 'drone';
+export type CombatStance = 'balanced' | 'overcharge' | 'defensive' | 'evasive';
+
+export type ShipModuleFamily =
+  | 'turret'
+  | 'missile'
+  | 'shield'
+  | 'mining'
+  | 'armor'
+  | 'engine'
+  | 'radar'
+  | 'drone';
+
+export interface HullTierDef {
+  tier: number;
+  name: string;
+  classTitle: string;
+  asset: string;
+  creditsCost: number;
+  alloyItemId: string;
+  alloyCost: number;
+  requiredSectorCleared: number; // 0 for T1
+  bonuses: {
+    maxHp: number;
+    maxShield: number;
+    attackBonus: number;
+    actionSpeedPct: number;
+    lootBonusPct: number;
+  };
+  lore: string;
+}
+
+export interface ShipModuleDef {
+  family: ShipModuleFamily;
+  name: string;
+  description: string;
+  maxLevel: number;
+  baseCredits: number;
+  baseAlloyCost: number;
+  alloyItemId: string;
+  statPerLevelLabel: string;
+}
+
+export interface SkillProgress {
+  xp: number;
+  level: number;
+  masteryPoolXp: number;
+  actionMastery: Record<string, number>;
+}
+
+export interface TelemetryEntry {
+  timestamp: number;
+  xpGained: number;
+  creditsGained: number;
+  damageDealt: number;
+  itemsGained: Record<string, number>;
+  itemsConsumed: Record<string, number>;
+}
+
+export interface LootPopup {
+  id: string;
+  text: string;
+  color: string;
+  createdAt: number;
+}
+
+export interface CombatEventVfx {
+  id: string;
+  kind: 'player_hit' | 'enemy_hit' | 'player_crit' | 'shield_absorb' | 'repair' | 'skill_complete' | 'boss_phase' | 'enemy_kill' | 'level_up';
+  value?: string;
+  color: string;
+  skillId?: string;
+  timestamp: number;
+}
+
+export interface MissionDef {
+  id: string;
+  kind: 'main' | 'side';
+  act: number;
+  title: string;
+  synopsis: string;
+  speaker: string;
+  speakerRank: string;
+  portraitKind: 'engineer' | 'tactical' | 'science' | 'ai_core';
+  dialogue: string[];
+  completionDialogue: string[];
+  requirement: {
+    type: 'skill_level' | 'enemy_kills' | 'boss_clear' | 'hull_tier' | 'module_total' | 'total_level';
+    targetId?: string;
+    targetValue: number;
+    label: string;
+  };
+  rewardCredits: number;
+  rewardItems?: ResourceCost[];
+}
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  steamId: string;
+  category: 'progression' | 'combat' | 'ship' | 'mastery';
+  rewardCredits: number;
+  check: (state: any) => boolean;
+}
+
+export type ThemeMode = 'deep-space' | 'light-command' | 'tactical-amber';
+export type MainViewMode =
+  | 'starmap'
+  | 'skill'
+  | 'combat'
+  | 'shipyard'
+  | 'cargo'
+  | 'market'
+  | 'missions'
+  | 'achievements'
+  | 'settings';

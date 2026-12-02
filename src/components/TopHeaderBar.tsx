@@ -1,0 +1,249 @@
+import React, { useEffect, useState } from 'react';
+import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
+import { SKILL_MAP } from '../data/skills';
+import { HULL_TIERS } from '../data/shipEvolution';
+import { NavBakedIcon, SkillIcon } from './SkillIcon';
+
+export const TopHeaderBar: React.FC = () => {
+  const activeView = useGameStore((s) => s.activeView);
+  const selectedSkillId = useGameStore((s) => s.selectedSkillId);
+  const setView = useGameStore((s) => s.setView);
+  const selectedSectorId = useGameStore((s) => s.selectedSectorId);
+  const highestSectorBossCleared = useGameStore((s) => s.highestSectorBossCleared);
+  const credits = useGameStore((s) => s.credits);
+  const inventory = useGameStore((s) => s.inventory);
+  const skills = useGameStore((s) => s.skills);
+  const ship = useGameStore((s) => s.ship);
+  const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
+  const activeCombat = useGameStore((s) => s.activeCombat);
+  const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
+  const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
+  const setShowMasteryModal = useGameStore((s) => s.setShowMasteryModal);
+
+  const [clockText, setClockText] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  );
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setClockText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const totalItems = Object.values(inventory).reduce((a, b) => a + b, 0);
+  const skillDef = SKILL_MAP[selectedSkillId];
+  const sp = skills[selectedSkillId];
+  const curLvl = sp?.level ?? 1;
+  const curXp = sp?.xp ?? 0;
+  const prevReq = XP_TABLE[curLvl] ?? 0;
+  const nextReq = XP_TABLE[Math.min(MAX_SKILL_LEVEL, curLvl + 1)] ?? prevReq + 1;
+  const xpPct =
+    curLvl >= MAX_SKILL_LEVEL
+      ? 100
+      : Math.max(0, Math.min(100, ((curXp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
+
+  const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, ship.hullTier - 1)];
+  const today = new Date().toISOString().slice(0, 10);
+  const dailyReady = lastDailyClaimDate !== today;
+
+  const viewTitle =
+    activeView === 'starmap'
+      ? 'Galactic Star-Map'
+      : activeView === 'skill' && skillDef
+      ? skillDef.name
+      : activeView === 'combat'
+      ? 'Sector Combat'
+      : activeView === 'shipyard'
+      ? '3D Orbital Hangar'
+      : activeView === 'cargo'
+      ? 'Cargo Hold'
+      : activeView === 'market'
+      ? 'Galactic Market'
+      : activeView === 'missions'
+      ? 'Command Quests'
+      : activeView === 'achievements'
+      ? 'Steam Achievements'
+      : 'System Settings';
+
+  const navBtn = (
+    id: typeof activeView,
+    iconId: string,
+    label: string,
+    sub: string,
+    accent = '#38bdf8'
+  ) => {
+    const active = activeView === id;
+    return (
+      <button
+        onClick={() => setView(id)}
+        className="top-nav-btn"
+        style={{
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '5px 9px',
+          background: active
+            ? `linear-gradient(155deg, ${accent}38, rgba(10, 18, 34, 0.92))`
+            : 'linear-gradient(155deg, rgba(16, 28, 50, 0.80), rgba(8, 14, 28, 0.88))',
+          border: `1px solid ${active ? accent : 'rgba(56, 189, 248, 0.25)'}`,
+          clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
+          color: '#ffffff',
+          cursor: 'pointer',
+          transition: 'all 0.14s ease',
+          whiteSpace: 'nowrap',
+          flexShrink: 0,
+        }}
+      >
+        {id === 'starmap' ? <SkillIcon skillId="star_cartography" size={20} /> : <NavBakedIcon id={iconId} size={20} />}
+        <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+          <div className="top-nav-label" style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
+            {label}
+            {id === 'combat' && activeCombat && activeView !== 'combat' && (
+              <span className="live-combat-dot" title="Active Battle Running" />
+            )}
+          </div>
+          <div className="top-nav-sub" style={{ fontSize: 10.5, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : active ? '#f8fafc' : '#9fb4d1' }}>
+            {id === 'combat' && activeCombat && activeView !== 'combat' ? 'LIVE BATTLE' : sub}
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  return (
+    <header
+      className="baked-header"
+      style={{
+        height: 68,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '0 8px',
+        gap: 8,
+        zIndex: 20,
+        flexShrink: 0,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Left Quick-Nav Bridge Controls — Star Map + Core Decks */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+        {navBtn('starmap', 'radar', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(12, highestSectorBossCleared + 1)}/12)`, '#22d3ee')}
+        {navBtn('combat', 'combat', 'Combat', '12 Zones', '#f45b69')}
+        {navBtn('shipyard', 'shipyard', '3D Hangar', `Tier ${ship.hullTier}/10`, '#38bdf8')}
+        {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
+        {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
+        {navBtn('missions', 'missions', 'Quests', 'Story/Side', '#c084fc')}
+      </div>
+
+      {/* Center Active System Telemetry Core + Original Sci-Fi Rank Wing Badge (Rank 1-100) */}
+      <div className="top-header-center" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 135, maxWidth: 340, flex: 1, justifyContent: 'center', overflow: 'hidden' }}>
+        {activeView === 'skill' && skillDef ? (
+          <>
+            <SkillIcon skillId={skillDef.id} size={32} />
+            <div style={{ flex: 1, minWidth: 110 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, gap: 6 }}>
+                <span className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+                  {skillDef.name}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ flex: 1, height: 6, background: 'rgba(6, 11, 22, 0.92)', borderRadius: 3, overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                  <div style={{ width: `${xpPct}%`, height: '100%', background: `linear-gradient(90deg, ${skillDef.accent}, #f6c445)` }} />
+                </div>
+                <span style={{ fontSize: 10, fontWeight: 700, color: '#cdd7e6', whiteSpace: 'nowrap' }}>
+                  {curXp.toLocaleString()}/{nextReq.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            <div
+              title={`System Rank ${curLvl} / ${MAX_SKILL_LEVEL}`}
+              style={{
+                padding: '4px 10px',
+                background: 'linear-gradient(155deg, rgba(16, 30, 56, 0.92), rgba(7, 13, 26, 0.95))',
+                border: `1.5px solid ${skillDef.accent}`,
+                clipPath: 'polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%)',
+                textAlign: 'center',
+                lineHeight: 1.05,
+                flexShrink: 0,
+                boxShadow: `0 0 12px ${skillDef.accent}33`,
+              }}
+            >
+              <div style={{ fontSize: 8.5, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.08em' }}>RANK</div>
+              <div className="font-display" style={{ fontSize: 14.5, fontWeight: 800, color: '#ffffff' }}>
+                {curLvl}<span style={{ fontSize: 9.5, color: '#94a3b8' }}>/{MAX_SKILL_LEVEL}</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div style={{ textAlign: 'center', minWidth: 0, overflow: 'hidden' }}>
+            <div className="font-display top-view-title" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.06em', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {viewTitle.toUpperCase()}
+            </div>
+            <div className="top-view-sub" style={{ fontSize: 11, color: '#d4e0ef', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Flagship: <strong style={{ color: '#f6c445' }}>{hullDef.name}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Right Utility Controls — always visible, never clipped */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+        <button onClick={() => setShowMasteryModal(true)} title="Mastery Guilds" style={utilBtnStyle}>
+          <NavBakedIcon id="mastery" size={20} />
+          <span className="top-util-label">Mastery</span>
+        </button>
+        <button
+          onClick={() => setShowDailyModal(true)}
+          title="Daily Command Supply"
+          style={{
+            ...utilBtnStyle,
+            borderColor: dailyReady ? '#f6c445' : 'rgba(148,178,214,0.28)',
+            boxShadow: dailyReady ? '0 0 12px rgba(246,196,69,0.38)' : undefined,
+          }}
+        >
+          <NavBakedIcon id="daily" size={20} />
+          <span className="top-util-label">Daily</span>
+        </button>
+        <button onClick={() => setView('achievements')} title="Steam Achievements" style={utilBtnStyle}>
+          <NavBakedIcon id="achievements" size={20} />
+          <span>{unlockedAchievements.length}</span>
+        </button>
+        <button onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
+          <NavBakedIcon id="settings" size={20} />
+        </button>
+        <div
+          className="top-clock-pill"
+          style={{
+            padding: '5px 8px',
+            borderRadius: 6,
+            background: 'rgba(10, 16, 29, 0.82)',
+            border: '1px solid rgba(148, 178, 214, 0.26)',
+            fontSize: 12,
+            fontWeight: 700,
+            color: '#e2e8f0',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {clockText}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+const utilBtnStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 5,
+  padding: '6px 8px',
+  borderRadius: 6,
+  background: 'rgba(22, 33, 54, 0.85)',
+  border: '1.5px solid rgba(148, 178, 214, 0.28)',
+  color: '#f8fafc',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+};

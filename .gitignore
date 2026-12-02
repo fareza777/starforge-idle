@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Production & Electron build outputs
+dist/
+release/
+out/
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Python / Blender caches
+__pycache__/
+*.pyc
+*.blend1
+*.blend2
+
+# Local environment overrides
+.env
+.env.local

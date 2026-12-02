@@ -1,0 +1,58 @@
+{
+  "name": "starforge-idle-horizon-protocol",
+  "version": "1.0.0",
+  "description": "STARFORGE IDLE: Horizon Protocol — Massive Galactic Spaceship Idle RPG for Steam",
+  "author": "F7 Developer",
+  "license": "Proprietary",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "electron:dev": "concurrently -k \"npm run dev\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:build": "npm run build && electron-builder --win",
+    "bake:blender": "powershell -ExecutionPolicy Bypass -File blender/run_bake.ps1"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "gsap": "^3.12.7",
+    "lucide-react": "^0.474.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.187.0",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^34.1.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "com.f7developer.starforgeidle",
+    "productName": "STARFORGE IDLE - Horizon Protocol",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}
