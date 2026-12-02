@@ -26,6 +26,7 @@ from bake_utils import (
     add_toon_outline,
     render_to,
 )
+from ship_detail import add_hull_greebles, add_module_detail, add_nozzle_detail
 
 OUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "public", "assets", "baked", "ship"))
 SHIP_ORTHO = 8.4
@@ -150,6 +151,7 @@ def build_turbine_nozzle(name, loc, radius, length, m_dark, m_trim, m_glow, ol):
         mat=m_dark,
         bevel=0.004,
     )
+    add_nozzle_detail(name, loc, radius, length, m_dark, m_trim, m_glow)
 
 
 def build_hull_tier(tier: int):
@@ -506,6 +508,7 @@ def build_hull_tier(tier: int):
             obj.location = (obj.location.x * scale, obj.location.y * scale, obj.location.z * scale)
             obj.scale = (obj.scale.x * scale, obj.scale.y * scale, obj.scale.z * scale)
 
+    add_hull_greebles(tier, scale, m_hull, m_sec, m_trim, m_dark, m_glow, m_port_nav, m_stbd_nav)
     render_to(os.path.join(OUT_DIR, f"hull_t{tier}.png"))
 
 
@@ -572,7 +575,9 @@ def build_modular_attachment(family: str, level: int):
 
     elif family == "radar":
         add_cylinder("RadarBase", radius=0.20 + level * 0.04, depth=0.14, vertices=16, loc=(0, -0.78, 0.54), mat=m_gold, bevel=0.018, outline=ol * 0.75)
-        add_cylinder("RadarRing", radius=0.34 + level * 0.08, depth=0.06, vertices=24, loc=(0, -0.78, 0.64), mat=m_glow, bevel=0.008)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.30 + level * 0.07, minor_radius=0.022, major_segments=32, minor_segments=8, location=(0, -0.78, 0.62))
+        bpy.context.active_object.name = "RadarRing"
+        bpy.context.active_object.data.materials.append(m_glow)
 
     elif family == "drone":
         offsets = [(-2.25, 0.35), (2.25, 0.35)]
@@ -630,17 +635,15 @@ def build_modular_attachment(family: str, level: int):
             add_box(f"CloakFin_{sx}", (0.14, 1.24 + level * 0.16, 0.14), loc=(sx * (1.28 + level * 0.08), 0.35, 0.24), rot=(0, 0, sx * math.radians(24)), mat=m_dark, bevel=0.018, outline=ol * 0.8)
             add_box(f"CloakStrip_{sx}", (0.05, 0.96 + level * 0.12, 0.06), loc=(sx * (1.28 + level * 0.08), 0.35, 0.33), rot=(0, 0, sx * math.radians(24)), mat=m_glow, bevel=0.006)
 
+    add_module_detail(family, level, m_steel, m_dark, m_gold, m_glow)
     render_to(os.path.join(OUT_DIR, f"mod_{family}_{level}.png"))
 
 
 def bake_all_ships():
-    print("=== BAKING 1024px ULTRA-DETAIL FLAGSHIPS (10 TIERS) + 14 MODULAR PART FAMILIES (42 PNGs) ===")
-    for t in range(1, 11):
-        build_hull_tier(t)
-    for fam in ALL_MODULE_FAMILIES:
-        for lvl in (1, 2, 3):
-            build_modular_attachment(fam, lvl)
-    print("=== ULTRA-DETAIL FLAGSHIP & 14-MODULE BAKE COMPLETE ===")
+    """Ship sprites are now rendered from the texture-baked models by ship_pipeline (one pass makes PNG + GLB)."""
+    import ship_pipeline
+
+    ship_pipeline.export_all()
 
 
 if __name__ == "__main__":

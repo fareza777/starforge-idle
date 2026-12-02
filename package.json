@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"npm run dev\" \"wait-on http://localhost:5173 && electron .\"",
     "electron:build": "npm run build && electron-builder --win",
-    "bake:blender": "powershell -ExecutionPolicy Bypass -File blender/run_bake.ps1"
+    "bake:blender": "powershell -ExecutionPolicy Bypass -File blender/run_bake.ps1 && npm run compress:assets",
+    "test": "vitest run",
+    "compress:assets": "python scripts/compress_assets.py && python scripts/rewrite_asset_refs.py --include-ship"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
@@ -30,8 +32,10 @@
     "concurrently": "^9.1.2",
     "electron": "^34.1.1",
     "electron-builder": "^25.1.8",
+    "jsdom": "^31.0.1",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
+    "vitest": "^3.2.7",
     "wait-on": "^8.0.2"
   },
   "build": {

@@ -5,24 +5,51 @@ import {
   CombatStance,
   CombatStyle,
   EscortDroneSlot,
+  FleetEmblemId,
+  GuidedOnboardingState,
   LootPopup,
   MainViewMode,
+  NewCampaignConfig,
   OwnedShipPart,
   ShipLoadoutPreset,
   ShipModuleFamily,
   ShipPaintScheme,
   SkillProgress,
+  StartingDoctrineId,
   TelemetryEntry,
   ThemeMode,
 } from '../types/game';
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
 import { ALL_ENEMIES, ENEMY_MAP, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
-import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
-import { createRandomAnomaly, SECTOR_BONUSES, SectorAnomaly } from '../data/starmapData';
+import { DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
+import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
+import { DOCTRINE_MAP } from '../data/campaignSetup';
 import { sfxEngine } from '../audio/sfxEngine';
+import {
+  deleteSlotRaw,
+  ensureSlotMigration,
+  getActiveSlotId,
+  readSlotRaw,
+  SaveSlotId,
+  setActiveSlotId,
+  writeSlotRaw,
+} from './saveSlots';
+import { computeShipStats, ShipComputedStats } from './sim/shipStats';
+import { uid } from './sim/ids';
+import { simulateStep } from './sim/simulateStep';
+import { runChunkedCatchUp } from './sim/catchUp';
+import {
+  LogisticsRoute,
+  RESEARCH_MAP,
+  researchCost,
+  VeinState,
+  poolCostForNextLevel,
+  offlineCapSec,
+} from '../data/progression';
+import { getActionModifiers, getLogisticsSlotCount, resolveRecipe } from './sim/modifiers';
 
 export interface ActiveSkillTask {
   skillId: string;
@@ -31,6 +58,7 @@ export interface ActiveSkillTask {
   duration: number;
   pulseUntil: number; // holds bar at 100% for crisp visual completion!
   reconStage: number; // 0=Scan, 1=Track, 2=Intercept
+  recipe?: 0 | 1; // 0 = standard feedstock, 1 = salvage recipe
   sessionCycles?: number;
   sessionXp?: number;
   sessionCredits?: number;
@@ -59,6 +87,26 @@ export interface ActiveCombatState {
   enemyAttackInterval: number;
   enemyPulseUntil: number;
   combatLog: { id: string; text: string; color: string; time: string }[];
+  // Boss Siege-Strike mechanic (phase II+): telegraphed charge that Shield Surge can parry
+  bossChargeIn?: number;
+  bossCharging?: boolean;
+  bossChargeElapsed?: number;
+  bossChargeWindup?: number;
+  parried?: boolean;
+  enemyStunUntil?: number;
+}
+
+export interface LevelUpEvent {
+  id: string;
+  skillId: string;
+  level: number;
+  at: number;
+}
+
+export interface CatchUpState {
+  reason: 'offline' | 'background';
+  totalSec: number;
+  doneSec: number;
 }
 
 export interface OfflineReport {
@@ -69,6 +117,11 @@ export interface OfflineReport {
   creditsGained: number;
   enemiesDefeated: number;
   itemsGained: Record<string, number>;
+  itemsConsumed?: Record<string, number>;
+  levelsGained?: { skillId: string; from: number; to: number }[];
+  researchGained?: number;
+  cappedAtSec?: number;
+  retreated?: boolean;
 }
 
 export interface BountyContract {
@@ -124,12 +177,17 @@ export interface GameState {
   // Flagship State (True Modular RPG Built Hero Ship!)
   ship: {
     name: string;
+    registryCode: string;
+    emblem: FleetEmblemId;
+    doctrine: StartingDoctrineId;
     hullTier: number; // 1..10 active silhouette
     paint: ShipPaintScheme;
     currentHp: number;
     currentShield: number;
     modules: Record<ShipModuleFamily, number>; // visual/legacy enhancement levels
   };
+  activeSlotId: SaveSlotId;
+  guidedOnboarding: GuidedOnboardingState;
   unlockedHulls: number[]; // all hulls the player has engineered & can freely swap between!
   discoveredBlueprints: string[]; // discovered ShipPartBlueprint ids
   ownedParts: OwnedShipPart[]; // RPG ship equipment inventory
@@ -180,6 +238,14 @@ export interface GameState {
   // Star Cartography Permanent Nodes (0..5 per constellation)
   starNodes: Record<string, number>;
 
+  // Category mechanics: extraction veins, science research, operations logistics
+  veins: Record<string, VeinState>;
+  researchPoints: number;
+  researchNodes: Record<string, number>;
+  logisticsRoutes: LogisticsRoute[];
+  levelUpEvent: LevelUpEvent | null;
+  catchUp: CatchUpState | null;
+
   // Telemetry & Live FX
   telemetry: TelemetryEntry[];
   lootPopups: LootPopup[];
@@ -201,20 +267,7 @@ export interface GameState {
   // Derived Helpers
   isSkillUnlocked: (skillId: string) => boolean;
   isEnemyUnlocked: (enemyId: string) => boolean;
-  getShipComputedStats: () => {
-    maxHp: number;
-    maxShield: number;
-    shieldRegenPerSec: number;
-    attackPower: number;
-    attackInterval: number;
-    defense: number;
-    critChance: number;
-    actionSpeedMult: number;
-    xpMult: number;
-    lootBonusMult: number;
-    doubleOutputChance: number;
-    combatLevel: number;
-  };
+  getShipComputedStats: () => ShipComputedStats;
   getTotalSkillLevel: () => number;
   getUnlockedSkillCount: () => number;
   getMaxDroneSlots: () => number;
@@ -282,14 +335,25 @@ export interface GameState {
   claimDailyReward: () => void;
 
   tick: (dtSec: number, nowMs: number) => void;
+  runCatchUp: (seconds: number, reason: 'offline' | 'background') => void;
+  setActiveRecipe: (recipe: 0 | 1) => void;
+  spendMasteryPool: (skillId: string, actionId: string) => boolean;
+  buyResearch: (nodeId: string) => boolean;
+  setLogisticsRoute: (slot: number, itemId: string | null, reserve: number) => void;
+  getLogisticsSlots: () => number;
+  dismissLevelUp: () => void;
+  completeGuidedStep: (step: 'mining' | 'equip' | 'combat') => void;
+  dismissGuidedOnboarding: () => void;
+  loadSlot: (slotId: SaveSlotId) => boolean;
+  startNewCampaign: (slotId: SaveSlotId, config: NewCampaignConfig) => void;
+  deleteSaveSlot: (slotId: SaveSlotId) => void;
+  importSaveToSlot: (slotId: SaveSlotId, json: string) => boolean;
   saveGame: () => void;
   loadGame: () => void;
   exportSave: () => string;
   importSave: (json: string) => boolean;
   resetSave: () => void;
 }
-
-const SAVE_KEY = 'starforge_idle_horizon_v1';
 
 function createInitialSkills(): Record<string, SkillProgress> {
   const rec: Record<string, SkillProgress> = {};
@@ -318,11 +382,6 @@ function createInitialModules(): Record<ShipModuleFamily, number> {
   };
 }
 
-let uidCounter = 1;
-function uid(prefix: string) {
-  uidCounter += 1;
-  return `${prefix}_${Date.now()}_${uidCounter}`;
-}
 
 export function getModuleCost(family: ShipModuleFamily, currentLevel: number) {
   const def = SHIP_MODULES.find((m) => m.family === family)!;
@@ -357,6 +416,11 @@ export function getPartEnhanceCost(part: OwnedShipPart) {
   return { credits, alloyItemId, alloyQty };
 }
 
+/** Achievement scans are throttled to ~1/s on the live 60fps tick. */
+const ACHIEVEMENT_CHECK_EVERY_TICKS = 60;
+const OFFLINE_MIN_SEC = 20;
+let liveTickCount = 0;
+
 export const useGameStore = create<GameState>((set, get) => ({
   activeView: 'skill',
   selectedSkillId: 'asteroid_mining',
@@ -365,10 +429,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   sfxEnabled: true,
   ambienceEnabled: false,
   volume: 0.45,
-  showOnboarding: true,
+  showOnboarding: false,
   showDailyModal: false,
   showMasteryModal: false,
   offlineReport: null,
+  activeSlotId: getActiveSlotId(),
+  guidedOnboarding: { active: false, miningDone: false, equipDone: false, combatDone: false },
 
   credits: 120,
   inventory: {
@@ -382,6 +448,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   ship: {
     name: 'U.S.S. Horizon Spark',
+    registryCode: 'NX-7401',
+    emblem: 'horizon_delta',
+    doctrine: 'prospector',
     hullTier: 1,
     paint: 'default',
     currentHp: 120,
@@ -439,6 +508,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     horizon_loot: 0,
   },
 
+  veins: {},
+  researchPoints: 0,
+  researchNodes: {},
+  logisticsRoutes: [],
+  levelUpEvent: null,
+  catchUp: null,
+
   telemetry: [],
   lootPopups: [],
   stageLootDrops: [],
@@ -491,185 +567,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     return (st.enemyKillCounts[prevEnemy.id] ?? 0) >= 1;
   },
 
-  getShipComputedStats: () => {
-    const st = get();
-    const hull = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
-    const m = st.ship.modules;
-
-    const hullSkill = st.skills.hull_integrity?.level ?? 1;
-    const shieldSkill = st.skills.deflector_shields?.level ?? 1;
-    const pilotSkill = st.skills.evasive_piloting?.level ?? 1;
-    const styleSkillId =
-      st.combatStyle === 'kinetic'
-        ? 'kinetic_ballistics'
-        : st.combatStyle === 'energy'
-        ? 'directed_energy'
-        : st.combatStyle === 'ordnance'
-        ? 'ordnance_missiles'
-        : 'drone_warfare';
-    const weaponSkill = st.skills[styleSkillId]?.level ?? 1;
-    const propulsionSkill = st.skills.thruster_propulsion?.level ?? 1;
-    const warpSkill = st.skills.warp_mechanics?.level ?? 1;
-    const crewSkill = st.skills.crew_training?.level ?? 1;
-    const radarSkill = st.skills.telemetry_radar?.level ?? 1;
-    const researchSkill = st.skills.research_lab?.level ?? 1;
-
-    const starVega = st.starNodes.vega_firepower ?? 0;
-    const starShield = st.starNodes.polaris_shield ?? 0;
-    const starSpeed = st.starNodes.cygnus_speed ?? 0;
-    const starXp = st.starNodes.kepler_xp ?? 0;
-    const starLoot = st.starNodes.horizon_loot ?? 0;
-    const unlockedMaxSector = Math.min(25, st.highestSectorBossCleared + 1);
-    const effectiveSectorId = st.selectedSectorId <= unlockedMaxSector ? st.selectedSectorId : unlockedMaxSector;
-    const secBonus = SECTOR_BONUSES[effectiveSectorId] ?? SECTOR_BONUSES[1];
-
-    const mArmor = m.armor ?? 0;
-    const mShield = m.shield ?? 0;
-    const mTurret = m.turret ?? 0;
-    const mMissile = m.missile ?? 0;
-    const mDrone = m.drone ?? 0;
-    const mEngine = m.engine ?? 0;
-    const mMining = m.mining ?? 0;
-    const mRadar = m.radar ?? 0;
-    const mLance = m.lance ?? 0;
-    const mCapacitor = m.capacitor ?? 0;
-    const mCargoPod = m.cargo_pod ?? 0;
-    const mPointDef = m.point_def ?? 0;
-    const mReactor = m.reactor ?? 0;
-    const mCloaking = m.cloaking ?? 0;
-
-    // Aggregate equipped RPG Ship Parts + Modular Set Synergies!
-    let eqAtkFlat = 0, eqAtkPct = 0, eqHpFlat = 0, eqHpPct = 0, eqShdFlat = 0, eqShdPct = 0;
-    let eqDefFlat = 0, eqCritPct = 0, eqSpdPct = 0, eqXpPct = 0, eqLootPct = 0, eqDoublePct = 0;
-    const equippedFamilies = new Set<ShipModuleFamily>();
-    for (const [fam, pUid] of Object.entries(st.equippedParts ?? {})) {
-      if (!pUid) continue;
-      const part = (st.ownedParts ?? []).find((p) => p.uid === pUid);
-      if (!part) continue;
-      const bp = PART_BLUEPRINT_MAP[part.blueprintId];
-      if (!bp) continue;
-      equippedFamilies.add(fam as ShipModuleFamily);
-      const em = 1 + (part.enhanceLevel ?? 0) * 0.14;
-      eqAtkFlat += (bp.stats.attackFlat ?? 0) * em;
-      eqAtkPct += (bp.stats.attackPct ?? 0) * em;
-      eqHpFlat += (bp.stats.hpFlat ?? 0) * em;
-      eqHpPct += (bp.stats.hpPct ?? 0) * em;
-      eqShdFlat += (bp.stats.shieldFlat ?? 0) * em;
-      eqShdPct += (bp.stats.shieldPct ?? 0) * em;
-      eqDefFlat += (bp.stats.defenseFlat ?? 0) * em;
-      eqCritPct += (bp.stats.critPct ?? 0) * em;
-      eqSpdPct += (bp.stats.speedPct ?? 0) * em;
-      eqXpPct += (bp.stats.xpPct ?? 0) * em;
-      eqLootPct += (bp.stats.lootPct ?? 0) * em;
-      eqDoublePct += (bp.stats.doubleOutputPct ?? 0) * em;
-    }
-    for (const syn of MODULAR_SYNERGIES) {
-      if (syn.requiredFamilies.every((f) => equippedFamilies.has(f))) {
-        eqAtkPct += syn.bonuses.attackPct ?? 0;
-        eqHpPct += syn.bonuses.hpPct ?? 0;
-        eqShdPct += syn.bonuses.shieldPct ?? 0;
-        eqDefFlat += syn.bonuses.defenseFlat ?? 0;
-        eqCritPct += syn.bonuses.critPct ?? 0;
-        eqSpdPct += syn.bonuses.speedPct ?? 0;
-        eqXpPct += syn.bonuses.xpPct ?? 0;
-        eqDoublePct += syn.bonuses.doubleOutputPct ?? 0;
-      }
-    }
-
-    // Global Skill Rank Milestones (R25/R50/R75/R100) + Boss Mastery + Horizon Ascension Perks!
-    let milestoneScore = 0;
-    for (const sp of Object.values(st.skills)) {
-      if (sp.level >= 25) milestoneScore += 1;
-      if (sp.level >= 50) milestoneScore += 1;
-      if (sp.level >= 75) milestoneScore += 1;
-      if (sp.level >= 100) milestoneScore += 2;
-    }
-    const milestoneBonus = milestoneScore * 0.012; // +1.2% global speed, XP, ATK per milestone tier!
-    const totalBossMasteryKills = Object.entries(st.enemyKillCounts)
-      .filter(([eid]) => eid.endsWith('_boss'))
-      .reduce((acc, [, k]) => acc + Math.min(25, k), 0);
-    const bossMasteryAtk = totalBossMasteryKills * 0.004;
-
-    const ap = st.ascensionPerks ?? {};
-    const ascSpd = (ap.asc_warp_cadence ?? 0) * 0.15;
-    const ascXp = (ap.asc_quantum_xp ?? 0) * 0.20;
-    const ascFire = (ap.asc_sovereign_firepower ?? 0) * 0.22;
-    const ascDouble = (ap.asc_double_forge ?? 0) * 0.12;
-    const ascLoot = (ap.asc_credit_magnate ?? 0) * 0.30;
-
-    const maxHp = Math.round(
-      (hull.bonuses.maxHp + hullSkill * 12 + eqHpFlat) *
-        (1 + mArmor * 0.07 + mPointDef * 0.05 + eqHpPct + ascFire + (secBonus.hpMult ?? 0))
-    );
-    const maxShield = Math.round(
-      (hull.bonuses.maxShield + shieldSkill * 7 + eqShdFlat) *
-        (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (secBonus.shieldMult ?? 0))
-    );
-    const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.012 + mShield * 0.0012 + mReactor * 0.0008 + (st.directives.aegisHarmonic ? 0.015 : 0))));
-
-    let attackPower = Math.round(
-      (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3 + eqAtkFlat) *
-        (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (secBonus.atkMult ?? 0))
-    );
-    if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
-    if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
-    if (st.directives.precisionLock && (st.inventory.solar_cell_charge ?? 0) > 0) {
-      attackPower = Math.round(attackPower * 1.15);
-    }
-
-    let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6 + eqDefFlat);
-    if (st.combatStance === 'defensive') defense = Math.round(defense * 1.30);
-    if (st.combatStance === 'overcharge') defense = Math.round(defense * 0.85);
-
-    const critChance = Math.min(0.75, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + eqCritPct + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
-    const actionSpeedMult =
-      1 +
-      hull.bonuses.actionSpeedPct / 100 +
-      mEngine * 0.02 +
-      mMining * 0.015 +
-      mReactor * 0.025 +
-      eqSpdPct +
-      milestoneBonus +
-      ascSpd +
-      (propulsionSkill - 1) * 0.003 +
-      (warpSkill - 1) * 0.004 +
-      starSpeed * 0.03 +
-      (secBonus.actionSpeedAdd ?? 0);
-
-    const attackInterval = Number(Math.max(0.82, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + eqSpdPct * 0.6 + (pilotSkill - 1) * 0.004)).toFixed(2));
-    const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + eqXpPct + milestoneBonus + ascXp + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
-    const lootBonusMult =
-      1 +
-      hull.bonuses.lootBonusPct / 100 +
-      mRadar * 0.03 +
-      mCargoPod * 0.035 +
-      eqLootPct +
-      ascLoot +
-      starLoot * 0.05 +
-      (secBonus.lootAdd ?? 0) +
-      (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
-    const doubleOutputChance = Math.min(0.85, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + eqDoublePct + ascDouble + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
-
-    const combatLevel = Math.max(
-      1,
-      Math.floor((hullSkill + shieldSkill + weaponSkill + pilotSkill) / 3.2 + hull.tier * 4 + equippedFamilies.size)
-    );
-
-    return {
-      maxHp,
-      maxShield,
-      shieldRegenPerSec,
-      attackPower,
-      attackInterval,
-      defense,
-      critChance,
-      actionSpeedMult,
-      xpMult,
-      lootBonusMult,
-      doubleOutputChance,
-      combatLevel,
-    };
-  },
+  getShipComputedStats: () => computeShipStats(get()),
 
   getTotalSkillLevel: () => {
     return Object.values(get().skills).reduce((acc, s) => acc + s.level, 0);
@@ -791,16 +689,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!skill || !action) return;
     if ((st.skills[skillId]?.level ?? 1) < action.levelReq) return;
 
-    // Check input availability
-    if (action.inputs) {
-      for (const cost of action.inputs) {
-        if ((st.inventory[cost.itemId] ?? 0) < cost.qty) return;
-      }
-    }
+    // Either the standard or the salvage recipe must be affordable
+    const paid = resolveRecipe(st.inventory, action, 0);
+    if (!paid) return;
 
     sfxEngine.playClick();
-    const stats = st.getShipComputedStats();
-    const duration = Math.max(0.65, action.baseTime / stats.actionSpeedMult);
+    const duration = getActionModifiers(skill, action, st.skills[skillId], st.getShipComputedStats(), st.researchNodes).duration;
     set({
       activeCombat: null,
       activeSkillTask: {
@@ -810,12 +704,16 @@ export const useGameStore = create<GameState>((set, get) => ({
         duration,
         pulseUntil: 0,
         reconStage: 0,
+        recipe: paid.recipe,
         sessionCycles: 0,
         sessionXp: 0,
         sessionCredits: 0,
         sessionItems: {},
       },
     });
+    if (skillId === 'asteroid_mining' && st.guidedOnboarding.active && !st.guidedOnboarding.miningDone) {
+      get().completeGuidedStep('mining');
+    }
   },
 
   stopSkillAction: () => {
@@ -1041,6 +939,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.equipDone) {
+      get().completeGuidedStep('equip');
+    }
     get().saveGame();
     return true;
   },
@@ -1063,6 +964,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.equipDone) {
+      get().completeGuidedStep('equip');
+    }
     get().saveGame();
   },
 
@@ -1102,6 +1006,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.equipDone) {
+      get().completeGuidedStep('equip');
+    }
     get().saveGame();
     return true;
   },
@@ -1245,12 +1152,20 @@ export const useGameStore = create<GameState>((set, get) => ({
     const addShd = Math.round(shipStats.maxShield * 0.45);
     const nowMs = Date.now();
     sfxEngine.playRepair();
+    const parrying = Boolean(st.activeCombat?.bossCharging);
     set({
+      ...(parrying && st.activeCombat ? { activeCombat: { ...st.activeCombat, parried: true } } : {}),
       overdriveCharge: Math.max(0, st.overdriveCharge - 50),
       ship: { ...st.ship, currentShield: Math.min(shipStats.maxShield, st.ship.currentShield + addShd) },
       vfxQueue: [
         ...st.vfxQueue.slice(-14),
-        { id: uid('vfx'), kind: 'shield_absorb', value: `+${addShd.toLocaleString()} SHD`, color: '#38bdf8', timestamp: nowMs },
+        {
+          id: uid('vfx'),
+          kind: 'shield_absorb',
+          value: parrying ? 'PARRY STANCE LOCKED!' : `+${addShd.toLocaleString()} SHD`,
+          color: '#38bdf8',
+          timestamp: nowMs,
+        },
       ],
     });
   },
@@ -1671,843 +1586,295 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   tick: (dtSec, nowMs) => {
     const st = get();
-    const shipStats = st.getShipComputedStats();
-    let changed = false;
-
-    let credits = st.credits;
-    let inventory = st.inventory;
-    let skills = st.skills;
-    let ship = st.ship;
-    let activeSkillTask = st.activeSkillTask;
-    let activeCombat = st.activeCombat;
-    let enemyKillCounts = st.enemyKillCounts;
-    let highestSectorBossCleared = st.highestSectorBossCleared;
-    let bounty = st.bounty;
-    let stats = st.stats;
-    let lootPopups = st.lootPopups;
-    let stageLootDrops = st.stageLootDrops;
-    let rareDropBanner = st.rareDropBanner;
-    let vfxQueue = st.vfxQueue;
-    let telemetry = st.telemetry;
-    let unlockedAchievements = st.unlockedAchievements;
-    let sectorAnomalies = st.sectorAnomalies;
-    let nextAnomalyAt = st.nextAnomalyAt;
-    let escortDrones = st.escortDrones;
-    let overdriveCharge = st.overdriveCharge;
-    let resonanceCharge = st.resonanceCharge;
-    let discoveredBlueprints = st.discoveredBlueprints;
-    let ownedParts = st.ownedParts;
-    let screenShakeUntil = st.screenShakeUntil;
-    const burstChargeMult = 1 + (st.ascensionPerks?.asc_overdrive_charge ?? 0) * 0.25;
-
-    // Live Random Sector Anomaly Lifecycle (expire old ones & spawn fresh ones every 40-65s!)
-    const filteredAnoms = sectorAnomalies.filter((a) => a.expiresAt > nowMs);
-    if (filteredAnoms.length !== sectorAnomalies.length) {
-      sectorAnomalies = filteredAnoms;
-      changed = true;
-    }
-    if (nowMs >= nextAnomalyAt && sectorAnomalies.length < 2) {
-      const highestUnlocked = Math.min(25, highestSectorBossCleared + 1);
-      const fresh = createRandomAnomaly(highestUnlocked, nowMs, sectorAnomalies.map((a) => a.sectorId));
-      sectorAnomalies = [...sectorAnomalies, fresh];
-      nextAnomalyAt = nowMs + 42000 + Math.floor(Math.random() * 24000);
-      changed = true;
-    }
-
-    // Prune expired loot popups, stage drops & old telemetry (>10 min)
-    if (lootPopups.some((p) => nowMs - p.createdAt > 3600)) {
-      lootPopups = lootPopups.filter((p) => nowMs - p.createdAt <= 3600);
-      changed = true;
-    }
-    if (stageLootDrops.some((d) => nowMs - d.timestamp > 2100)) {
-      stageLootDrops = stageLootDrops.filter((d) => nowMs - d.timestamp <= 2100);
-      changed = true;
-    }
-    if (rareDropBanner && nowMs - rareDropBanner.timestamp > 5200) {
-      rareDropBanner = null;
-      changed = true;
-    }
-    if (vfxQueue.some((v) => nowMs - v.timestamp > 1400)) {
-      vfxQueue = vfxQueue.filter((v) => nowMs - v.timestamp <= 1400);
-      changed = true;
-    }
-    if (telemetry.length > 0 && nowMs - telemetry[0].timestamp > 600000) {
-      telemetry = telemetry.filter((t) => nowMs - t.timestamp <= 600000);
-      changed = true;
-    }
-
-    // Passive shield regen outside combat
-    if (!activeCombat && ship.currentShield < shipStats.maxShield) {
-      ship = {
-        ...ship,
-        currentShield: Math.min(shipStats.maxShield, ship.currentShield + shipStats.shieldRegenPerSec * dtSec),
-      };
-      changed = true;
-    }
-    if (!activeCombat && ship.currentHp < shipStats.maxHp) {
-      ship = {
-        ...ship,
-        currentHp: Math.min(shipStats.maxHp, ship.currentHp + shipStats.maxHp * 0.04 * dtSec),
-      };
-      changed = true;
-    }
-
-    // ==================== 1. ACTIVE SKILL EXECUTION (100% BAR GUARANTEE) ====================
-    if (activeSkillTask) {
-      changed = true;
-      const skillDef = SKILL_MAP[activeSkillTask.skillId];
-      const actionDef = skillDef?.actions.find((a) => a.id === activeSkillTask!.actionId);
-      if (skillDef && actionDef) {
-        const dynamicDuration = Math.max(0.65, actionDef.baseTime / shipStats.actionSpeedMult);
-
-        // If currently holding the crisp 100% completion flash pulse, wait until pulse ends before resetting to 0%
-        if (activeSkillTask.pulseUntil > nowMs) {
-          // Hold visually at 100%
-        } else {
-          const nextElapsed = activeSkillTask.elapsed + dtSec;
-          if (nextElapsed >= dynamicDuration) {
-            // Check input costs before completing
-            let canAfford = true;
-            if (actionDef.inputs) {
-              for (const c of actionDef.inputs) {
-                if ((inventory[c.itemId] ?? 0) < c.qty) canAfford = false;
-              }
-            }
-
-            if (!canAfford) {
-              activeSkillTask = null;
-              lootPopups = [
-                ...lootPopups.slice(-5),
-                { id: uid('pop'), text: `Stopped ${actionDef.name}: Out of materials`, color: '#f87171', createdAt: nowMs },
-              ];
-            } else {
-              // Consume inputs
-              const itemsConsumed: Record<string, number> = {};
-              const itemsGained: Record<string, number> = {};
-              inventory = { ...inventory };
-              if (actionDef.inputs) {
-                for (const c of actionDef.inputs) {
-                  inventory[c.itemId] = (inventory[c.itemId] ?? 0) - c.qty;
-                  itemsConsumed[c.itemId] = (itemsConsumed[c.itemId] ?? 0) + c.qty;
-                }
-              }
-
-              // Award output (+ double output chance from Drone/Mining modules)
-              const isDouble = Math.random() < shipStats.doubleOutputChance;
-              if (actionDef.outputItemId) {
-                const qty = (actionDef.outputQty ?? 1) * (isDouble ? 2 : 1);
-                inventory[actionDef.outputItemId] = (inventory[actionDef.outputItemId] ?? 0) + qty;
-                itemsGained[actionDef.outputItemId] = (itemsGained[actionDef.outputItemId] ?? 0) + qty;
-              }
-              if (actionDef.bonusDropId && Math.random() < (actionDef.bonusDropChance ?? 0) * shipStats.lootBonusMult) {
-                inventory[actionDef.bonusDropId] = (inventory[actionDef.bonusDropId] ?? 0) + 1;
-                itemsGained[actionDef.bonusDropId] = (itemsGained[actionDef.bonusDropId] ?? 0) + 1;
-              }
-
-              // Award XP, Mastery & Credits
-              const gainedXp = Math.round(actionDef.xp * shipStats.xpMult);
-              const gainedCr = Math.round(actionDef.creditsReward * shipStats.lootBonusMult);
-              credits += gainedCr;
-
-              const prevSp = skills[skillDef.id];
-              const nextXp = prevSp.xp + gainedXp;
-              const nextLvl = levelFromXp(nextXp);
-              const leveledUp = nextLvl > prevSp.level;
-
-              skills = {
-                ...skills,
-                [skillDef.id]: {
-                  xp: nextXp,
-                  level: nextLvl,
-                  masteryPoolXp: prevSp.masteryPoolXp + actionDef.masteryXp,
-                  actionMastery: {
-                    ...prevSp.actionMastery,
-                    [actionDef.id]: (prevSp.actionMastery[actionDef.id] ?? 0) + actionDef.masteryXp,
-                  },
-                },
-              };
-
-              stats = {
-                ...stats,
-                totalActionsCompleted: stats.totalActionsCompleted + 1,
-                totalCreditsEarned: stats.totalCreditsEarned + gainedCr,
-              };
-
-              telemetry = [
-                ...telemetry,
-                {
-                  timestamp: nowMs,
-                  xpGained: gainedXp,
-                  creditsGained: gainedCr,
-                  damageDealt: 0,
-                  itemsGained,
-                  itemsConsumed,
-                },
-              ];
-
-              const outDef = actionDef.outputItemId ? ITEMS[actionDef.outputItemId] : null;
-              const outName = outDef ? outDef.name : actionDef.name;
-              const outQty = actionDef.outputItemId ? itemsGained[actionDef.outputItemId] : 1;
-
-              // Routine resource drops animate directly on the live stage (no redundant top-right spam);
-              // only push top-right banner for Level Ups or Double Yields!
-              if (leveledUp) {
-                lootPopups = [
-                  ...lootPopups.slice(-2),
-                  {
-                    id: uid('pop'),
-                    text: `LEVEL UP! ${skillDef.name} Lv ${nextLvl}`,
-                    color: '#f6c445',
-                    createdAt: nowMs,
-                  },
-                ];
-              } else if (isDouble) {
-                lootPopups = [
-                  ...lootPopups.slice(-2),
-                  {
-                    id: uid('pop'),
-                    text: `2× BONUS YIELD: +${outQty} ${outName}`,
-                    color: '#f6c445',
-                    createdAt: nowMs,
-                  },
-                ];
-              }
-
-              // Emit floating stage drop-loot animations for EVERY gained resource & credit!
-              const newDrops: StageLootDrop[] = [];
-              for (const [iid, q] of Object.entries(itemsGained)) {
-                const idef = ITEMS[iid];
-                if (!idef) continue;
-                newDrops.push({
-                  id: uid('sdrop'),
-                  itemId: iid,
-                  label: idef.name,
-                  qty: q,
-                  rarity: idef.rarity,
-                  color: idef.color,
-                  source: 'skill',
-                  skillId: skillDef.id,
-                  timestamp: nowMs,
-                });
-                if (idef.rarity === 'rare' || idef.rarity === 'epic' || idef.rarity === 'legendary') {
-                  rareDropBanner = {
-                    id: uid('rare'),
-                    itemId: iid,
-                    title: idef.name,
-                    subtitle: `Acquired from ${skillDef.name} · ${actionDef.name}`,
-                    rarity: idef.rarity,
-                    color: idef.color,
-                    qty: q,
-                    timestamp: nowMs,
-                  };
-                  sfxEngine.playRareDrop();
-                }
-              }
-              if (gainedCr > 0) {
-                newDrops.push({
-                  id: uid('sdrop'),
-                  label: 'CR',
-                  qty: gainedCr,
-                  rarity: 'common',
-                  color: '#e5b94c',
-                  source: 'skill',
-                  skillId: skillDef.id,
-                  timestamp: nowMs + 80,
-                });
-              }
-              stageLootDrops = [...stageLootDrops.slice(-18), ...newDrops];
-              sfxEngine.playLootPop();
-
-              vfxQueue = [
-                ...vfxQueue.slice(-14),
-                {
-                  id: uid('vfx'),
-                  kind: leveledUp ? 'level_up' : 'skill_complete',
-                  value: leveledUp ? `${skillDef.shortName} LV ${nextLvl}!` : `+${gainedXp} XP`,
-                  color: leveledUp ? '#fbbf24' : skillDef.accent,
-                  skillId: skillDef.id,
-                  timestamp: nowMs,
-                },
-              ];
-
-              if (leveledUp) sfxEngine.playUpgrade();
-              else if (skillDef.category === 'extraction') sfxEngine.playComplete('mining');
-              else if (skillDef.category === 'fabrication') sfxEngine.playComplete('forge');
-              else sfxEngine.playComplete('scan');
-
-              const nextSkillSessionItems = { ...(activeSkillTask.sessionItems ?? {}) };
-              for (const [iid, q] of Object.entries(itemsGained)) {
-                nextSkillSessionItems[iid] = (nextSkillSessionItems[iid] ?? 0) + q;
-              }
-              const latestSkillDrop = newDrops.find((d) => Boolean(d.itemId)) ?? newDrops[0];
-
-              resonanceCharge = Math.min(100, resonanceCharge + 14 * burstChargeMult);
-              if (leveledUp && nextLvl % 10 === 0) {
-                screenShakeUntil = nowMs + 280;
-                lootPopups = [
-                  ...lootPopups.slice(-4),
-                  { id: uid('pop'), text: `RANK ${nextLvl} MILESTONE: ${skillDef.name.toUpperCase()}!`, color: '#f6c445', createdAt: nowMs },
-                ];
-              }
-
-              // Hold 100% completion pulse for 155ms BEFORE resetting elapsed cleanly to 0!
-              activeSkillTask = {
-                ...activeSkillTask,
-                elapsed: 0,
-                duration: dynamicDuration,
-                pulseUntil: nowMs + 155,
-                reconStage: (activeSkillTask.reconStage + 1) % 3,
-                sessionCycles: (activeSkillTask.sessionCycles ?? 0) + 1,
-                sessionXp: (activeSkillTask.sessionXp ?? 0) + gainedXp,
-                sessionCredits: (activeSkillTask.sessionCredits ?? 0) + gainedCr,
-                sessionItems: nextSkillSessionItems,
-                lastDrop: latestSkillDrop
-                  ? {
-                      itemId: latestSkillDrop.itemId,
-                      label: latestSkillDrop.label,
-                      qty: latestSkillDrop.qty,
-                      color: latestSkillDrop.color,
-                    }
-                  : activeSkillTask.lastDrop,
-              };
-            }
-          } else {
-            activeSkillTask = {
-              ...activeSkillTask,
-              elapsed: nextElapsed,
-              duration: dynamicDuration,
-            };
-          }
-        }
+    if (st.catchUp) return; // bulk re-simulation owns the world until it finishes
+    liveTickCount += 1;
+    const patch = simulateStep(st, dtSec, nowMs, {
+      silent: false,
+      checkAchievements: liveTickCount % ACHIEVEMENT_CHECK_EVERY_TICKS === 0,
+    });
+    if (patch) {
+      set(patch);
+      const after = get();
+      if (after.guidedOnboarding.active && !after.guidedOnboarding.combatDone && after.stats.totalEnemiesDefeated >= 1) {
+        after.completeGuidedStep('combat');
       }
     }
+  },
 
-    // ==================== 2. ACTIVE SECTOR COMBAT (100% ATTACK BARS + BOSS PHASES) ====================
-    if (activeCombat && !activeCombat.paused) {
-      changed = true;
-      const enemy = ENEMY_MAP[activeCombat.enemyId];
-      if (enemy) {
-        let c = { ...activeCombat, playerAttackInterval: shipStats.attackInterval };
+  runCatchUp: (seconds, reason) => {
+    const cap = offlineCapSec(get().researchNodes);
+    const capped = Math.min(seconds, cap);
+    runChunkedCatchUp({ get, set }, capped, reason, seconds > cap ? cap : undefined);
+  },
 
-        // Shield regen during combat
-        if (ship.currentShield < shipStats.maxShield) {
-          ship = {
-            ...ship,
-            currentShield: Math.min(shipStats.maxShield, ship.currentShield + shipStats.shieldRegenPerSec * dtSec),
-          };
-        }
+  setActiveRecipe: (recipe) => {
+    const task = get().activeSkillTask;
+    if (!task) return;
+    sfxEngine.playClick();
+    set({ activeSkillTask: { ...task, recipe } });
+  },
 
-        // Handle Enemy Respawn Delay (2.4s standard / 3.2s Boss) so defeated enemies explode, vanish,
-        // and the next hostile warps cleanly into the arena instead of appearing instantaneously!
-        if (c.respawnTimer > 0) {
-          const nextTimer = Math.max(0, c.respawnTimer - dtSec);
-          c.respawnTimer = nextTimer;
-          c.playerAttackElapsed = 0;
-          c.enemyAttackElapsed = 0;
-          if (nextTimer <= 0) {
-            c.enemyHp = enemy.maxHp;
-            c.enemyShield = enemy.maxShield;
-            c.enemyPhaseIndex = 0;
-          }
-          activeCombat = c;
-        } else {
-        // Player Attack Bar (100% pulse guarantee)
-        if (c.playerPulseUntil <= nowMs) {
-          const nextP = c.playerAttackElapsed + dtSec;
-          if (nextP >= c.playerAttackInterval) {
-            // Consume directive Photonic Charge Cells occasionally
-            if ((st.directives.precisionLock || st.directives.aegisHarmonic || st.directives.salvageOverride) && (inventory.solar_cell_charge ?? 0) > 0 && Math.random() < 0.25) {
-              inventory = { ...inventory, solar_cell_charge: Math.max(0, (inventory.solar_cell_charge ?? 0) - 1) };
-            }
+  spendMasteryPool: (skillId, actionId) => {
+    const st = get();
+    const skill = SKILL_MAP[skillId];
+    const action = skill?.actions.find((a) => a.id === actionId);
+    const sp = st.skills[skillId];
+    if (!skill || !action || !sp) return false;
+    const cur = sp.actionMastery[actionId] ?? 0;
+    const cost = poolCostForNextLevel(cur, action);
+    if (cost === null || sp.masteryPoolXp < cost) return false;
+    sfxEngine.playUpgrade();
+    set({
+      skills: {
+        ...st.skills,
+        [skillId]: {
+          ...sp,
+          masteryPoolXp: sp.masteryPoolXp - cost,
+          actionMastery: { ...sp.actionMastery, [actionId]: cur + cost },
+        },
+      },
+    });
+    return true;
+  },
 
-            const weaknessMult = st.combatStyle === enemy.weakness ? 1.25 : 1.0;
-            const isCrit = Math.random() < shipStats.critChance;
-            const rawDmg = shipStats.attackPower * weaknessMult * (0.88 + Math.random() * 0.24) * (isCrit ? 1.65 : 1.0);
-            const dmg = Math.max(1, Math.round(rawDmg - enemy.defense * 0.22));
+  buyResearch: (nodeId) => {
+    const st = get();
+    const node = RESEARCH_MAP[nodeId];
+    if (!node) return false;
+    const rank = st.researchNodes[nodeId] ?? 0;
+    if (rank >= node.maxRank) return false;
+    if (node.requires && (st.researchNodes[node.requires] ?? 0) < 1) return false;
+    const cost = researchCost(node, rank);
+    if (st.researchPoints < cost) return false;
+    sfxEngine.playUpgrade();
+    set({
+      researchPoints: st.researchPoints - cost,
+      researchNodes: { ...st.researchNodes, [nodeId]: rank + 1 },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `RESEARCH COMPLETE: ${node.name} (Rank ${rank + 1}/${node.maxRank})`, color: node.accent, createdAt: Date.now() },
+      ],
+    });
+    return true;
+  },
 
-            let remDmg = dmg;
-            let nextEShield = c.enemyShield;
-            if (nextEShield > 0) {
-              const absorbed = Math.min(nextEShield, remDmg);
-              nextEShield -= absorbed;
-              remDmg -= absorbed;
-            }
-            const nextEHp = Math.max(0, c.enemyHp - remDmg);
+  setLogisticsRoute: (slot, itemId, reserve) => {
+    const st = get();
+    if (slot < 0 || slot >= st.getLogisticsSlots()) return;
+    sfxEngine.playClick();
+    const safeReserve = Math.max(0, Math.floor(Number.isFinite(reserve) ? reserve : 0));
+    const existing = st.logisticsRoutes.find((r) => r.slot === slot);
+    const route: LogisticsRoute = existing
+      ? { ...existing, itemId, reserve: safeReserve, progress: itemId === existing.itemId ? existing.progress : 0 }
+      : { slot, itemId, reserve: safeReserve, progress: 0, soldTotal: 0, creditsTotal: 0 };
+    set({ logisticsRoutes: [...st.logisticsRoutes.filter((r) => r.slot !== slot), route].sort((a, b) => a.slot - b.slot) });
+  },
 
-            // Check Boss Phase Transitions (66% and 33% HP)
-            let nextPhase = c.enemyPhaseIndex;
-            if (enemy.isBoss && enemy.phases) {
-              const pct = nextEHp / c.enemyMaxHp;
-              if (pct <= 0.33 && nextPhase < 2) {
-                nextPhase = 2;
-                vfxQueue = [...vfxQueue.slice(-14), { id: uid('vfx'), kind: 'boss_phase', value: enemy.phases[2], color: '#f43f5e', timestamp: nowMs }];
-              } else if (pct <= 0.66 && nextPhase < 1) {
-                nextPhase = 1;
-                vfxQueue = [...vfxQueue.slice(-14), { id: uid('vfx'), kind: 'boss_phase', value: enemy.phases[1], color: '#fbbf24', timestamp: nowMs }];
-              }
-            }
+  getLogisticsSlots: () => getLogisticsSlotCount(get()),
 
-            stats = { ...stats, totalDamageDealt: stats.totalDamageDealt + dmg };
-            overdriveCharge = Math.min(100, overdriveCharge + (isCrit ? 16 : 11) * burstChargeMult);
-            if (isCrit) screenShakeUntil = nowMs + 140;
-            sfxEngine.playWeaponFire(isCrit);
-            vfxQueue = [
-              ...vfxQueue.slice(-14),
-              {
-                id: uid('vfx'),
-                kind: isCrit ? 'player_crit' : 'player_hit',
-                value: `${dmg}${isCrit ? '!' : ''}`,
-                color: isCrit ? '#fbbf24' : '#22d3ee',
-                timestamp: nowMs,
-              },
-            ];
+  dismissLevelUp: () => set({ levelUpEvent: null }),
 
-            c.enemyHp = nextEHp;
-            c.enemyShield = nextEShield;
-            c.enemyPhaseIndex = nextPhase;
-            c.playerAttackElapsed = 0;
-            c.playerPulseUntil = nowMs + 145;
+  completeGuidedStep: (step) => {
+    const st = get();
+    const go = st.guidedOnboarding;
+    if (!go.active) return;
+    if (step === 'mining' && go.miningDone) return;
+    if (step === 'equip' && go.equipDone) return;
+    if (step === 'combat' && go.combatDone) return;
 
-            telemetry = [
-              ...telemetry,
-              { timestamp: nowMs, xpGained: 0, creditsGained: 0, damageDealt: dmg, itemsGained: {}, itemsConsumed: {} },
-            ];
+    const nextGo: GuidedOnboardingState = {
+      ...go,
+      miningDone: go.miningDone || step === 'mining',
+      equipDone: go.equipDone || step === 'equip',
+      combatDone: go.combatDone || step === 'combat',
+    };
+    const allDone = nextGo.miningDone && nextGo.equipDone && nextGo.combatDone;
+    const rewardCr = step === 'mining' ? 150 : step === 'equip' ? 200 : 300;
+    const inv = { ...st.inventory };
+    if (step === 'equip') inv.ferrite_plate = (inv.ferrite_plate ?? 0) + 5;
+    if (step === 'combat') inv.patch_gel = (inv.patch_gel ?? 0) + 10;
 
-            // Enemy Defeated!
-            if (c.enemyHp <= 0) {
-              sfxEngine.playExplosion();
-              const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult);
-              const gainedXp = Math.round(enemy.xpReward * shipStats.xpMult);
-              credits += gainedCr;
+    sfxEngine.playUpgrade();
+    set({
+      guidedOnboarding: nextGo,
+      credits: st.credits + rewardCr,
+      inventory: inv,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: allDone
+            ? `ONBOARDING COMPLETE! +${rewardCr} CR — Command Bridge Fully Operational!`
+            : `STEP COMPLETE (+${rewardCr} CR)`,
+          color: '#34d399',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+  },
 
-              // Grant XP to active weapon style + Hull + Shields
-              const styleSkillId =
-                st.combatStyle === 'kinetic'
-                  ? 'kinetic_ballistics'
-                  : st.combatStyle === 'energy'
-                  ? 'directed_energy'
-                  : st.combatStyle === 'ordnance'
-                  ? 'ordnance_missiles'
-                  : 'drone_warfare';
+  dismissGuidedOnboarding: () => {
+    const st = get();
+    set({ guidedOnboarding: { ...st.guidedOnboarding, active: false } });
+    get().saveGame();
+  },
 
-              skills = { ...skills };
-              for (const [sid, frac] of [
-                [styleSkillId, 0.55],
-                ['hull_integrity', 0.25],
-                ['deflector_shields', 0.20],
-              ] as const) {
-                const sp = skills[sid];
-                const add = Math.max(1, Math.round(gainedXp * frac));
-                const nxp = sp.xp + add;
-                skills[sid] = { ...sp, xp: nxp, level: levelFromXp(nxp) };
-              }
+  startNewCampaign: (slotId, config) => {
+    const doc = DOCTRINE_MAP[config.doctrine] ?? DOCTRINE_MAP.prospector;
+    const now = Date.now();
+    const cleanName = config.name.trim() || 'U.S.S. Horizon Spark';
+    const cleanReg = config.registryCode.trim().toUpperCase() || 'NX-7401';
 
-              // Roll enemy drops
-              const itemsGained: Record<string, number> = {};
-              inventory = { ...inventory };
-              const combatDrops: StageLootDrop[] = [];
-              for (const drop of enemy.drops) {
-                if (Math.random() <= Math.min(1, drop.chance * shipStats.lootBonusMult)) {
-                  const qty = drop.minQty + Math.floor(Math.random() * (drop.maxQty - drop.minQty + 1));
-                  inventory[drop.itemId] = (inventory[drop.itemId] ?? 0) + qty;
-                  itemsGained[drop.itemId] = (itemsGained[drop.itemId] ?? 0) + qty;
-                  const idef = ITEMS[drop.itemId];
-                  if (idef) {
-                    combatDrops.push({
-                      id: uid('cdrop'),
-                      itemId: drop.itemId,
-                      label: idef.name,
-                      qty,
-                      rarity: idef.rarity,
-                      color: idef.color,
-                      source: 'combat',
-                      timestamp: nowMs,
-                    });
-                    if (idef.rarity === 'rare' || idef.rarity === 'epic' || idef.rarity === 'legendary') {
-                      rareDropBanner = {
-                        id: uid('rare'),
-                        itemId: drop.itemId,
-                        title: idef.name,
-                        subtitle: enemy.isBoss ? `SECTOR BOSS LOOT • ${enemy.name}` : `Rare Salvage from ${enemy.name}`,
-                        rarity: idef.rarity,
-                        color: idef.color,
-                        qty,
-                        timestamp: nowMs,
-                      };
-                      sfxEngine.playRareDrop();
-                    }
-                  }
-                }
-              }
-              combatDrops.push({
-                id: uid('cdrop'),
-                label: 'CR',
-                qty: gainedCr,
-                rarity: 'common',
-                color: '#e5b94c',
-                source: 'combat',
-                timestamp: nowMs + 60,
-              });
-              stageLootDrops = [...stageLootDrops.slice(-18), ...combatDrops];
-
-              // Accumulate live session combat tally for the floating Combat Mini-HUD!
-              const nextSessionItems = { ...(c.sessionItems ?? {}) };
-              for (const [itemId, q] of Object.entries(itemsGained)) {
-                nextSessionItems[itemId] = (nextSessionItems[itemId] ?? 0) + q;
-              }
-              c.sessionKills = (c.sessionKills ?? 0) + 1;
-              c.sessionCredits = (c.sessionCredits ?? 0) + gainedCr;
-              c.sessionItems = nextSessionItems;
-              const bestDrop = combatDrops.find((d) => Boolean(d.itemId)) ?? combatDrops[0];
-              if (bestDrop) {
-                c.lastLootDrop = {
-                  itemId: bestDrop.itemId,
-                  label: bestDrop.label,
-                  qty: bestDrop.qty,
-                  color: bestDrop.color,
-                  killedName: enemy.name,
-                };
-              }
-
-              // Track sequential unlock kills & Boss clear
-              enemyKillCounts = {
-                ...enemyKillCounts,
-                [enemy.id]: (enemyKillCounts[enemy.id] ?? 0) + 1,
-              };
-              const wasFirstKill = enemyKillCounts[enemy.id] === 1;
-              if (enemy.isBoss && enemy.sectorId > highestSectorBossCleared) {
-                highestSectorBossCleared = enemy.sectorId;
-              }
-
-              // Check Bounty Contract progress
-              if (bounty.enemyId === enemy.id) {
-                const nextCount = bounty.currentCount + 1;
-                if (nextCount >= bounty.targetCount) {
-                  credits += bounty.rewardCredits;
-                  const bSp = skills.bounty_hunting;
-                  const bXp = bSp.xp + Math.round(gainedXp * 1.4);
-                  skills.bounty_hunting = { ...bSp, xp: bXp, level: levelFromXp(bXp) };
-                  lootPopups = [
-                    ...lootPopups.slice(-5),
-                    { id: uid('pop'), text: `BOUNTY COMPLETE! +${bounty.rewardCredits.toLocaleString()} CR`, color: '#fbbf24', createdAt: nowMs },
-                  ];
-                  // Roll next bounty from unlocked non-boss enemies
-                  const nextEnemyId = enemy.orderIndex < 5 ? `s${enemy.sectorId}_e${enemy.orderIndex + 2}` : enemy.id;
-                  const chosen = ENEMY_MAP[nextEnemyId] ? nextEnemyId : enemy.id;
-                  bounty = {
-                    enemyId: chosen,
-                    targetCount: 5 + Math.min(15, Math.floor(stats.totalEnemiesDefeated / 4)),
-                    currentCount: 0,
-                    rewardCredits: Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 50) * 6),
-                  };
-                } else {
-                  bounty = { ...bounty, currentCount: nextCount };
-                }
-              }
-
-              stats = {
-                ...stats,
-                totalEnemiesDefeated: stats.totalEnemiesDefeated + 1,
-                totalBossesDefeated: stats.totalBossesDefeated + (enemy.isBoss ? 1 : 0),
-                totalCreditsEarned: stats.totalCreditsEarned + gainedCr,
-              };
-
-              telemetry = [
-                ...telemetry,
-                { timestamp: nowMs, xpGained: gainedXp, creditsGained: gainedCr, damageDealt: 0, itemsGained, itemsConsumed: {} },
-              ];
-
-              const unlockNotice = wasFirstKill
-                ? enemy.isBoss
-                  ? ` SECTOR ${enemy.sectorId + 1} JUMP GATE UNLOCKED!`
-                  : ` NEXT HOSTILE UNLOCKED!`
-                : '';
-
-              // Only trigger top-right banner on major combat unlocks / bosses (routine drops animate on battle stage!)
-              if (wasFirstKill || enemy.isBoss) {
-                lootPopups = [
-                  ...lootPopups.slice(-2),
-                  {
-                    id: uid('pop'),
-                    text: enemy.isBoss
-                      ? `BOSS DEFEATED: ${enemy.name}! SECTOR ${enemy.sectorId + 1} OPEN!`
-                      : `NEW HOSTILE UNLOCKED IN SECTOR ${String(enemy.sectorId).padStart(2, '0')}!`,
-                    color: '#f6c445',
-                    createdAt: nowMs,
-                  },
-                ];
-              }
-
-              vfxQueue = [
-                ...vfxQueue.slice(-14),
-                { id: uid('vfx'), kind: 'enemy_kill', value: enemy.isBoss ? 'BOSS DESTROYED!' : 'TARGET DESTROYED', color: '#fbbf24', timestamp: nowMs },
-              ];
-
-              c.combatLog = [
-                {
-                  id: uid('clog'),
-                  text: `Destroyed ${enemy.name}! +${gainedXp} XP, +${gainedCr} CR.${unlockNotice}`,
-                  color: '#4ade80',
-                  time: new Date().toLocaleTimeString(),
-                },
-                ...c.combatLog.slice(0, 24),
-              ];
-
-              // Boss Kill Bonus: Chance to drop an actual Rare/Epic/Legendary 3D Ship Part & Discover New Blueprints!
-              if (enemy.isBoss) {
-                screenShakeUntil = nowMs + 420;
-                const dropTier = enemy.sectorId >= 18 ? 'legendary' : enemy.sectorId >= 8 ? 'epic' : 'rare';
-                const pool = SHIP_PART_BLUEPRINTS.filter((b) => b.rarity === dropTier);
-                if (pool.length > 0 && (wasFirstKill || Math.random() < 0.35)) {
-                  const undiscovered = pool.filter((b) => !discoveredBlueprints.includes(b.id));
-                  const picked = undiscovered.length > 0 ? undiscovered[0] : pool[Math.floor(Math.random() * pool.length)];
-                  if (!discoveredBlueprints.includes(picked.id)) {
-                    discoveredBlueprints = [...discoveredBlueprints, picked.id];
-                  }
-                  const droppedPart: OwnedShipPart = {
-                    uid: uid('part'),
-                    blueprintId: picked.id,
-                    family: picked.family,
-                    rarity: picked.rarity,
-                    enhanceLevel: wasFirstKill ? 1 : 0,
-                    obtainedAt: nowMs,
-                  };
-                  ownedParts = [droppedPart, ...ownedParts];
-                  rareDropBanner = {
-                    id: uid('rare'),
-                    title: `${picked.name} (3D Ship Part!)`,
-                    subtitle: `Looted from ${enemy.name} — Equip in 3D Ship Builder!`,
-                    rarity: picked.rarity === 'omega' ? 'legendary' : (picked.rarity as 'rare' | 'epic' | 'legendary'),
-                    color: RARITY_META[picked.rarity].color,
-                    qty: 1,
-                    timestamp: nowMs,
-                  };
-                }
-              }
-
-              // Auto-Advance to Next Unlocked Hostile if Ascension Auto-Advance AI Perk is active!
-              if (wasFirstKill && (st.ascensionPerks?.asc_auto_advance ?? 0) > 0 && !enemy.isBoss) {
-                const sec = SECTORS.find((s) => s.id === enemy.sectorId);
-                const nextEn = sec?.enemies[enemy.orderIndex + 1];
-                if (nextEn) {
-                  c.enemyId = nextEn.id;
-                  c.enemyMaxHp = nextEn.maxHp;
-                  c.enemyMaxShield = nextEn.maxShield;
-                  c.enemyAttackInterval = nextEn.attackInterval;
-                }
-              }
-
-              // Trigger Respawn Delay (enemy stays destroyed for 2.4s / Boss 3.2s before next hostile warps in!)
-              c.enemyHp = 0;
-              c.enemyShield = 0;
-              c.enemyPhaseIndex = 0;
-              c.playerAttackElapsed = 0;
-              c.enemyAttackElapsed = 0;
-              c.respawnDuration = enemy.isBoss ? 3.2 : 2.4;
-              c.respawnTimer = c.respawnDuration;
-            }
-          } else {
-            c.playerAttackElapsed = nextP;
-          }
-        }
-
-        // Enemy Attack Bar (only fires if enemy is alive & not respawning!)
-        if (c.respawnTimer > 0) {
-          activeCombat = c;
-        } else if (c.enemyPulseUntil <= nowMs) {
-          const nextE = c.enemyAttackElapsed + dtSec;
-          if (nextE >= c.enemyAttackInterval) {
-            const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
-            const rawEDmg = enemy.attackPower * phaseBoost * (0.85 + Math.random() * 0.3);
-            const finalDmg = Math.max(1, Math.round(rawEDmg - shipStats.defense * 0.25));
-
-            let rem = finalDmg;
-            let curShield = ship.currentShield;
-            let curHp = ship.currentHp;
-            if (curShield > 0) {
-              const abs = Math.min(curShield, rem);
-              curShield -= abs;
-              rem -= abs;
-            }
-            curHp = Math.max(0, curHp - rem);
-
-            // Auto-Repair check (Melvor Auto-Eat)
-            const repairItem = ITEMS[st.equippedRepairItemId];
-            if (
-              curHp > 0 &&
-              curHp / shipStats.maxHp <= st.autoRepairThresholdPct / 100 &&
-              repairItem?.healAmount &&
-              (inventory[st.equippedRepairItemId] ?? 0) > 0
-            ) {
-              inventory = {
-                ...inventory,
-                [st.equippedRepairItemId]: (inventory[st.equippedRepairItemId] ?? 0) - 1,
-              };
-              curHp = Math.min(shipStats.maxHp, curHp + repairItem.healAmount);
-              sfxEngine.playRepair();
-              vfxQueue = [
-                ...vfxQueue.slice(-14),
-                { id: uid('vfx'), kind: 'repair', value: `AUTO +${repairItem.healAmount}`, color: '#4ade80', timestamp: nowMs },
-              ];
-            }
-
-            ship = { ...ship, currentHp: curHp, currentShield: curShield };
-            sfxEngine.playEnemyHit();
-            vfxQueue = [
-              ...vfxQueue.slice(-14),
-              {
-                id: uid('vfx'),
-                kind: rem === 0 ? 'shield_absorb' : 'enemy_hit',
-                value: rem === 0 ? `SHIELD -${finalDmg}` : `-${finalDmg}`,
-                color: rem === 0 ? '#38bdf8' : '#f43f5e',
-                timestamp: nowMs,
-              },
-            ];
-
-            c.enemyAttackElapsed = 0;
-            c.enemyPulseUntil = nowMs + 145;
-
-            if (curHp <= 0) {
-              // Emergency Warp Retreat — zero permanent item loss, respawn at 50% hull
-              c.combatLog = [
-                {
-                  id: uid('clog'),
-                  text: `Hull critical! Emergency Warp engaged — retreated safely to Drydock.`,
-                  color: '#f43f5e',
-                  time: new Date().toLocaleTimeString(),
-                },
-                ...c.combatLog.slice(0, 24),
-              ];
-              ship = { ...ship, currentHp: Math.round(shipStats.maxHp * 0.5), currentShield: shipStats.maxShield };
-              activeCombat = null;
-            } else {
-              activeCombat = c;
-            }
-          } else {
-            c.enemyAttackElapsed = nextE;
-            activeCombat = c;
-          }
-        } else {
-          activeCombat = c;
-        }
-        } // end else (not respawning)
-      }
-    }
-
-    // ==================== 2.5 PARALLEL AUTOMATED ESCORT DRONES (MULTI-TASKING!) ====================
-    if (escortDrones.length > 0) {
-      const droneEff = 0.72 + Math.min(0.45, (skills.drone_warfare?.level ?? 1) * 0.005);
-      const nextDrones: EscortDroneSlot[] = [];
-      let droneUpdated = false;
-      for (const dr of escortDrones) {
-        const dSk = SKILL_MAP[dr.skillId];
-        const dAct = dSk?.actions.find((a) => a.id === dr.actionId);
-        if (!dSk || !dAct) continue;
-        const dDur = Math.max(0.85, dAct.baseTime / (shipStats.actionSpeedMult * droneEff));
-        const nextEl = dr.elapsed + dtSec;
-        if (nextEl >= dDur) {
-          // Check material inputs if any
-          const canPay = !dAct.inputs || dAct.inputs.every((c) => (inventory[c.itemId] ?? 0) >= c.qty);
-          if (canPay) {
-            droneUpdated = true;
-            inventory = { ...inventory };
-            if (dAct.inputs) {
-              for (const c of dAct.inputs) inventory[c.itemId] = Math.max(0, (inventory[c.itemId] ?? 0) - c.qty);
-            }
-            const gXp = Math.round(dAct.xp * shipStats.xpMult);
-            const gCr = Math.round(dAct.creditsReward * shipStats.lootBonusMult);
-            credits += gCr;
-            const prevSp = skills[dSk.id];
-            const nxp = (prevSp?.xp ?? 0) + gXp;
-            skills = {
-              ...skills,
-              [dSk.id]: { ...prevSp, xp: nxp, level: levelFromXp(nxp), masteryPoolXp: (prevSp?.masteryPoolXp ?? 0) + dAct.masteryXp },
-            };
-            if (dAct.outputItemId) {
-              const outQ = (dAct.outputQty ?? 1) * (Math.random() < shipStats.doubleOutputChance ? 2 : 1);
-              inventory[dAct.outputItemId] = (inventory[dAct.outputItemId] ?? 0) + outQ;
-            }
-            stats = {
-              ...stats,
-              totalActionsCompleted: stats.totalActionsCompleted + 1,
-              totalCreditsEarned: stats.totalCreditsEarned + gCr,
-            };
-            nextDrones.push({ ...dr, elapsed: 0, duration: dDur, sessionCycles: dr.sessionCycles + 1 });
-          } else {
-            nextDrones.push({ ...dr, elapsed: 0, duration: dDur });
-          }
-        } else {
-          droneUpdated = true;
-          nextDrones.push({ ...dr, elapsed: nextEl, duration: dDur });
-        }
-      }
-      if (droneUpdated) {
-        escortDrones = nextDrones;
-        changed = true;
-      }
-    }
-
-    // ==================== 3. ACHIEVEMENT CHECKS (STEAMWORKS SYNC) ====================
-    if (changed) {
-      const checkProxy = {
-        stats,
-        highestSectorBossCleared,
-        ship,
-        unlockedSkillCount: SKILLS.filter((sk) => {
-          const req = sk.unlockReq;
-          if (req.type === 'starter') return true;
-          if (req.type === 'skill_level' && req.skillId && req.level) return (skills[req.skillId]?.level ?? 1) >= req.level;
-          if (req.type === 'sector_boss' && req.sectorId) return highestSectorBossCleared >= req.sectorId;
-          if (req.type === 'hull_tier' && req.hullTier) return ship.hullTier >= req.hullTier;
-          return false;
-        }).length,
-        totalSkillLevel: Object.values(skills).reduce((a, b) => a + b.level, 0),
-      };
-
-      for (const ach of ACHIEVEMENTS) {
-        if (!unlockedAchievements.includes(ach.id) && ach.check(checkProxy)) {
-          unlockedAchievements = [...unlockedAchievements, ach.id];
-          credits += ach.rewardCredits;
-          lootPopups = [
-            ...lootPopups.slice(-5),
-            { id: uid('pop'), text: `ACHIEVEMENT: ${ach.title} (+${ach.rewardCredits.toLocaleString()} CR)`, color: '#fbbf24', createdAt: nowMs },
-          ];
-          const desk = (window as unknown as { starforgeDesktop?: { unlockAchievement: (id: string) => void } }).starforgeDesktop;
-          desk?.unlockAchievement(ach.steamId);
-        }
-      }
-
-      set({
-        credits,
-        inventory,
-        skills,
-        ship,
-        activeSkillTask,
-        activeCombat,
-        enemyKillCounts,
-        highestSectorBossCleared,
-        bounty,
-        stats,
-        lootPopups,
-        stageLootDrops,
-        rareDropBanner,
-        vfxQueue,
-        telemetry,
-        unlockedAchievements,
-        sectorAnomalies,
-        nextAnomalyAt,
-        escortDrones,
-        overdriveCharge,
-        resonanceCharge,
-        discoveredBlueprints,
-        ownedParts,
-        screenShakeUntil,
+    // Build doctrine-specific starter 3D loadout (visually distinct per doctrine!)
+    // plus 1 extra spare module ready to mount during Guided Onboarding Step 2.
+    const starterParts: OwnedShipPart[] = [];
+    const starterEquipped: Partial<Record<ShipModuleFamily, string>> = {};
+    doc.starterBlueprints.forEach((bpId, idx) => {
+      const bp = PART_BLUEPRINT_MAP[bpId];
+      if (!bp) return;
+      const pUid = `starter_${config.doctrine}_${bp.family}_${idx}`;
+      starterParts.push({
+        uid: pUid,
+        blueprintId: bp.id,
+        family: bp.family,
+        rarity: bp.rarity,
+        enhanceLevel: 0,
+        obtainedAt: now,
+      });
+      starterEquipped[bp.family] = pUid;
+    });
+    const spareBp = PART_BLUEPRINT_MAP[doc.spareOnboardingBlueprint];
+    if (spareBp) {
+      starterParts.push({
+        uid: `starter_spare_${spareBp.family}`,
+        blueprintId: spareBp.id,
+        family: spareBp.family,
+        rarity: spareBp.rarity,
+        enhanceLevel: 0,
+        obtainedAt: now,
       });
     }
+    const baseInv: Record<string, number> = {
+      patch_gel: 8,
+      ferrite_ore: 6,
+      ferrite_plate: 10,
+      solar_cell_charge: 8,
+    };
+    for (const [itemId, qty] of Object.entries(doc.starterItems)) {
+      baseInv[itemId] = (baseInv[itemId] ?? 0) + qty;
+    }
+
+    setActiveSlotId(slotId);
+    const initialShip = {
+      name: cleanName,
+      registryCode: cleanReg,
+      emblem: config.emblem,
+      doctrine: config.doctrine,
+      hullTier: 1,
+      paint: config.paint,
+      currentHp: 120,
+      currentShield: 35,
+      modules: createInitialModules(),
+    };
+
+    set({
+      activeSlotId: slotId,
+      activeView: 'skill',
+      selectedSkillId: 'asteroid_mining',
+      selectedSectorId: 1,
+      showOnboarding: false,
+      showDailyModal: false,
+      showMasteryModal: false,
+      offlineReport: null,
+      catchUp: null,
+      levelUpEvent: null,
+      guidedOnboarding: { active: true, miningDone: false, equipDone: false, combatDone: false },
+
+      credits: doc.starterCredits,
+      inventory: baseInv,
+      equippedRepairItemId: 'patch_gel',
+      autoRepairThresholdPct: 45,
+
+      ship: initialShip,
+      unlockedHulls: [1],
+      discoveredBlueprints: [...DEFAULT_DISCOVERED_BLUEPRINTS],
+      ownedParts: starterParts,
+      equippedParts: starterEquipped,
+      loadoutPresets: createInitialPresets().map((pr) => ({ ...pr, paint: config.paint })),
+
+      escortDrones: [],
+      overdriveCharge: 40,
+      resonanceCharge: 40,
+      screenShakeUntil: 0,
+
+      exploredPlanets: [],
+      planetCooldowns: {},
+      activeExpeditions: [],
+      ascensionCount: 0,
+      quantumPoints: 0,
+      ascensionPerks: {},
+
+      combatStyle: config.doctrine === 'vanguard' ? 'kinetic' : config.doctrine === 'aegis' ? 'energy' : 'kinetic',
+      combatStance: config.doctrine === 'aegis' ? 'defensive' : 'balanced',
+      directives: { precisionLock: false, aegisHarmonic: false, salvageOverride: false },
+      bounty: { enemyId: 's1_e1', targetCount: 5, currentCount: 0, rewardCredits: 95 },
+
+      skills: createInitialSkills(),
+      activeSkillTask: null,
+      activeCombat: null,
+      enemyKillCounts: {},
+      highestSectorBossCleared: 0,
+      claimedMissions: [],
+      unlockedAchievements: [],
+      dailyStreak: 0,
+      lastDailyClaimDate: null,
+      starNodes: {
+        orion_yield: 0,
+        cygnus_speed: 0,
+        vega_firepower: 0,
+        polaris_shield: 0,
+        kepler_xp: 0,
+        horizon_loot: 0,
+      },
+      veins: {},
+      researchPoints: 0,
+      researchNodes: {},
+      logisticsRoutes: [],
+      telemetry: [],
+      lootPopups: [],
+      stageLootDrops: [],
+      rareDropBanner: null,
+      vfxQueue: [],
+      sectorAnomalies: [createRandomAnomaly(1, now)],
+      nextAnomalyAt: now + 48000,
+      stats: {
+        totalActionsCompleted: 0,
+        totalEnemiesDefeated: 0,
+        totalBossesDefeated: 0,
+        totalCreditsEarned: doc.starterCredits,
+        totalDamageDealt: 0,
+        startedAt: now,
+        lastSavedAt: now,
+      },
+    });
+
+    // Top off HP/Shield to doctrine-boosted maximums
+    const computed = get().getShipComputedStats();
+    set((s) => ({
+      ship: { ...s.ship, currentHp: computed.maxHp, currentShield: computed.maxShield },
+    }));
+    get().saveGame();
+  },
+
+  deleteSaveSlot: (slotId) => {
+    deleteSlotRaw(slotId);
   },
 
   saveGame: () => {
     const st = get();
+    // Never persist mid-replay: that would stamp un-advanced state with "now" and lose the offline time
+    if (st.catchUp) return;
     const payload = JSON.stringify({
       version: 1,
       savedAt: Date.now(),
@@ -2533,7 +1900,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       directives: st.directives,
       bounty: st.bounty,
       skills: st.skills,
-      activeSkillTask: st.activeSkillTask ? { skillId: st.activeSkillTask.skillId, actionId: st.activeSkillTask.actionId } : null,
+      activeSkillTask: st.activeSkillTask
+        ? { skillId: st.activeSkillTask.skillId, actionId: st.activeSkillTask.actionId, recipe: st.activeSkillTask.recipe ?? 0 }
+        : null,
+      veins: st.veins,
+      researchPoints: st.researchPoints,
+      researchNodes: st.researchNodes,
+      logisticsRoutes: st.logisticsRoutes,
       activeCombatEnemyId: st.activeCombat ? st.activeCombat.enemyId : null,
       enemyKillCounts: st.enemyKillCounts,
       highestSectorBossCleared: st.highestSectorBossCleared,
@@ -2544,23 +1917,22 @@ export const useGameStore = create<GameState>((set, get) => ({
       starNodes: st.starNodes,
       theme: st.theme,
       showOnboarding: st.showOnboarding,
+      guidedOnboarding: st.guidedOnboarding,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
-    try {
-      localStorage.setItem(SAVE_KEY, payload);
-    } catch {
-      // ignore quota
-    }
+    writeSlotRaw(st.activeSlotId, payload);
     const desk = (window as unknown as { starforgeDesktop?: { writeSave: (p: string) => void } }).starforgeDesktop;
     desk?.writeSave(payload);
   },
 
-  loadGame: () => {
+  loadSlot: (slotId) => {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
+      ensureSlotMigration();
+      const raw = readSlotRaw(slotId);
+      if (!raw) return false;
       const data = JSON.parse(raw);
-      if (!data || data.version !== 1) return;
+      if (!data || data.version !== 1) return false;
+      setActiveSlotId(slotId);
 
       const mergedSkills = createInitialSkills();
       if (data.skills) {
@@ -2570,50 +1942,22 @@ export const useGameStore = create<GameState>((set, get) => ({
       }
 
       const now = Date.now();
-      const awaySec = Math.min(86400, Math.max(0, Math.floor((now - (data.savedAt ?? now)) / 1000)));
-      let offlineReport: OfflineReport | null = null;
-      let credits = data.credits ?? 150;
+      const awaySec = Math.max(0, Math.floor((now - (data.savedAt ?? now)) / 1000));
+      const credits = data.credits ?? 150;
       const inventory: Record<string, number> = { ...(data.inventory ?? {}) };
 
-      // 100% accurate offline progression for active skill task!
-      if (awaySec >= 20 && data.activeSkillTask?.skillId && data.activeSkillTask?.actionId) {
-        const sk = SKILL_MAP[data.activeSkillTask.skillId];
-        const act = sk?.actions.find((a) => a.id === data.activeSkillTask.actionId);
-        if (sk && act && (!act.inputs || act.inputs.length === 0)) {
-          const cycles = Math.floor(awaySec / act.baseTime);
-          if (cycles > 0) {
-            const xpGained = cycles * act.xp;
-            const crGained = cycles * act.creditsReward;
-            credits += crGained;
-            const sp = mergedSkills[sk.id];
-            const nxp = sp.xp + xpGained;
-            mergedSkills[sk.id] = { ...sp, xp: nxp, level: levelFromXp(nxp), masteryPoolXp: sp.masteryPoolXp + cycles * act.masteryXp };
-            const itemsGained: Record<string, number> = {};
-            if (act.outputItemId) {
-              const q = cycles * (act.outputQty ?? 1);
-              inventory[act.outputItemId] = (inventory[act.outputItemId] ?? 0) + q;
-              itemsGained[act.outputItemId] = q;
-            }
-            offlineReport = {
-              secondsAway: awaySec,
-              activityName: `${sk.name} · ${act.name}`,
-              cyclesCompleted: cycles,
-              xpGained,
-              creditsGained: crGained,
-              enemiesDefeated: 0,
-              itemsGained,
-            };
-          }
-        }
-      }
-
       const theme: ThemeMode = data.theme ?? 'deep-space';
-      document.body.className = `theme-${theme}`;
+      if (typeof document !== 'undefined') {
+        document.body.className = `theme-${theme}`;
+      }
 
       const loadedShip = data.ship
         ? {
             ...get().ship,
             ...data.ship,
+            registryCode: data.ship.registryCode ?? 'NX-7401',
+            emblem: data.ship.emblem ?? 'horizon_delta',
+            doctrine: data.ship.doctrine ?? 'prospector',
             paint: data.ship.paint ?? 'default',
             modules: { ...createInitialModules(), ...(data.ship.modules ?? {}) },
           }
@@ -2631,6 +1975,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         data.equippedParts ?? (Array.isArray(data.ownedParts) ? {} : { turret: 'starter_turret_1', mining: 'starter_mining_1' });
 
       set({
+        activeSlotId: slotId,
+        activeSkillTask: null,
+        activeCombat: null,
         credits,
         inventory,
         equippedRepairItemId: data.equippedRepairItemId ?? 'patch_gel',
@@ -2661,40 +2008,59 @@ export const useGameStore = create<GameState>((set, get) => ({
         lastDailyClaimDate: data.lastDailyClaimDate ?? null,
         starNodes: { ...get().starNodes, ...(data.starNodes ?? {}) },
         theme,
-        showOnboarding: data.showOnboarding ?? false,
+        showOnboarding: false,
+        guidedOnboarding: data.guidedOnboarding ?? { active: false, miningDone: false, equipDone: false, combatDone: false },
         stats: data.stats ?? get().stats,
-        offlineReport,
+        veins: data.veins ?? {},
+        researchPoints: data.researchPoints ?? 0,
+        researchNodes: data.researchNodes ?? {},
+        logisticsRoutes: Array.isArray(data.logisticsRoutes) ? data.logisticsRoutes : [],
+        offlineReport: null,
+        catchUp: null,
       });
 
       if (data.activeSkillTask?.skillId && data.activeSkillTask?.actionId) {
         get().startSkillAction(data.activeSkillTask.skillId, data.activeSkillTask.actionId);
+        const task = get().activeSkillTask;
+        if (task && data.activeSkillTask.recipe === 1) set({ activeSkillTask: { ...task, recipe: 1 } });
       } else if (data.activeCombatEnemyId) {
         get().startCombat(data.activeCombatEnemyId);
       }
-    } catch {
-      // ignore corrupted save
-    }
-  },
 
-  exportSave: () => {
-    get().saveGame();
-    return localStorage.getItem(SAVE_KEY) ?? '';
-  },
-
-  importSave: (json) => {
-    try {
-      const parsed = JSON.parse(json);
-      if (parsed?.version !== 1) return false;
-      localStorage.setItem(SAVE_KEY, json);
-      get().loadGame();
+      // Offline progress: re-simulate the time away with the exact same rules as live play
+      if (awaySec >= OFFLINE_MIN_SEC) get().runCatchUp(awaySec, 'offline');
       return true;
     } catch {
       return false;
     }
   },
 
+  loadGame: () => {
+    get().loadSlot(getActiveSlotId());
+  },
+
+  exportSave: () => {
+    get().saveGame();
+    return readSlotRaw(get().activeSlotId) ?? '';
+  },
+
+  importSaveToSlot: (slotId, json) => {
+    try {
+      const parsed = JSON.parse(json);
+      if (parsed?.version !== 1) return false;
+      writeSlotRaw(slotId, json);
+      return get().loadSlot(slotId);
+    } catch {
+      return false;
+    }
+  },
+
+  importSave: (json) => {
+    return get().importSaveToSlot(get().activeSlotId, json);
+  },
+
   resetSave: () => {
-    localStorage.removeItem(SAVE_KEY);
+    deleteSlotRaw(get().activeSlotId);
     window.location.reload();
   },
 }));

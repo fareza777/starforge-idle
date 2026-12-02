@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
+import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from '../data/shipEvolution';
+import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
-import { SKILL_MAP } from '../data/skills';
+import { ITEMS, SKILL_MAP } from '../data/skills';
 
 interface Particle {
   x: number;
@@ -75,12 +76,12 @@ interface SceneConfig {
 }
 
 const BOUNTY_ENEMY_BY_TIER = [
-  'assets/baked/enemies/enemy_drone.png',
-  'assets/baked/enemies/enemy_interceptor.png',
-  'assets/baked/enemies/enemy_corvette.png',
-  'assets/baked/enemies/enemy_gunship.png',
-  'assets/baked/enemies/enemy_destroyer.png',
-  'assets/baked/enemies/boss_crimson_corsair.png',
+  'assets/baked/enemies/enemy_drone.webp',
+  'assets/baked/enemies/enemy_interceptor.webp',
+  'assets/baked/enemies/enemy_corvette.webp',
+  'assets/baked/enemies/enemy_gunship.webp',
+  'assets/baked/enemies/enemy_destroyer.webp',
+  'assets/baked/enemies/boss_crimson_corsair.webp',
 ];
 
 function getSceneConfig(skillId: string, actionIndex: number): SceneConfig {
@@ -102,104 +103,133 @@ function getSceneConfig(skillId: string, actionIndex: number): SceneConfig {
 
     // 2. Gunnery & Weapons Drills -> Armored Combat Calibration Target Buoy!
     case 'kinetic_ballistics':
-      return { mode: 'gunnery_kinetic', targetAsset: 'assets/baked/props/prop_target_drone.png', hudTag: 'BALLISTIC FIRING RANGE' };
+      return { mode: 'gunnery_kinetic', targetAsset: 'assets/baked/props/prop_target_drone.webp', hudTag: 'BALLISTIC FIRING RANGE' };
     case 'directed_energy':
-      return { mode: 'gunnery_energy', targetAsset: 'assets/baked/props/prop_target_drone.png', hudTag: 'PLASMA BEAM CALIBRATION' };
+      return { mode: 'gunnery_energy', targetAsset: 'assets/baked/props/prop_target_drone.webp', hudTag: 'PLASMA BEAM CALIBRATION' };
     case 'ordnance_missiles':
-      return { mode: 'gunnery_missile', targetAsset: 'assets/baked/props/prop_target_drone.png', hudTag: 'GUIDED ORDNANCE LOCK' };
+      return { mode: 'gunnery_missile', targetAsset: 'assets/baked/props/prop_target_drone.webp', hudTag: 'GUIDED ORDNANCE LOCK' };
 
     // 3. Autonomous Drone Warfare & Robotics -> Squadron of Mini-Drones Flying Formations!
     case 'drone_warfare':
-      return { mode: 'drone_swarm', targetAsset: 'assets/baked/props/prop_target_drone.png', hudTag: 'AUTONOMOUS WING FORMATION' };
+      return { mode: 'drone_swarm', targetAsset: 'assets/baked/props/prop_target_drone.webp', hudTag: 'AUTONOMOUS WING FORMATION' };
     case 'robotics_drones':
-      return { mode: 'drone_swarm', targetAsset: 'assets/baked/props/prop_orbital_foundry.png', hudTag: 'DRONE SWARM ASSEMBLY' };
+      return { mode: 'drone_swarm', targetAsset: 'assets/baked/props/prop_orbital_foundry.webp', hudTag: 'DRONE SWARM ASSEMBLY' };
 
     // 4. Mining, Ice & Planetary Core Drilling -> Real 3D Asteroid / Crystal / Comet!
     case 'asteroid_mining':
       return {
         mode: 'mining_extraction',
-        targetAsset: tierIdx >= 3 ? 'assets/baked/props/prop_asteroid_crystal.png' : 'assets/baked/props/prop_asteroid_ore.png',
+        targetAsset: tierIdx >= 3 ? 'assets/baked/props/prop_asteroid_crystal.webp' : 'assets/baked/props/prop_asteroid_ore.webp',
         hudTag: 'MINING LASER ENGAGED',
       };
     case 'ice_harvesting':
-      return { mode: 'mining_extraction', targetAsset: 'assets/baked/props/prop_ice_comet.png', hudTag: 'CRYO-COMET EXTRACTION' };
+      return { mode: 'mining_extraction', targetAsset: 'assets/baked/props/prop_ice_comet.webp', hudTag: 'CRYO-COMET EXTRACTION' };
     case 'core_drilling':
-      return { mode: 'mining_extraction', targetAsset: 'assets/baked/props/prop_asteroid_crystal.png', hudTag: 'SEISMIC CORE DRILL' };
+      return { mode: 'mining_extraction', targetAsset: 'assets/baked/props/prop_asteroid_crystal.webp', hudTag: 'SEISMIC CORE DRILL' };
 
     // 5. Gas, Solar, Nebula & Graviton Siphoning -> Swirling Vortex Funnel!
     case 'gas_siphoning':
     case 'solar_skimming':
     case 'nebula_condensing':
-      return { mode: 'gas_siphon', targetAsset: 'assets/baked/props/prop_gas_core.png', hudTag: 'ATMOSPHERIC SIPHON ACTIVE' };
+      return { mode: 'gas_siphon', targetAsset: 'assets/baked/props/prop_gas_core.webp', hudTag: 'ATMOSPHERIC SIPHON ACTIVE' };
     case 'graviton_trapping':
-      return { mode: 'gas_siphon', targetAsset: 'assets/baked/props/prop_asteroid_crystal.png', hudTag: 'GRAVITON CONTAINMENT' };
+      return { mode: 'gas_siphon', targetAsset: 'assets/baked/props/prop_asteroid_crystal.webp', hudTag: 'GRAVITON CONTAINMENT' };
 
     // 6. Salvage, Scavenging, Archaeology & Cargo -> Derelict Hulk + Tractor Tether & Cutting Torch!
     case 'wreckage_salvaging':
     case 'deep_scavenging':
     case 'xeno_archaeology':
     case 'cargo_logistics':
-      return { mode: 'salvage_excavate', targetAsset: 'assets/baked/props/prop_derelict_wreck.png', hudTag: 'TRACTOR SALVAGE TETHER' };
+      return { mode: 'salvage_excavate', targetAsset: 'assets/baked/props/prop_derelict_wreck.webp', hudTag: 'TRACTOR SALVAGE TETHER' };
 
     // 7. Orbital Foundry, Refining & Fabrication -> Drydock Gantry / Molten Crucible + Welding Arcs!
     case 'ore_refining':
-      return { mode: 'orbital_foundry', targetAsset: 'assets/baked/props/prop_forge_crucible.png', hudTag: 'PLASMA SMELTING CRUCIBLE' };
+      return { mode: 'orbital_foundry', targetAsset: 'assets/baked/props/prop_forge_crucible.webp', hudTag: 'PLASMA SMELTING CRUCIBLE' };
     case 'hull_forging':
     case 'weaponry_assembly':
     case 'thruster_propulsion':
     case 'micro_circuitry':
     case 'munitions_synthesis':
     case 'citadel_construction':
-      return { mode: 'orbital_foundry', targetAsset: 'assets/baked/props/prop_orbital_foundry.png', hudTag: 'ORBITAL FOUNDRY GANTRY' };
+      return { mode: 'orbital_foundry', targetAsset: 'assets/baked/props/prop_orbital_foundry.webp', hudTag: 'ORBITAL FOUNDRY GANTRY' };
 
     // 8. Shields, Reactors, ECM & Tactical Command -> Live Hex Shield & Energy Rings Around Flagship!
     case 'deflector_shields':
     case 'shield_engineering':
-      return { mode: 'shield_reactor', targetAsset: 'assets/baked/props/prop_star_beacon.png', hudTag: 'DEFLECTOR MATRIX OVERCHARGE' };
+      return { mode: 'shield_reactor', targetAsset: 'assets/baked/props/prop_star_beacon.webp', hudTag: 'DEFLECTOR MATRIX OVERCHARGE' };
     case 'reactor_physics':
     case 'electronic_warfare':
     case 'tactical_command':
-      return { mode: 'shield_reactor', targetAsset: 'assets/baked/props/prop_quantum_cube.png', hudTag: 'TACTICAL REACTOR SYNC' };
+      return { mode: 'shield_reactor', targetAsset: 'assets/baked/props/prop_quantum_cube.webp', hudTag: 'TACTICAL REACTOR SYNC' };
 
     // 9. Hull Maintenance, Nanites & Bio-Hydroponics -> Bio Dome / Drydock + Hull Repair Scanlines!
     case 'exo_botany':
     case 'bio_ration_synthesis':
-      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_hydro_dome.png', hudTag: 'BIO-HYDROPONICS SYNTHESIS' };
+      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_hydro_dome.webp', hudTag: 'BIO-HYDROPONICS SYNTHESIS' };
     case 'cryo_chemistry':
-      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_ice_comet.png', hudTag: 'CRYO-CATALYST SYNTHESIS' };
+      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_ice_comet.webp', hudTag: 'CRYO-CATALYST SYNTHESIS' };
     case 'hull_integrity':
     case 'ship_maintenance':
     case 'nanotech_assembly':
-      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_orbital_foundry.png', hudTag: 'NANITE HULL DIAGNOSTICS' };
+      return { mode: 'nanite_bio', targetAsset: 'assets/baked/props/prop_orbital_foundry.webp', hudTag: 'NANITE HULL DIAGNOSTICS' };
 
     // 10. Hyperspace Warp Gates, Trade Convoys & Colony Supply -> Animated Warp Gate + Shuttle Traffic!
     case 'trade_brokerage':
     case 'wormhole_navigation':
     case 'warp_mechanics':
     case 'colony_logistics':
-      return { mode: 'warp_convoy', targetAsset: 'assets/baked/props/prop_warp_gate.png', hudTag: 'HYPERSPACE TRANSIT RELAY' };
+      return { mode: 'warp_convoy', targetAsset: 'assets/baked/props/prop_warp_gate.webp', hudTag: 'HYPERSPACE TRANSIT RELAY' };
 
     // 11. Evasive Piloting -> Live High-Speed Asteroid Slalom & Vector Thruster Trails!
     case 'evasive_piloting':
-      return { mode: 'evasive_slalom', targetAsset: 'assets/baked/props/prop_asteroid_ore.png', hudTag: 'HIGH-G EVASIVE SLALOM' };
+      return { mode: 'evasive_slalom', targetAsset: 'assets/baked/props/prop_asteroid_ore.webp', hudTag: 'HIGH-G EVASIVE SLALOM' };
 
     // 12. Science, Cartography, Radar, Decryption, Diplomacy & Training -> 360° Radar Cone + Telemetry Packets!
     case 'exo_geology':
-      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_asteroid_crystal.png', hudTag: 'MINERAL SPECTROSCOPY' };
+      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_asteroid_crystal.webp', hudTag: 'MINERAL SPECTROSCOPY' };
     case 'quantum_computing':
     case 'research_lab':
     case 'crew_training':
-      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_quantum_cube.png', hudTag: 'QUANTUM TELEMETRY LAB' };
+      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_quantum_cube.webp', hudTag: 'QUANTUM TELEMETRY LAB' };
     default:
-      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_star_beacon.png', hudTag: 'DEEP-SPACE SENSOR SWEEP' };
+      return { mode: 'radar_science', targetAsset: 'assets/baked/props/prop_star_beacon.webp', hudTag: 'DEEP-SPACE SENSOR SWEEP' };
   }
 }
 
 const imgCache: Record<string, HTMLImageElement> = {};
+
+// Per-tier prop variants: the same baked prop is tinted toward the operation's output colour,
+// so Ferrite and Omega Prism asteroids no longer look identical. Cached per (src, colour, strength).
+const tintCache: Record<string, HTMLCanvasElement> = {};
+function getTintedProp(img: HTMLImageElement, color: string, strength: number): HTMLCanvasElement | HTMLImageElement {
+  if (strength <= 0.01) return img;
+  const key = `${img.src}|${color}|${strength.toFixed(2)}`;
+  const cached = tintCache[key];
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext('2d');
+  if (!g) return img;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = strength;
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  // keep highlights crisp: re-apply the original luminance lightly
+  g.globalCompositeOperation = 'soft-light';
+  g.globalAlpha = 0.5;
+  g.drawImage(img, 0, 0);
+  tintCache[key] = c;
+  return c;
+}
 function loadImg(src: string): HTMLImageElement | null {
   if (!src) return null;
   if (!imgCache[src]) {
     const im = new Image();
+    im.onerror = () => {
+      delete imgCache[src];
+    };
     im.src = src;
     imgCache[src] = im;
   }
@@ -257,15 +287,27 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       }
     };
 
+    let cssW = 1;
+    let cssH = 1;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      cssW = Math.max(1, rect.width);
+      cssH = Math.max(1, rect.height);
+      const nextW = Math.max(1, Math.round(cssW * dpr));
+      const nextH = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
     };
     resize();
     window.addEventListener('resize', resize);
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(canvas);
 
     const render = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -280,10 +322,19 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         : 0;
       const accent = skill?.accent ?? '#32b8c6';
       const cfg = getSceneConfig(skillId, activeIdx);
+      const stageAction = skill?.actions[activeIdx];
+      const tierColor = (stageAction?.outputItemId && ITEMS[stageAction.outputItemId]?.color) || accent;
+      const tierStrength = Math.min(0.45, 0.1 + activeIdx * 0.03);
+      const tierScale = 0.92 + Math.min(11, activeIdx) * 0.022;
+      const vein = skill?.category === 'extraction' && stageAction ? st.veins[stageAction.id] : undefined;
+      const veinDepleted = Boolean(vein && vein.hp <= 0);
+      const veinRich = Boolean(vein && vein.rich && vein.hp > 0);
 
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const w = cssW;
+      const h = cssH;
       ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       // Soft ambient spotlight halo (unboxed, floating over painted space backdrop)
       const haloX = cfg.mode === 'shield_reactor' ? w * 0.34 : w * 0.68;
@@ -339,7 +390,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         }
         drops.push({
           id: d.id,
-          iconSrc: d.itemId ? `assets/baked/icons/items/${d.itemId}.png` : 'assets/baked/icons/nav/credits.png',
+          iconSrc: d.itemId ? `assets/baked/icons/items/${d.itemId}.webp` : 'assets/baked/icons/nav/credits.webp',
           x: Math.max(96, Math.min(w - 96, cfg.mode === 'evasive_slalom' ? w * 0.54 : targetBaseX)),
           y: Math.max(26, spawnY),
           vx: 0,
@@ -358,8 +409,11 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       impactFlash = Math.max(0, impactFlash - dt * 3.2);
       bountyWarpIn = Math.max(0, bountyWarpIn - dt);
 
-      const hullVisualRatio = 0.62 + (st.ship.hullTier - 1) * 0.042;
-      const noseX = shipBaseX + Math.round(42 * hullVisualRatio);
+      const hullMetrics = HULL_SPRITE_METRICS[st.ship.hullTier] ?? HULL_SPRITE_METRICS[1];
+      // Balanced sleek ship length (~84–96px at T1, growing smoothly up to ~115–128px at T10)
+      const targetShipLen = Math.min(h * 0.44, w * 0.145, 128) * (0.76 + (Math.min(10, st.ship.hullTier) - 1) * 0.027);
+      const shipSize = targetShipLen / hullMetrics.spanY;
+      const noseX = shipBaseX + shipSize * (hullMetrics.nose - 0.015);
       const noseY = shipBaseY;
 
       // Subtle tactical HUD operation tag at top-right of stage (hidden when another activity's Mini-HUD occupies top-right)
@@ -566,26 +620,48 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         } else if (cfg.mode === 'mining_extraction') {
           // Twin industrial mining lasers + tractor ore fragments flowing back to ship!
           const bw = 3.6 + Math.sin(t * 24) * 1.4 + prog * 2.2;
-          for (const oy of [-7, 7]) {
-            ctx.strokeStyle = accent;
-            ctx.lineWidth = bw + 6;
-            ctx.globalAlpha = 0.30;
+          const beamCol = veinRich ? '#f6c445' : tierColor;
+          const segs = 18;
+          const beamPath = (oy: number, phase: number) => {
             ctx.beginPath();
-            ctx.moveTo(noseX, noseY + oy);
-            ctx.lineTo(targetBaseX - 18, targetBaseY + oy * 0.5);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#fff6d6';
-            ctx.lineWidth = bw * 0.5;
-            ctx.globalAlpha = 0.95;
+            for (let k = 0; k <= segs; k++) {
+              const f = k / segs;
+              const x = noseX + (targetBaseX - 18 - noseX) * f;
+              const yLine = noseY + oy + (targetBaseY + oy * 0.5 - (noseY + oy)) * f;
+              // wobble is pinned at both ends and strongest mid-beam
+              const wob = Math.sin(f * Math.PI) * (Math.sin(t * 31 + f * 14 + phase) * 2.4 + Math.sin(t * 13 + f * 6) * 1.6);
+              if (k === 0) ctx.moveTo(x, yLine + wob);
+              else ctx.lineTo(x, yLine + wob);
+            }
+          };
+          if (!veinDepleted) {
+            for (const [oy, phase] of [[-7, 0], [7, 1.7]] as const) {
+              ctx.strokeStyle = beamCol;
+              ctx.lineWidth = bw + 7;
+              ctx.globalAlpha = 0.28;
+              beamPath(oy, phase);
+              ctx.stroke();
+              ctx.strokeStyle = '#fff6d6';
+              ctx.lineWidth = bw * 0.5;
+              ctx.globalAlpha = 0.95;
+              beamPath(oy, phase);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            // hot impact bloom where the beams bite into the rock
+            const ix = targetBaseX - 18;
+            const bloom = ctx.createRadialGradient(ix, targetBaseY, 1, ix, targetBaseY, 26 + Math.sin(t * 40) * 4);
+            bloom.addColorStop(0, 'rgba(255,255,255,0.95)');
+            bloom.addColorStop(0.35, `${beamCol}cc`);
+            bloom.addColorStop(1, `${beamCol}00`);
+            ctx.fillStyle = bloom;
             ctx.beginPath();
-            ctx.moveTo(noseX, noseY + oy);
-            ctx.lineTo(targetBaseX - 18, targetBaseY + oy * 0.5);
-            ctx.stroke();
+            ctx.arc(ix, targetBaseY, 30, 0, Math.PI * 2);
+            ctx.fill();
+            if (Math.random() < 0.8) burst(ix, targetBaseY + (Math.random() - 0.5) * 24, beamCol, veinRich ? 4 : 3, 150);
           }
-          if (Math.random() < 0.55) burst(targetBaseX - 18, targetBaseY + (Math.random() - 0.5) * 24, accent, 2, 105);
           // Ore chunks pulled back into cargo hold
-          if (fireAccum >= 0.34) {
+          if (fireAccum >= 0.34 && !veinDepleted) {
             fireAccum = 0;
             projectiles.push({
               x: targetBaseX - 20,
@@ -858,9 +934,36 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         }
 
         if (targetImg) {
-          ctx.shadowColor = `${accent}77`;
-          ctx.shadowBlur = isRunning ? 22 : 10;
-          ctx.drawImage(targetImg, -propSize / 2, -propSize / 2, propSize, propSize);
+          const tinted = cfg.mode === 'bounty_hunt' ? targetImg : getTintedProp(targetImg, tierColor, tierStrength);
+          const sz = cfg.mode === 'bounty_hunt' ? propSize : propSize * tierScale;
+          const crispTarget = getCrispSprite(tinted, sz, {
+            key: cfg.mode === 'bounty_hunt' ? targetImg.src : `${targetImg.src}|${tierColor}|${tierStrength.toFixed(2)}`,
+            sharpen: 0.22,
+          });
+          ctx.shadowColor = veinRich ? '#f6c445cc' : `${tierColor}88`;
+          ctx.shadowBlur = veinRich ? 34 + Math.sin(t * 6) * 8 : isRunning ? 22 : 10;
+          if (veinDepleted) ctx.globalAlpha *= 0.28 + 0.12 * Math.sin(t * 5);
+          ctx.drawImage(crispTarget, -sz / 2, -sz / 2, sz, sz);
+          if (veinRich) {
+            // glittering facets on a RICH deposit
+            for (let k = 0; k < 6; k++) {
+              const a = t * 1.7 + k * 1.05;
+              const r = sz * (0.18 + 0.14 * ((k * 37) % 5) / 5);
+              const tw = Math.max(0, Math.sin(t * 7 + k * 2.3));
+              ctx.fillStyle = `rgba(255, 236, 160, ${(tw * 0.95).toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.7, 1.5 + tw * 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          if (veinDepleted) {
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            ctx.font = '800 11px "Exo 2", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#fda4af';
+            ctx.fillText('DEPLETED — RE-SCANNING', 0, sz * 0.42);
+          }
         }
 
         if (impactFlash > 0.05) {
@@ -920,24 +1023,24 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       // ==================== RENDER EVOLVING FLAGSHIP + MOUNTED MODULES ====================
       const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
       const hullImg = loadImg(hullDef.asset);
-      const shipSize = 158;
 
       ctx.save();
       ctx.translate(shipBaseX, shipBaseY);
       ctx.rotate(Math.PI / 2 + shipPitch);
 
-      // Twin/multi sculpted ion afterburner thruster plumes
-      const sternY = shipSize * (0.28 * hullVisualRatio);
-      const flameLen = (isRunning ? 36 : 20) + Math.sin(t * 36) * 8 + st.ship.hullTier * 2.0;
-      const thrustOffsets = st.ship.hullTier <= 3 ? [-12, 12] : [-16, 0, 16];
-      for (const tx of thrustOffsets) {
+      // Sleek nozzle-aligned ion afterburner thruster plumes
+      const sternY = shipSize * (hullMetrics.stern - 0.018);
+      const flameLen = (isRunning ? 26 : 15) + Math.sin(t * 36) * 5 + st.ship.hullTier * 1.1;
+      const flameHalfW = Math.max(2.6, Math.min(5.2, targetShipLen * 0.04));
+      for (const normX of hullMetrics.thrusters) {
+        const tx = normX * shipSize;
         const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + flameLen);
         fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.36, accent);
+        fg.addColorStop(0.35, accent);
         fg.addColorStop(1, 'rgba(56,189,248,0)');
         ctx.fillStyle = fg;
         ctx.beginPath();
-        ctx.ellipse(tx, sternY + flameLen * 0.42, 5.2 + st.ship.hullTier * 0.6, flameLen * 0.54, 0, 0, Math.PI * 2);
+        ctx.ellipse(tx, sternY + flameLen * 0.44, flameHalfW, flameLen * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -945,22 +1048,26 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       const visualTiers = st.getEffectiveModuleVisualTiers();
 
       if (hullImg) {
-        ctx.save();
-        if (paintDef && paintDef.canvasFilter !== 'none') ctx.filter = paintDef.canvasFilter;
-        ctx.shadowColor = `${paintDef?.accentSwatch ?? accent}66`;
-        ctx.shadowBlur = 16;
-        ctx.drawImage(hullImg, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
-        ctx.restore();
-      }
-
-      const modScale = Math.min(1, hullVisualRatio * 0.96);
-      ctx.scale(modScale, modScale);
-      for (const m of SHIP_MODULES) {
-        const vt = visualTiers[m.family] ?? 0;
-        if (vt > 0) {
-          const mImg = loadImg(`assets/baked/ship/mod_${m.family}_${vt}.png`);
-          if (mImg) ctx.drawImage(mImg, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
+        const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
+        for (const m of SHIP_MODULES) {
+          const vt = visualTiers[m.family] ?? 0;
+          if (vt > 0) {
+            const mImg = loadImg(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
+            if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
+          }
         }
+        const shipSprite = getCrispShipComposite({
+          hullImg,
+          hullTier: st.ship.hullTier,
+          paintId: st.ship.paint,
+          paintFilter: paintDef?.canvasFilter ?? 'none',
+          modScale: moduleSpriteScale(st.ship.hullTier),
+          modules: loadedMods,
+          displayPx: shipSize,
+        });
+        ctx.shadowColor = 'rgba(2, 8, 22, 0.72)';
+        ctx.shadowBlur = 10;
+        ctx.drawImage(shipSprite, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
       }
       ctx.restore();
 
@@ -1139,6 +1246,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      resizeObserver?.disconnect();
     };
   }, [skillId]);
 

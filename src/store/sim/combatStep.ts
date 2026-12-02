@@ -1,0 +1,402 @@
+import { EnemyDef, OwnedShipPart } from '../../types/game';
+import { ITEMS } from '../../data/skills';
+import {
+  BOSS_CHARGE_BASE_WINDUP_SEC,
+  BOSS_CHARGE_DAMAGE_MULT,
+  BOSS_CHARGE_INTERVAL_SEC,
+  BOSS_PARRY_STUN_MS,
+  ENEMY_MAP,
+  getEffectiveWeakness,
+  SECTORS,
+} from '../../data/combat';
+import { RARITY_META, SHIP_PART_BLUEPRINTS } from '../../data/shipParts';
+import { sfxEngine } from '../../audio/sfxEngine';
+import type { ActiveCombatState, GameState, StageLootDrop } from '../useGameStore';
+import { SimContext, SimDraft, grantSkillXp, pushPopup, pushVfx } from './draft';
+import type { StepEnv } from './skillStep';
+import { uid } from './ids';
+
+const STYLE_SKILL: Record<string, string> = {
+  kinetic: 'kinetic_ballistics',
+  energy: 'directed_energy',
+  ordnance: 'ordnance_missiles',
+  drone: 'drone_warfare',
+};
+
+/** Settings the combat step reads but never writes. */
+export type CombatSettings = Pick<
+  GameState,
+  'combatStyle' | 'combatStance' | 'directives' | 'equippedRepairItemId' | 'autoRepairThresholdPct' | 'ascensionPerks'
+>;
+
+function logLine(c: ActiveCombatState, ctx: SimContext, text: string, color: string): void {
+  if (ctx.silent) return;
+  c.combatLog = [{ id: uid('clog'), text, color, time: new Date().toLocaleTimeString() }, ...c.combatLog.slice(0, 24)];
+}
+
+export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings): void {
+  const active = d.activeCombat;
+  if (!active || active.paused) return;
+  const enemy = ENEMY_MAP[active.enemyId];
+  if (!enemy) return;
+  const { dtSec, shipStats } = env;
+  const c: ActiveCombatState = { ...active, playerAttackInterval: shipStats.attackInterval };
+
+  if (d.ship.currentShield < shipStats.maxShield) {
+    d.ship = { ...d.ship, currentShield: Math.min(shipStats.maxShield, d.ship.currentShield + shipStats.shieldRegenPerSec * dtSec) };
+  }
+
+  // Respawn delay: destroyed hostile vanishes, next one warps in
+  if (c.respawnTimer > 0) {
+    c.respawnTimer = Math.max(0, c.respawnTimer - dtSec);
+    c.playerAttackElapsed = 0;
+    c.enemyAttackElapsed = 0;
+    if (c.respawnTimer <= 0) {
+      const next = ENEMY_MAP[c.enemyId] ?? enemy;
+      c.enemyHp = next.maxHp;
+      c.enemyShield = next.maxShield;
+      c.enemyPhaseIndex = 0;
+      c.bossCharging = false;
+      c.bossChargeIn = BOSS_CHARGE_INTERVAL_SEC;
+      c.parried = false;
+    }
+    d.activeCombat = c;
+    return;
+  }
+
+  playerAttack(d, ctx, env, cfg, c, enemy);
+  if (c.respawnTimer > 0) {
+    d.activeCombat = c;
+    return;
+  }
+  if (enemy.isBoss && c.enemyPhaseIndex >= 1 && bossSiegeStrike(d, ctx, env, cfg, c, enemy)) return;
+  enemyAttack(d, ctx, env, cfg, c, enemy);
+}
+
+function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): void {
+  const { nowMs, dtSec, shipStats } = env;
+  const nextP = c.playerAttackElapsed + dtSec;
+  if (c.playerPulseUntil > nowMs) {
+    c.playerAttackElapsed = nextP; // pulse is visual only
+    return;
+  }
+  if (nextP < c.playerAttackInterval) {
+    c.playerAttackElapsed = nextP;
+    return;
+  }
+
+  if ((cfg.directives.precisionLock || cfg.directives.aegisHarmonic || cfg.directives.salvageOverride) && (d.inventory.solar_cell_charge ?? 0) > 0 && Math.random() < 0.25) {
+    d.inventory = { ...d.inventory, solar_cell_charge: Math.max(0, (d.inventory.solar_cell_charge ?? 0) - 1) };
+  }
+
+  const weakness = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
+  const weaknessMult = cfg.combatStyle === weakness ? 1.25 : 1.0;
+  const bossMult = enemy.isBoss ? 1 + (env.researchNodes.res_boss_analysis ?? 0) * 0.06 : 1;
+  const isCrit = Math.random() < shipStats.critChance;
+  const rawDmg = shipStats.attackPower * weaknessMult * bossMult * (0.88 + Math.random() * 0.24) * (isCrit ? 1.65 : 1.0);
+  const dmg = Math.max(1, Math.round(rawDmg - enemy.defense * 0.22));
+
+  let remDmg = dmg;
+  let nextEShield = c.enemyShield;
+  if (nextEShield > 0) {
+    const absorbed = Math.min(nextEShield, remDmg);
+    nextEShield -= absorbed;
+    remDmg -= absorbed;
+  }
+  const nextEHp = Math.max(0, c.enemyHp - remDmg);
+
+  if (enemy.isBoss && enemy.phases) {
+    const pct = nextEHp / c.enemyMaxHp;
+    if (pct <= 0.33 && c.enemyPhaseIndex < 2) {
+      c.enemyPhaseIndex = 2;
+      pushVfx(d, ctx, { kind: 'boss_phase', value: `${enemy.phases[2]} — WEAKNESS SHIFTED`, color: '#f43f5e', timestamp: nowMs });
+    } else if (pct <= 0.66 && c.enemyPhaseIndex < 1) {
+      c.enemyPhaseIndex = 1;
+      c.bossChargeIn = 2.5; // first Siege Strike comes quickly after the phase change
+      pushVfx(d, ctx, { kind: 'boss_phase', value: enemy.phases[1], color: '#fbbf24', timestamp: nowMs });
+    }
+  }
+
+  d.stats = { ...d.stats, totalDamageDealt: d.stats.totalDamageDealt + dmg };
+  d.overdriveCharge = Math.min(100, d.overdriveCharge + (isCrit ? 16 : 11) * env.burstChargeMult);
+  if (!ctx.silent) {
+    if (isCrit) d.screenShakeUntil = nowMs + 140;
+    sfxEngine.playWeaponFire(isCrit);
+    pushVfx(d, ctx, { kind: isCrit ? 'player_crit' : 'player_hit', value: `${dmg}${isCrit ? '!' : ''}`, color: isCrit ? '#fbbf24' : '#22d3ee', timestamp: nowMs });
+    d.telemetry = [...d.telemetry, { timestamp: nowMs, xpGained: 0, creditsGained: 0, damageDealt: dmg, itemsGained: {}, itemsConsumed: {} }];
+  }
+
+  c.enemyHp = nextEHp;
+  c.enemyShield = nextEShield;
+  c.playerAttackElapsed = Math.min(nextP - c.playerAttackInterval, c.playerAttackInterval * 0.5);
+  c.playerPulseUntil = nowMs + 145;
+
+  if (c.enemyHp <= 0) onEnemyDefeated(d, ctx, env, cfg, c, enemy);
+}
+
+function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): void {
+  const { nowMs, shipStats } = env;
+  if (!ctx.silent) sfxEngine.playExplosion();
+  const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult);
+  const gainedXp = Math.round(enemy.xpReward * shipStats.xpMult);
+  d.credits += gainedCr;
+
+  const styleSkillId = STYLE_SKILL[cfg.combatStyle] ?? 'kinetic_ballistics';
+  for (const [sid, frac] of [[styleSkillId, 0.55], ['hull_integrity', 0.25], ['deflector_shields', 0.2]] as const) {
+    grantSkillXp(d, ctx, sid, Math.max(1, Math.round(gainedXp * frac)), nowMs);
+  }
+
+  // Loot
+  const itemsGained: Record<string, number> = {};
+  const inv = { ...d.inventory };
+  const drops: StageLootDrop[] = [];
+  for (const drop of enemy.drops) {
+    if (Math.random() > Math.min(1, drop.chance * shipStats.lootBonusMult)) continue;
+    const qty = drop.minQty + Math.floor(Math.random() * (drop.maxQty - drop.minQty + 1));
+    inv[drop.itemId] = (inv[drop.itemId] ?? 0) + qty;
+    itemsGained[drop.itemId] = (itemsGained[drop.itemId] ?? 0) + qty;
+    const idef = ITEMS[drop.itemId];
+    if (!idef || ctx.silent) continue;
+    drops.push({ id: uid('cdrop'), itemId: drop.itemId, label: idef.name, qty, rarity: idef.rarity, color: idef.color, source: 'combat', timestamp: nowMs });
+    if (idef.rarity === 'rare' || idef.rarity === 'epic' || idef.rarity === 'legendary') {
+      d.rareDropBanner = {
+        id: uid('rare'),
+        itemId: drop.itemId,
+        title: idef.name,
+        subtitle: enemy.isBoss ? `SECTOR BOSS LOOT • ${enemy.name}` : `Rare Salvage from ${enemy.name}`,
+        rarity: idef.rarity,
+        color: idef.color,
+        qty,
+        timestamp: nowMs,
+      };
+      sfxEngine.playRareDrop();
+    }
+  }
+  d.inventory = inv;
+  if (!ctx.silent) {
+    drops.push({ id: uid('cdrop'), label: 'CR', qty: gainedCr, rarity: 'common', color: '#e5b94c', source: 'combat', timestamp: nowMs + 60 });
+    d.stageLootDrops = [...d.stageLootDrops.slice(-18), ...drops];
+  }
+
+  const sessionItems = { ...(c.sessionItems ?? {}) };
+  for (const [itemId, q] of Object.entries(itemsGained)) sessionItems[itemId] = (sessionItems[itemId] ?? 0) + q;
+  c.sessionKills = (c.sessionKills ?? 0) + 1;
+  c.sessionCredits = (c.sessionCredits ?? 0) + gainedCr;
+  c.sessionItems = sessionItems;
+  const best = drops.find((x) => Boolean(x.itemId)) ?? drops[0];
+  if (best) c.lastLootDrop = { itemId: best.itemId, label: best.label, qty: best.qty, color: best.color, killedName: enemy.name };
+
+  d.enemyKillCounts = { ...d.enemyKillCounts, [enemy.id]: (d.enemyKillCounts[enemy.id] ?? 0) + 1 };
+  const wasFirstKill = d.enemyKillCounts[enemy.id] === 1;
+  if (enemy.isBoss && enemy.sectorId > d.highestSectorBossCleared) d.highestSectorBossCleared = enemy.sectorId;
+
+  progressBounty(d, ctx, enemy, gainedXp, nowMs);
+
+  d.stats = {
+    ...d.stats,
+    totalEnemiesDefeated: d.stats.totalEnemiesDefeated + 1,
+    totalBossesDefeated: d.stats.totalBossesDefeated + (enemy.isBoss ? 1 : 0),
+    totalCreditsEarned: d.stats.totalCreditsEarned + gainedCr,
+  };
+
+  if (!ctx.silent) {
+    d.telemetry = [...d.telemetry, { timestamp: nowMs, xpGained: gainedXp, creditsGained: gainedCr, damageDealt: 0, itemsGained, itemsConsumed: {} }];
+    if (wasFirstKill || enemy.isBoss) {
+      pushPopup(
+        d,
+        ctx,
+        enemy.isBoss ? `BOSS DEFEATED: ${enemy.name}! SECTOR ${enemy.sectorId + 1} OPEN!` : `NEW HOSTILE UNLOCKED IN SECTOR ${String(enemy.sectorId).padStart(2, '0')}!`,
+        '#f6c445',
+        nowMs,
+        2
+      );
+    }
+    pushVfx(d, ctx, { kind: 'enemy_kill', value: enemy.isBoss ? 'BOSS DESTROYED!' : 'TARGET DESTROYED', color: '#fbbf24', timestamp: nowMs });
+    const unlockNotice = wasFirstKill ? (enemy.isBoss ? ` SECTOR ${enemy.sectorId + 1} JUMP GATE UNLOCKED!` : ' NEXT HOSTILE UNLOCKED!') : '';
+    logLine(c, ctx, `Destroyed ${enemy.name}! +${gainedXp} XP, +${gainedCr} CR.${unlockNotice}`, '#4ade80');
+  }
+
+  if (enemy.isBoss) rollBossPart(d, ctx, enemy, wasFirstKill, nowMs);
+
+  if (wasFirstKill && (cfg.ascensionPerks?.asc_auto_advance ?? 0) > 0 && !enemy.isBoss) {
+    const nextEn = SECTORS.find((s) => s.id === enemy.sectorId)?.enemies[enemy.orderIndex + 1];
+    if (nextEn) {
+      c.enemyId = nextEn.id;
+      c.enemyMaxHp = nextEn.maxHp;
+      c.enemyMaxShield = nextEn.maxShield;
+      c.enemyAttackInterval = nextEn.attackInterval;
+    }
+  }
+
+  c.enemyHp = 0;
+  c.enemyShield = 0;
+  c.enemyPhaseIndex = 0;
+  c.playerAttackElapsed = 0;
+  c.enemyAttackElapsed = 0;
+  c.bossCharging = false;
+  c.respawnDuration = enemy.isBoss ? 3.2 : 2.4;
+  c.respawnTimer = c.respawnDuration;
+}
+
+function progressBounty(d: SimDraft, ctx: SimContext, enemy: EnemyDef, gainedXp: number, nowMs: number): void {
+  if (d.bounty.enemyId !== enemy.id) return;
+  const nextCount = d.bounty.currentCount + 1;
+  if (nextCount < d.bounty.targetCount) {
+    d.bounty = { ...d.bounty, currentCount: nextCount };
+    return;
+  }
+  d.credits += d.bounty.rewardCredits;
+  grantSkillXp(d, ctx, 'bounty_hunting', Math.round(gainedXp * 1.4), nowMs);
+  pushPopup(d, ctx, `BOUNTY COMPLETE! +${d.bounty.rewardCredits.toLocaleString()} CR`, '#fbbf24', nowMs, 5);
+  const nextEnemyId = enemy.orderIndex < 5 ? `s${enemy.sectorId}_e${enemy.orderIndex + 2}` : enemy.id;
+  const chosen = ENEMY_MAP[nextEnemyId] ? nextEnemyId : enemy.id;
+  d.bounty = {
+    enemyId: chosen,
+    targetCount: 5 + Math.min(15, Math.floor(d.stats.totalEnemiesDefeated / 4)),
+    currentCount: 0,
+    rewardCredits: Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 50) * 6),
+  };
+}
+
+function rollBossPart(d: SimDraft, ctx: SimContext, enemy: EnemyDef, wasFirstKill: boolean, nowMs: number): void {
+  if (!ctx.silent) d.screenShakeUntil = nowMs + 420;
+  const dropTier = enemy.sectorId >= 18 ? 'legendary' : enemy.sectorId >= 8 ? 'epic' : 'rare';
+  const pool = SHIP_PART_BLUEPRINTS.filter((b) => b.rarity === dropTier);
+  if (pool.length === 0 || !(wasFirstKill || Math.random() < 0.35)) return;
+  const undiscovered = pool.filter((b) => !d.discoveredBlueprints.includes(b.id));
+  const picked = undiscovered.length > 0 ? undiscovered[0] : pool[Math.floor(Math.random() * pool.length)];
+  if (!d.discoveredBlueprints.includes(picked.id)) d.discoveredBlueprints = [...d.discoveredBlueprints, picked.id];
+  const part: OwnedShipPart = {
+    uid: uid('part'),
+    blueprintId: picked.id,
+    family: picked.family,
+    rarity: picked.rarity,
+    enhanceLevel: wasFirstKill ? 1 : 0,
+    obtainedAt: nowMs,
+  };
+  d.ownedParts = [part, ...d.ownedParts];
+  if (!ctx.silent) {
+    d.rareDropBanner = {
+      id: uid('rare'),
+      title: `${picked.name} (3D Ship Part!)`,
+      subtitle: `Looted from ${enemy.name} — Equip in 3D Ship Builder!`,
+      rarity: picked.rarity === 'omega' ? 'legendary' : (picked.rarity as 'rare' | 'epic' | 'legendary'),
+      color: RARITY_META[picked.rarity].color,
+      qty: 1,
+      timestamp: nowMs,
+    };
+  }
+}
+
+/** Applies hostile damage to the flagship (shield first), with auto-repair. Returns true if the hull broke. */
+function damageShip(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, rawDamage: number): { hullBroken: boolean; absorbedOnly: boolean } {
+  const { shipStats, nowMs } = env;
+  let rem = rawDamage;
+  let curShield = d.ship.currentShield;
+  let curHp = d.ship.currentHp;
+  if (curShield > 0) {
+    const abs = Math.min(curShield, rem);
+    curShield -= abs;
+    rem -= abs;
+  }
+  curHp = Math.max(0, curHp - rem);
+
+  const repairItem = ITEMS[cfg.equippedRepairItemId];
+  if (curHp > 0 && curHp / shipStats.maxHp <= cfg.autoRepairThresholdPct / 100 && repairItem?.healAmount && (d.inventory[cfg.equippedRepairItemId] ?? 0) > 0) {
+    d.inventory = { ...d.inventory, [cfg.equippedRepairItemId]: (d.inventory[cfg.equippedRepairItemId] ?? 0) - 1 };
+    curHp = Math.min(shipStats.maxHp, curHp + repairItem.healAmount);
+    if (!ctx.silent) sfxEngine.playRepair();
+    pushVfx(d, ctx, { kind: 'repair', value: `AUTO +${repairItem.healAmount}`, color: '#4ade80', timestamp: nowMs });
+  }
+  d.ship = { ...d.ship, currentHp: curHp, currentShield: curShield };
+  return { hullBroken: curHp <= 0, absorbedOnly: rem === 0 };
+}
+
+function emergencyWarp(d: SimDraft, ctx: SimContext, env: StepEnv, c: ActiveCombatState): void {
+  logLine(c, ctx, 'Hull critical! Emergency Warp engaged — retreated safely to Drydock.', '#f43f5e');
+  d.ship = { ...d.ship, currentHp: Math.round(env.shipStats.maxHp * 0.5), currentShield: env.shipStats.maxShield };
+  d.activeCombat = null;
+}
+
+/** Boss Siege Strike: telegraphed heavy hit; Shield Surge during the wind-up parries it. Returns true when it consumed this step. */
+function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): boolean {
+  const { dtSec, nowMs, shipStats } = env;
+  const windup = BOSS_CHARGE_BASE_WINDUP_SEC + (env.researchNodes.res_boss_analysis ?? 0) * 0.4;
+  if (!c.bossCharging) {
+    c.bossChargeIn = (c.bossChargeIn ?? BOSS_CHARGE_INTERVAL_SEC) - dtSec;
+    if (c.bossChargeIn > 0) return false;
+    c.bossCharging = true;
+    c.bossChargeElapsed = 0;
+    c.bossChargeWindup = windup;
+    c.parried = false;
+    pushVfx(d, ctx, { kind: 'boss_phase', value: 'SIEGE STRIKE CHARGING — SHIELD SURGE TO PARRY!', color: '#f97316', timestamp: nowMs });
+    d.activeCombat = c;
+    return true;
+  }
+
+  c.bossChargeElapsed = (c.bossChargeElapsed ?? 0) + dtSec;
+  if (c.bossChargeElapsed < (c.bossChargeWindup ?? windup)) {
+    d.activeCombat = c;
+    return true;
+  }
+
+  c.bossCharging = false;
+  c.bossChargeIn = BOSS_CHARGE_INTERVAL_SEC;
+  c.enemyAttackElapsed = 0;
+  if (c.parried) {
+    c.parried = false;
+    c.enemyStunUntil = nowMs + BOSS_PARRY_STUN_MS;
+    d.overdriveCharge = Math.min(100, d.overdriveCharge + 25);
+    pushVfx(d, ctx, { kind: 'shield_absorb', value: 'PARRY! BOSS STUNNED', color: '#38bdf8', timestamp: nowMs });
+    logLine(c, ctx, `Parried ${enemy.name}'s Siege Strike — boss stunned!`, '#38bdf8');
+    d.activeCombat = c;
+    return true;
+  }
+
+  const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
+  const stanceMult = cfg.combatStance === 'defensive' ? 0.5 : 1;
+  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
+  const res = damageShip(d, ctx, env, cfg, dmg);
+  if (!ctx.silent) {
+    d.screenShakeUntil = nowMs + 380;
+    sfxEngine.playEnemyHit();
+  }
+  pushVfx(d, ctx, { kind: 'enemy_hit', value: `SIEGE STRIKE -${dmg}`, color: '#f97316', timestamp: nowMs });
+  if (res.hullBroken) emergencyWarp(d, ctx, env, c);
+  else d.activeCombat = c;
+  return true;
+}
+
+function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): void {
+  const { dtSec, nowMs, shipStats } = env;
+  if ((c.enemyStunUntil ?? 0) > nowMs) {
+    d.activeCombat = c;
+    return;
+  }
+  const nextE = c.enemyAttackElapsed + dtSec;
+  if (c.enemyPulseUntil > nowMs) {
+    c.enemyAttackElapsed = nextE; // pulse is visual only
+    d.activeCombat = c;
+    return;
+  }
+  if (nextE < c.enemyAttackInterval) {
+    c.enemyAttackElapsed = nextE;
+    d.activeCombat = c;
+    return;
+  }
+  const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
+  const rawEDmg = enemy.attackPower * phaseBoost * (0.85 + Math.random() * 0.3);
+  const finalDmg = Math.max(1, Math.round(rawEDmg - shipStats.defense * 0.25));
+  const res = damageShip(d, ctx, env, cfg, finalDmg);
+  if (!ctx.silent) sfxEngine.playEnemyHit();
+  pushVfx(d, ctx, {
+    kind: res.absorbedOnly ? 'shield_absorb' : 'enemy_hit',
+    value: res.absorbedOnly ? `SHIELD -${finalDmg}` : `-${finalDmg}`,
+    color: res.absorbedOnly ? '#38bdf8' : '#f43f5e',
+    timestamp: nowMs,
+  });
+  c.enemyAttackElapsed = Math.min(nextE - c.enemyAttackInterval, c.enemyAttackInterval * 0.5);
+  c.enemyPulseUntil = nowMs + 145;
+  if (res.hullBroken) emergencyWarp(d, ctx, env, c);
+  else d.activeCombat = c;
+}

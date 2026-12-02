@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { Home } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { SKILL_MAP } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { NavBakedIcon, SkillIcon } from './SkillIcon';
 
-export const TopHeaderBar: React.FC = () => {
+interface TopHeaderBarProps {
+  onOpenMainMenu?: () => void;
+}
+
+export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) => {
   const activeView = useGameStore((s) => s.activeView);
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const setView = useGameStore((s) => s.setView);
@@ -68,7 +73,7 @@ export const TopHeaderBar: React.FC = () => {
       : activeView === 'missions'
       ? 'Command Quests'
       : activeView === 'achievements'
-      ? 'Steam Achievements'
+      ? 'Command Achievements'
       : 'System Settings';
 
   const navBtn = (
@@ -82,6 +87,7 @@ export const TopHeaderBar: React.FC = () => {
     return (
       <button
         onClick={() => setView(id)}
+        data-nav-anchor={id}
         className="top-nav-btn"
         style={{
           position: 'relative',
@@ -230,6 +236,16 @@ export const TopHeaderBar: React.FC = () => {
         <button className="top-util-btn" onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
           <NavBakedIcon id="settings" size={20} />
         </button>
+        {onOpenMainMenu && (
+          <button
+            className="top-util-btn"
+            onClick={onOpenMainMenu}
+            title="Save & Return to Title Menu"
+            style={{ ...utilBtnStyle, borderColor: 'rgba(246, 196, 69, 0.42)', color: '#fde047' }}
+          >
+            <Home size={16} />
+          </button>
+        )}
         <div
           className="top-clock-pill"
           style={{

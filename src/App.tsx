@@ -1,12 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
+import { SaveSlotId } from './store/saveSlots';
+import { NewCampaignConfig } from './types/game';
 import { GalacticStageCanvas } from './components/GalacticStageCanvas';
 import { TopHeaderBar } from './components/TopHeaderBar';
 import { LeftSkillRail } from './components/LeftSkillRail';
 import { BottomTelemetryBar } from './components/BottomTelemetryBar';
 import { ActiveCombatMiniHud } from './components/ActiveCombatMiniHud';
 import { RareDropBanner } from './components/RareDropBanner';
+import { LevelUpCelebration } from './components/LevelUpCelebration';
+import { LootFlyToCargo } from './components/LootFlyToCargo';
 import { DualSplashScreen } from './components/DualSplashScreen';
+import { GuidedOnboardingBar } from './components/GuidedOnboardingBar';
+import { MainMenuScreen } from './components/menu/MainMenuScreen';
+import { CinematicIntroScreen } from './components/menu/CinematicIntroScreen';
+import { FlagshipSetupScreen } from './components/menu/FlagshipSetupScreen';
 import { SkillView } from './views/SkillView';
 import { StarMapView } from './views/StarMapView';
 import { CombatView } from './views/CombatView';
@@ -21,24 +29,49 @@ import {
   SettingsView,
 } from './views/UtilityViews';
 
+const MAX_STEP_SEC = 0.1;
+const MAX_INLINE_GAP_SEC = 5;
+const HEARTBEAT_MS = 250;
+
+type AppScreen = 'splash' | 'menu' | 'intro_new' | 'intro_replay' | 'setup' | 'bridge';
+
 export function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [screen, setScreen] = useState<AppScreen>('splash');
+  const [pendingSlotId, setPendingSlotId] = useState<SaveSlotId | undefined>(undefined);
   const activeView = useGameStore((s) => s.activeView);
 
-  // Boot: load saved campaign + run 60fps deterministic tick loop + 15s auto-save + hotkeys
+  // Live 60fps deterministic simulation loop runs ONLY when inside the Command Bridge
   useEffect(() => {
-    const store = useGameStore.getState();
-    store.loadGame();
+    if (screen !== 'bridge') return;
 
     let rafId = 0;
-    let lastNow = performance.now();
-    const loop = (now: number) => {
-      const dt = Math.min(0.1, (now - lastNow) / 1000);
-      lastNow = now;
-      useGameStore.getState().tick(dt, Date.now());
+    let lastWall = Date.now();
+    const advance = () => {
+      const st = useGameStore.getState();
+      if (st.catchUp) return;
+      const now = Date.now();
+      const gapSec = (now - lastWall) / 1000;
+      lastWall = now;
+      if (gapSec <= 0) return;
+      if (gapSec > MAX_INLINE_GAP_SEC) {
+        st.runCatchUp(gapSec, 'background');
+        return;
+      }
+      let remaining = gapSec;
+      while (remaining > 1e-6) {
+        const step = Math.min(MAX_STEP_SEC, remaining);
+        remaining -= step;
+        useGameStore.getState().tick(step, now - remaining * 1000);
+      }
+    };
+    const loop = () => {
+      advance();
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);
+    const heartbeat = window.setInterval(() => {
+      if (document.hidden) advance();
+    }, HEARTBEAT_MS);
 
     const saveInterval = window.setInterval(() => {
       useGameStore.getState().saveGame();
@@ -46,6 +79,7 @@ export function App() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (useGameStore.getState().catchUp) return;
       if (e.key === 'Enter') {
         useGameStore.getState().manualRepair();
       } else if (e.code === 'Space') {
@@ -59,25 +93,96 @@ export function App() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearInterval(heartbeat);
       window.clearInterval(saveInterval);
       window.removeEventListener('keydown', onKeyDown);
       useGameStore.getState().saveGame();
     };
-  }, []);
+  }, [screen]);
 
+  const handleContinueSlot = (slotId: SaveSlotId) => {
+    const ok = useGameStore.getState().loadSlot(slotId);
+    if (ok) {
+      setScreen('bridge');
+    }
+  };
+
+  const handleStartNewCampaignFlow = (slotId?: SaveSlotId) => {
+    setPendingSlotId(slotId);
+    setScreen('intro_new');
+  };
+
+  const handleLaunchCampaign = (slotId: SaveSlotId, config: NewCampaignConfig) => {
+    useGameStore.getState().startNewCampaign(slotId, config);
+    setScreen('bridge');
+  };
+
+  const handleReturnToMenu = () => {
+    useGameStore.getState().saveGame();
+    setScreen('menu');
+  };
+
+  // ==================== OPENING & STEAM MENU SCREENS ====================
+  if (screen === 'splash') {
+    return <DualSplashScreen onComplete={() => setScreen('menu')} />;
+  }
+
+  if (screen === 'menu') {
+    return (
+      <MainMenuScreen
+        onContinue={handleContinueSlot}
+        onNewCampaign={handleStartNewCampaignFlow}
+        onReplayIntro={() => setScreen('intro_replay')}
+      />
+    );
+  }
+
+  if (screen === 'intro_new') {
+    return (
+      <CinematicIntroScreen
+        actionLabel="Skip to Setup"
+        onComplete={() => setScreen('setup')}
+      />
+    );
+  }
+
+  if (screen === 'intro_replay') {
+    return (
+      <CinematicIntroScreen
+        actionLabel="Return to Menu"
+        onComplete={() => setScreen('menu')}
+      />
+    );
+  }
+
+  if (screen === 'setup') {
+    return (
+      <FlagshipSetupScreen
+        initialSlotId={pendingSlotId}
+        onBack={() => setScreen('menu')}
+        onLaunch={handleLaunchCampaign}
+      />
+    );
+  }
+
+  // ==================== LIVE COMMAND BRIDGE ====================
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {/* Full-Bleed Dynamic Zone & Skill Animated Space Stage */}
       <GalacticStageCanvas />
 
-      {/* Dual Splash Sequence (Game Emblem -> F7 Developer) */}
-      {showSplash && <DualSplashScreen onComplete={() => setShowSplash(false)} />}
-
       {/* Glowing Rare / Epic / Legendary Drop Celebration Card Tween */}
       <RareDropBanner />
+      <LevelUpCelebration />
+      <LootFlyToCargo />
 
-      {/* Melvor Idle 2 Top Global Banner */}
-      <TopHeaderBar />
+      {/* Top Global Command Header */}
+      <TopHeaderBar onOpenMainMenu={handleReturnToMenu} />
+
+      {/* Guided 3-Step New Campaign Onboarding Strip (Non-Blocking) */}
+      <div style={{ position: 'relative', zIndex: 15 }}>
+        <GuidedOnboardingBar />
+      </div>
 
       {/* Main Content Area: Ultra-Slim Left 50-Skill Icon Rail + Bespoke Floating Views */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative', zIndex: 10 }}>
@@ -100,10 +205,10 @@ export function App() {
       {/* Floating Live Combat Progress & Loot Overlay when browsing other views */}
       <ActiveCombatMiniHud />
 
-      {/* Melvor Idle 2 Bottom Live Telemetry Ticker Bar */}
+      {/* Bottom Live Telemetry Ticker Bar */}
       <BottomTelemetryBar />
 
-      {/* Onboarding, Daily Supply, Mastery Guild & Offline Sync Modals */}
+      {/* Daily Supply, Mastery Guild & Offline Sync Modals */}
       <ModalsOverlay />
     </div>
   );

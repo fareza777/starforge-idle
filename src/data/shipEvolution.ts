@@ -5,7 +5,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 1,
     name: 'Mk-I Scrap Prospector',
     classTitle: 'Utility Shuttle',
-    asset: 'assets/baked/ship/hull_t1.png',
+    asset: 'assets/baked/ship/hull_t1.webp',
     creditsCost: 0,
     alloyItemId: 'ferrite_plate',
     alloyCost: 0,
@@ -17,7 +17,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 2,
     name: 'Mk-II Horizon Corvette',
     classTitle: 'Recon Corvette',
-    asset: 'assets/baked/ship/hull_t2.png',
+    asset: 'assets/baked/ship/hull_t2.webp',
     creditsCost: 2800,
     alloyItemId: 'ferrite_plate',
     alloyCost: 30,
@@ -29,7 +29,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 3,
     name: 'Mk-III Frontier Frigate',
     classTitle: 'Escort Frigate',
-    asset: 'assets/baked/ship/hull_t3.png',
+    asset: 'assets/baked/ship/hull_t3.webp',
     creditsCost: 14000,
     alloyItemId: 'cobalt_steel_bar',
     alloyCost: 45,
@@ -41,7 +41,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 4,
     name: 'Mk-IV Aegis Destroyer',
     classTitle: 'Strike Destroyer',
-    asset: 'assets/baked/ship/hull_t4.png',
+    asset: 'assets/baked/ship/hull_t4.webp',
     creditsCost: 52000,
     alloyItemId: 'titanium_alloy',
     alloyCost: 65,
@@ -53,7 +53,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 5,
     name: 'Mk-V Vanguard Cruiser',
     classTitle: 'Command Cruiser',
-    asset: 'assets/baked/ship/hull_t5.png',
+    asset: 'assets/baked/ship/hull_t5.webp',
     creditsCost: 165000,
     alloyItemId: 'tungsten_plate',
     alloyCost: 85,
@@ -65,7 +65,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 6,
     name: 'Mk-VI Horizon Battlecruiser',
     classTitle: 'Heavy Battlecruiser',
-    asset: 'assets/baked/ship/hull_t6.png',
+    asset: 'assets/baked/ship/hull_t6.webp',
     creditsCost: 480000,
     alloyItemId: 'iridium_bulkhead',
     alloyCost: 95,
@@ -77,7 +77,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 7,
     name: 'Mk-VII Bastion Carrier',
     classTitle: 'Fleet Carrier',
-    asset: 'assets/baked/ship/hull_t7.png',
+    asset: 'assets/baked/ship/hull_t7.webp',
     creditsCost: 1450000,
     alloyItemId: 'aether_composite',
     alloyCost: 110,
@@ -89,7 +89,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 8,
     name: 'Mk-VIII Apex Dreadnought',
     classTitle: 'Capital Dreadnought',
-    asset: 'assets/baked/ship/hull_t8.png',
+    asset: 'assets/baked/ship/hull_t8.webp',
     creditsCost: 4200000,
     alloyItemId: 'neutronium_plate',
     alloyCost: 120,
@@ -101,7 +101,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 9,
     name: 'Mk-IX Celestial Titan',
     classTitle: 'Orbital Titan',
-    asset: 'assets/baked/ship/hull_t9.png',
+    asset: 'assets/baked/ship/hull_t9.webp',
     creditsCost: 12500000,
     alloyItemId: 'starforge_ingot',
     alloyCost: 140,
@@ -113,7 +113,7 @@ export const HULL_TIERS: HullTierDef[] = [
     tier: 10,
     name: 'Mk-X Sovereign Ark',
     classTitle: 'Galactic Flagship',
-    asset: 'assets/baked/ship/hull_t10.png',
+    asset: 'assets/baked/ship/hull_t10.webp',
     creditsCost: 36000000,
     alloyItemId: 'omega_sovereign_alloy',
     alloyCost: 160,
@@ -272,3 +272,39 @@ export function moduleVisualTier(level: number): 0 | 1 | 2 | 3 {
   if (level < 18) return 2;
   return 3;
 }
+
+/**
+ * Scale applied to modular part models/sprites relative to the hull, identical in the 3D drydock,
+ * combat arena and skill stage so parts sit exactly where they were baked.
+ */
+export function moduleSpriteScale(hullTier: number): number {
+  return Math.min(1.04, (0.72 + (hullTier - 1) * 0.028) * 0.96);
+}
+
+export interface HullSpriteMetric {
+  /** Distance from sprite center to forward nose tip, as a fraction of the 1024px frame. */
+  nose: number;
+  /** Distance from sprite center to rear thruster nozzles, as a fraction of the 1024px frame. */
+  stern: number;
+  /** Total visible hull length (nose-to-stern), as a fraction of the 1024px frame. */
+  spanY: number;
+  /** Horizontal engine nozzle offsets from center, as fractions of the 1024px frame. */
+  thrusters: number[];
+}
+
+/**
+ * Exact Blender-baked sprite framing metrics for hull_t1..t10.webp (SHIP_ORTHO = 8.4).
+ * Ensures crisp consistent ship sizing, nose beam origins, and nozzle-aligned thruster plumes.
+ */
+export const HULL_SPRITE_METRICS: Record<number, HullSpriteMetric> = {
+  1:  { nose: 0.158, stern: 0.240, spanY: 0.398, thrusters: [-0.137, 0, 0.137] },
+  2:  { nose: 0.243, stern: 0.273, spanY: 0.517, thrusters: [-0.063, 0.063] },
+  3:  { nose: 0.255, stern: 0.308, spanY: 0.562, thrusters: [-0.078, 0, 0.078] },
+  4:  { nose: 0.265, stern: 0.314, spanY: 0.579, thrusters: [-0.118, -0.052, 0.052, 0.118] },
+  5:  { nose: 0.237, stern: 0.327, spanY: 0.564, thrusters: [-0.105, 0, 0.105] },
+  6:  { nose: 0.302, stern: 0.348, spanY: 0.649, thrusters: [-0.167, -0.073, 0.073, 0.167] },
+  7:  { nose: 0.266, stern: 0.355, spanY: 0.621, thrusters: [-0.184, -0.071, 0.071, 0.184] },
+  8:  { nose: 0.342, stern: 0.361, spanY: 0.703, thrusters: [-0.177, -0.069, 0.069, 0.177] },
+  9:  { nose: 0.363, stern: 0.385, spanY: 0.748, thrusters: [-0.143, -0.059, 0.059, 0.143] },
+  10: { nose: 0.383, stern: 0.415, spanY: 0.798, thrusters: [-0.215, -0.126, -0.050, 0.050, 0.126, 0.215] },
+};

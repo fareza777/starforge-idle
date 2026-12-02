@@ -1,7 +1,22 @@
 import React from 'react';
-import { Swords, Shield, Lock, Skull, Pause, Play, Wrench, LogOut, Target, Zap } from 'lucide-react';
+import {
+  Swords,
+  Shield,
+  Lock,
+  Skull,
+  Pause,
+  Play,
+  Wrench,
+  LogOut,
+  Target,
+  Zap,
+  Crosshair,
+  AlertTriangle,
+  Sparkles,
+  Check,
+} from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
-import { ENEMY_MAP, SECTORS } from '../data/combat';
+import { ENEMY_MAP, SECTORS, getEffectiveWeakness } from '../data/combat';
 import { ITEMS } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { BakedProgressBar } from '../components/BakedProgressBar';
@@ -9,7 +24,29 @@ import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
 import { CombatStance, CombatStyle } from '../types/game';
 
-const REPAIR_IDS = ['emergency_sealant', 'patch_gel', 'nano_repair_kit', 'cryo_med_pack', 'aether_regen_pack', 'sovereign_nanites', 'omega_repair_swarm'];
+const REPAIR_IDS = [
+  'emergency_sealant',
+  'patch_gel',
+  'nano_repair_kit',
+  'cryo_med_pack',
+  'aether_regen_pack',
+  'sovereign_nanites',
+  'omega_repair_swarm',
+];
+
+const STYLE_META: Record<CombatStyle, { label: string; tip: string }> = {
+  kinetic: { label: 'Kinetic', tip: 'Ballistic railguns & armor-piercing slugs' },
+  energy: { label: 'Energy', tip: 'Directed plasma & beam lances' },
+  ordnance: { label: 'Ordnance', tip: 'Guided missiles & explosive salvos' },
+  drone: { label: 'Drone', tip: 'Autonomous escort drone wing' },
+};
+
+const STANCE_META: Record<CombatStance, { label: string; tip: string }> = {
+  balanced: { label: 'Balanced', tip: 'Standard combat telemetry' },
+  overcharge: { label: 'Overcharge', tip: '+22% Attack, faster volleys, higher incoming risk' },
+  defensive: { label: 'Defensive', tip: 'Halves Siege Strike damage & reinforces defense' },
+  evasive: { label: 'Evasive', tip: 'Improved maneuverability & crit windows' },
+};
 
 export const CombatView: React.FC = () => {
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);
@@ -41,11 +78,26 @@ export const CombatView: React.FC = () => {
   const triggerCombatOverdrive = useGameStore((s) => s.triggerCombatOverdrive);
   const triggerShieldSurge = useGameStore((s) => s.triggerShieldSurge);
 
-  const sector = SECTORS.find((s) => s.id === selectedSectorId) ?? SECTORS[0];
+  const maxUnlockedSectorId = Math.min(SECTORS.length, highestSectorBossCleared + 1);
+  // Only expose unlocked zones + 1 next locked Jump-Gate teaser (prevents spoiling all 25 zones at once)
+  const visibleSectors = SECTORS.filter((s) => s.id <= Math.min(SECTORS.length, maxUnlockedSectorId + 1));
+
+  const rawSector = SECTORS.find((s) => s.id === selectedSectorId) ?? SECTORS[0];
+  const isSectorUnlocked = rawSector.id <= maxUnlockedSectorId;
+  const sector = isSectorUnlocked ? rawSector : SECTORS[Math.max(0, maxUnlockedSectorId - 1)];
+
+  // Progressive enemy discovery inside the active zone: show unlocked enemies + at most 1 next classified teaser
+  const unlockedEnemies = sector.enemies.filter((en) => isEnemyUnlocked(en.id));
+  const nextLockedEnemy = sector.enemies.find((en) => !isEnemyUnlocked(en.id));
+
   const shipStats = getShipComputedStats();
-  const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, ship.hullTier - 1)];
+  const safeTier = Math.max(1, Math.min(HULL_TIERS.length, Math.round(ship.hullTier || 1)));
+  const hullDef = HULL_TIERS[safeTier - 1];
   const activeEnemy = activeCombat ? ENEMY_MAP[activeCombat.enemyId] : null;
   const now = Date.now();
+  const weakness = activeEnemy ? getEffectiveWeakness(activeEnemy, activeCombat?.enemyPhaseIndex ?? 0) : null;
+  const parryWindow = Boolean(activeCombat?.bossCharging && activeCombat.respawnTimer <= 0);
+  const stunned = Boolean(activeCombat && (activeCombat.enemyStunUntil ?? 0) > now && activeCombat.respawnTimer <= 0);
 
   const pPulse = Boolean(activeCombat && activeCombat.playerPulseUntil > now);
   const pProg = activeCombat ? activeCombat.playerAttackElapsed / Math.max(0.1, activeCombat.playerAttackInterval) : 0;
@@ -54,346 +106,789 @@ export const CombatView: React.FC = () => {
 
   const repairDef = ITEMS[equippedRepairItemId];
   const repairQty = inventory[equippedRepairItemId] ?? 0;
+  const bountyPct = Math.min(1, bounty.currentCount / Math.max(1, bounty.targetCount));
+  const activePhaseLabel =
+    activeEnemy?.isBoss && activeEnemy.phases && activeCombat
+      ? activeEnemy.phases[Math.min(activeEnemy.phases.length - 1, activeCombat.enemyPhaseIndex)]
+      : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 10, gap: 10, overflow: 'hidden' }}>
-      {/* TOP DUAL MIRRORED COMBATANT BARS */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <div className="baked-panel" style={{ padding: '8px 12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-            <span className="font-display" style={{ fontSize: 18, fontWeight: 700, color: '#38bdf8' }}>
-              {hullDef.name} <span style={{ color: '#cbd5e1', fontSize: 13 }}>• Combat Lv {shipStats.combatLevel}</span>
-            </span>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: '#6ee7b7' }}>
-              HP {Math.round(ship.currentHp)}/{shipStats.maxHp} • SHD {Math.round(ship.currentShield)}/{shipStats.maxShield}
-            </span>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 10, gap: 9, overflow: 'hidden' }}>
+      {/* ==================== TOP DUAL MIRRORED COMBATANT TELEMETRY CARDS ==================== */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, flexShrink: 0 }}>
+        {/* Left: Flagship Telemetry */}
+        <div className="baked-panel" style={{ padding: '9px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <div
+              className="melvor-well"
+              style={{
+                width: 40,
+                height: 40,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderColor: 'rgba(56, 189, 248, 0.38)',
+                background: 'radial-gradient(circle, rgba(56,189,248,0.18), rgba(4,9,18,0.9))',
+              }}
+            >
+              <img src={hullDef.asset} alt={hullDef.name} style={{ width: 34, height: 34, objectFit: 'contain' }} />
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <span
+                    className="font-display"
+                    style={{
+                      fontSize: 16.5,
+                      fontWeight: 800,
+                      color: '#f8fafc',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {hullDef.name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      background: 'rgba(56,189,248,0.18)',
+                      border: '1px solid rgba(56,189,248,0.42)',
+                      color: '#7dd3fc',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Lv {shipStats.combatLevel}
+                  </span>
+                </div>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <strong style={{ color: '#6ee7b7' }}>{Math.round(ship.currentHp).toLocaleString()}</strong>/{shipStats.maxHp.toLocaleString()} HP
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 5 }}>
+                <BakedProgressBar
+                  progress={ship.currentHp / Math.max(1, shipStats.maxHp)}
+                  color="#22c55e"
+                  label={`HULL ${Math.round((ship.currentHp / Math.max(1, shipStats.maxHp)) * 100)}%`}
+                  height={19}
+                />
+                <BakedProgressBar
+                  progress={ship.currentShield / Math.max(1, shipStats.maxShield)}
+                  color="#38bdf8"
+                  label={`SHD ${Math.round(ship.currentShield)}/${shipStats.maxShield}`}
+                  height={19}
+                />
+              </div>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-            <BakedProgressBar progress={ship.currentHp / Math.max(1, shipStats.maxHp)} color="#34d399" label={`HULL ${Math.round((ship.currentHp / Math.max(1, shipStats.maxHp)) * 100)}%`} height={20} />
-            <BakedProgressBar progress={ship.currentShield / Math.max(1, shipStats.maxShield)} color="#38bdf8" label={`SHIELD ${Math.round((ship.currentShield / Math.max(1, shipStats.maxShield)) * 100)}%`} height={20} />
-          </div>
+
           <BakedProgressBar
             progress={pProg}
             isCompletePulse={pPulse}
             color="#f6c445"
             label={activeCombat ? (pPulse ? '100% VOLLEY FIRED!' : `${combatStyle.toUpperCase()} VOLLEY (${(pProg * 100).toFixed(0)}%)`) : 'WEAPONS STANDBY'}
             rightLabel={`${shipStats.attackInterval.toFixed(2)}s`}
-            height={20}
+            height={19}
           />
         </div>
 
-        <div className={activeEnemy?.isBoss ? 'baked-panel-danger' : 'baked-panel'} style={{ padding: '8px 12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-            <span className="font-display" style={{ fontSize: 18, fontWeight: 700, color: activeEnemy?.isBoss ? '#f6c445' : '#fda4af' }}>
-              {activeEnemy ? `${activeEnemy.name} (Lv ${activeEnemy.level})` : 'No Hostile Locked'}
-            </span>
-            {activeEnemy?.isBoss && activeEnemy.phases && activeCombat && (
-              <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: 'rgba(244,91,105,0.34)', border: '1px solid #f45b69', color: '#fde047', fontWeight: 700 }}>
-                {activeEnemy.phases[activeCombat.enemyPhaseIndex]}
-              </span>
-            )}
+        {/* Right: Hostile Lock-On Telemetry (Symmetrical Height!) */}
+        <div
+          className={activeEnemy?.isBoss ? 'baked-panel-danger' : 'baked-panel'}
+          style={{ padding: '9px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <div
+              className="melvor-well"
+              style={{
+                width: 40,
+                height: 40,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderColor: activeEnemy?.isBoss
+                  ? 'rgba(246, 196, 69, 0.55)'
+                  : activeEnemy
+                  ? 'rgba(244, 91, 105, 0.45)'
+                  : 'rgba(148, 163, 184, 0.24)',
+                background: activeEnemy
+                  ? 'radial-gradient(circle, rgba(244,91,105,0.20), rgba(8,10,18,0.92))'
+                  : 'rgba(6,12,24,0.78)',
+              }}
+            >
+              {activeEnemy ? (
+                <img src={activeEnemy.asset} alt={activeEnemy.name} style={{ width: 34, height: 34, objectFit: 'contain' }} />
+              ) : (
+                <Crosshair size={18} color="#64748b" />
+              )}
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
+                  {activeEnemy?.isBoss && <Skull size={14} color="#f6c445" style={{ flexShrink: 0 }} />}
+                  <span
+                    className="font-display"
+                    style={{
+                      fontSize: 16.5,
+                      fontWeight: 800,
+                      color: activeEnemy?.isBoss ? '#fde047' : activeEnemy ? '#fda4af' : '#94a3b8',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {activeEnemy ? `${activeEnemy.name}` : 'No Hostile Locked'}
+                  </span>
+                  {activeEnemy && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        background: activeEnemy.isBoss ? 'rgba(246,196,69,0.18)' : 'rgba(244,91,105,0.18)',
+                        border: `1px solid ${activeEnemy.isBoss ? 'rgba(246,196,69,0.5)' : 'rgba(244,91,105,0.42)'}`,
+                        color: activeEnemy.isBoss ? '#fde047' : '#fda4af',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Lv {activeEnemy.level}
+                    </span>
+                  )}
+                </div>
+
+                {activePhaseLabel && (
+                  <span
+                    title={activePhaseLabel}
+                    style={{
+                      fontSize: 10.5,
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                      background: 'rgba(244, 63, 94, 0.28)',
+                      border: '1px solid rgba(251, 113, 133, 0.65)',
+                      color: '#fef08a',
+                      fontWeight: 800,
+                      maxWidth: 165,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {activePhaseLabel}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 5 }}>
+                <BakedProgressBar
+                  progress={
+                    activeCombat
+                      ? activeCombat.respawnTimer > 0
+                        ? 1 - activeCombat.respawnTimer / Math.max(0.1, activeCombat.respawnDuration)
+                        : activeCombat.enemyHp / Math.max(1, activeCombat.enemyMaxHp)
+                      : 0
+                  }
+                  color={activeCombat && activeCombat.respawnTimer > 0 ? '#32c5d8' : '#f45b69'}
+                  label={
+                    activeCombat
+                      ? activeCombat.respawnTimer > 0
+                        ? `WARPING (${activeCombat.respawnTimer.toFixed(1)}s)`
+                        : `HP ${Math.round(activeCombat.enemyHp).toLocaleString()}/${activeCombat.enemyMaxHp.toLocaleString()}`
+                      : 'SELECT TARGET'
+                  }
+                  height={19}
+                />
+                <BakedProgressBar
+                  progress={activeCombat && activeCombat.enemyMaxShield > 0 ? activeCombat.enemyShield / activeCombat.enemyMaxShield : 0}
+                  color="#c084fc"
+                  label={
+                    activeCombat
+                      ? activeCombat.enemyMaxShield > 0
+                        ? `SHD ${Math.round(activeCombat.enemyShield)}/${activeCombat.enemyMaxShield}`
+                        : 'NO SHIELD'
+                      : '—'
+                  }
+                  height={19}
+                />
+              </div>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-            <BakedProgressBar
-              progress={
-                activeCombat
-                  ? activeCombat.respawnTimer > 0
-                    ? 1 - activeCombat.respawnTimer / Math.max(0.1, activeCombat.respawnDuration)
-                    : activeCombat.enemyHp / Math.max(1, activeCombat.enemyMaxHp)
-                  : 0
-              }
-              color={activeCombat && activeCombat.respawnTimer > 0 ? '#32c5d8' : '#f45b69'}
-              label={
-                activeCombat
-                  ? activeCombat.respawnTimer > 0
-                    ? `WARPING IN (${activeCombat.respawnTimer.toFixed(1)}s)`
-                    : `HP ${Math.round(activeCombat.enemyHp)} / ${activeCombat.enemyMaxHp}`
-                  : 'SELECT TARGET'
-              }
-              height={20}
-            />
-            <BakedProgressBar
-              progress={activeCombat ? activeCombat.enemyShield / Math.max(1, activeCombat.enemyMaxShield) : 0}
-              color="#c084fc"
-              label={activeCombat ? `SHD ${Math.round(activeCombat.enemyShield)} / ${activeCombat.enemyMaxShield}` : '—'}
-              height={20}
-            />
-          </div>
+
           <BakedProgressBar
             progress={eProg}
             isCompletePulse={ePulse}
             color="#f45b69"
-            label={activeCombat ? (ePulse ? '100% HOSTILE FIRE!' : `INCOMING ATTACK (${(eProg * 100).toFixed(0)}%)`) : 'NO TARGET'}
+            label={
+              stunned
+                ? 'HOSTILE STUNNED — SYSTEMS OFFLINE'
+                : activeCombat
+                ? ePulse
+                  ? '100% HOSTILE FIRE!'
+                  : `INCOMING ATTACK (${(eProg * 100).toFixed(0)}%)`
+                : 'NO TARGET LOCKED'
+            }
             rightLabel={activeCombat ? `${activeCombat.enemyAttackInterval.toFixed(2)}s` : ''}
-            height={20}
+            height={19}
           />
         </div>
       </div>
 
-      {/* MIDDLE: LEFT SECTORS + CENTER KINETIC SPACE BATTLE ARENA + RIGHT LOADOUT */}
+      {/* ==================== MIDDLE: LEFT SECTOR ROSTER + CENTER ARENA + RIGHT TACTICAL CONSOLE ==================== */}
       <div className="combat-mid-grid">
-        {/* Left Panel: 25 Sectors + Sequential Enemy Progression */}
+        {/* Left Panel: Unlocked Sectors & Progressive Hostile Roster */}
         <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#38bdf8' }}>
-              25 GALACTIC SECTORS
-            </span>
-            <span style={{ fontSize: 12, color: '#f6c445', fontWeight: 700 }}>Bosses: {highestSectorBossCleared}/25</span>
+          <div className="combat-section-label">
+            <span>GALACTIC SECTORS ({maxUnlockedSectorId}/25)</span>
+            <span style={{ color: '#f6c445', fontWeight: 800 }}>Bosses {highestSectorBossCleared}/25</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, maxHeight: 132, overflowY: 'auto', paddingRight: 2 }}>
-            {SECTORS.map((s) => {
-              const secUnlocked = s.id === 1 || highestSectorBossCleared >= s.id - 1;
+          {/* Unlocked Sectors + At Most 1 Next Locked Jump-Gate Teaser */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5, maxHeight: 112, overflowY: 'auto', paddingRight: 2 }}>
+            {visibleSectors.map((s) => {
+              const secUnlocked = s.id <= maxUnlockedSectorId;
+              const secCleared = s.id <= highestSectorBossCleared;
               const active = s.id === sector.id;
               return (
                 <button
                   key={s.id}
-                  onClick={() => selectSector(s.id)}
+                  disabled={!secUnlocked}
+                  onClick={() => secUnlocked && selectSector(s.id)}
+                  title={secUnlocked ? s.name : `Defeat Sector ${s.id - 1} Boss to unlock`}
+                  className={`combat-toggle-btn ${active ? 'active-cyan' : ''}`}
                   style={{
-                    padding: '5px 0',
-                    borderRadius: 4,
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    background: active ? 'rgba(56,189,248,0.34)' : secUnlocked ? 'rgba(22,33,54,0.9)' : 'rgba(12,18,30,0.75)',
-                    border: `1.5px solid ${active ? '#38bdf8' : secUnlocked ? 'rgba(148,178,214,0.32)' : 'rgba(148,178,214,0.14)'}`,
-                    color: active ? '#ffffff' : secUnlocked ? '#e2e8f0' : '#94a3b8',
+                    padding: '5px 2px',
+                    opacity: secUnlocked ? 1 : 0.45,
+                    cursor: secUnlocked ? 'pointer' : 'not-allowed',
+                    borderColor: active ? '#38bdf8' : secCleared ? 'rgba(52, 211, 153, 0.48)' : undefined,
+                    color: active ? '#ffffff' : secCleared ? '#86efac' : secUnlocked ? '#e2e8f0' : '#94a3b8',
                   }}
                 >
+                  {!secUnlocked && <Lock size={10} />}
                   S{String(s.id).padStart(2, '0')}
                 </button>
               );
             })}
           </div>
 
-          <div style={{ fontSize: 13, color: '#e2e8f0', padding: '7px 9px', borderRadius: 6, background: 'rgba(8,14,26,0.78)' }}>
-            <strong style={{ color: '#f6c445', fontSize: 14.5 }}>{sector.name}</strong>
-            <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>{sector.dangerLevel}</div>
+          {/* Active Sector Briefing Card */}
+          <div
+            className="melvor-well"
+            style={{
+              padding: '8px 10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 3,
+              borderColor: 'rgba(246, 196, 69, 0.28)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <strong className="font-display" style={{ color: '#f6c445', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {sector.name}
+              </strong>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  background: 'rgba(56,189,248,0.16)',
+                  color: '#7dd3fc',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                {unlockedEnemies.length}/{sector.enemies.length} Found
+              </span>
+            </div>
+            <div style={{ fontSize: 11.5, color: '#9fb4d1' }}>{sector.dangerLevel}</div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 2 }}>
-            {sector.enemies.map((en) => {
-              const unlocked = isEnemyUnlocked(en.id);
+          {/* Progressive Hostile Roster (Only Unlocked Enemies + 1 Next Classified Target!) */}
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 2 }}>
+            {unlockedEnemies.map((en) => {
               const kills = enemyKillCounts[en.id] ?? 0;
               const fighting = activeCombat?.enemyId === en.id;
 
               return (
                 <div
                   key={en.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '7px 9px',
-                    borderRadius: 7,
-                    background: fighting
-                      ? 'rgba(244,91,105,0.26)'
-                      : en.isBoss
-                      ? 'rgba(246,196,69,0.15)'
-                      : 'rgba(20,30,50,0.85)',
-                    border: `1.5px solid ${
-                      fighting ? '#f45b69' : en.isBoss ? 'rgba(246,196,69,0.55)' : unlocked ? 'rgba(148,178,214,0.26)' : 'rgba(148,178,214,0.12)'
-                    }`,
-                    opacity: unlocked ? 1 : 0.65,
-                  }}
+                  className={`combat-hostile-card ${fighting ? 'is-fighting' : ''} ${en.isBoss ? 'is-boss' : ''}`}
                 >
-                  <img src={en.asset} alt={en.name} style={{ width: 38, height: 38, objectFit: 'contain' }} />
+                  <div
+                    className="melvor-well"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderColor: fighting ? '#f45b69' : en.isBoss ? 'rgba(246,196,69,0.45)' : 'rgba(56,189,248,0.2)',
+                    }}
+                  >
+                    <img src={en.asset} alt={en.name} style={{ width: 34, height: 34, objectFit: 'contain' }} />
+                  </div>
+
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: en.isBoss ? '#f6c445' : '#ffffff', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {en.isBoss && <Skull size={14} color="#f6c445" />}
+                    <div
+                      className="font-display"
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: 800,
+                        color: en.isBoss ? '#fde047' : '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {en.isBoss && <Skull size={13} color="#f6c445" style={{ flexShrink: 0 }} />}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{en.name}</span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
-                      Lv {en.level} • HP {en.maxHp.toLocaleString()} • Kills: {kills}
+                    <div style={{ fontSize: 11.5, color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                      <span>Lv {en.level}</span>
+                      <span style={{ color: '#64748b' }}>•</span>
+                      <span>{en.maxHp.toLocaleString()} HP</span>
+                      {kills > 0 && (
+                        <>
+                          <span style={{ color: '#64748b' }}>•</span>
+                          <span style={{ color: '#6ee7b7', fontWeight: 700 }}>{kills} kills</span>
+                        </>
+                      )}
                     </div>
                   </div>
-                  {unlocked ? (
-                    <button
-                      className={`baked-btn ${fighting ? 'baked-btn-danger' : en.isBoss ? 'baked-btn-gold' : 'baked-btn-primary'}`}
-                      style={{ padding: '4px 10px', fontSize: 12 }}
-                      onClick={() => (fighting ? stopCombat() : startCombat(en.id))}
-                    >
-                      {fighting ? 'Stop' : en.isBoss ? 'Boss' : 'Fight'}
-                    </button>
-                  ) : (
-                    <span title="Defeat previous enemy first" style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 3, fontSize: 11.5, fontWeight: 600 }}>
-                      <Lock size={13} /> Locked
-                    </span>
-                  )}
+
+                  <button
+                    className={`baked-btn ${fighting ? 'baked-btn-danger' : en.isBoss ? 'baked-btn-gold' : 'baked-btn-primary'}`}
+                    style={{ padding: '4px 10px', fontSize: 11.5, flexShrink: 0 }}
+                    onClick={() => (fighting ? stopCombat() : startCombat(en.id))}
+                  >
+                    {fighting ? 'Stop' : en.isBoss ? 'Boss' : 'Fight'}
+                  </button>
                 </div>
               );
             })}
+
+            {nextLockedEnemy && (
+              <div
+                className="melvor-well"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                  padding: '8px 10px',
+                  borderStyle: 'dashed',
+                  borderColor: nextLockedEnemy.isBoss ? 'rgba(246, 196, 69, 0.36)' : 'rgba(148, 163, 184, 0.28)',
+                  opacity: 0.78,
+                }}
+              >
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 6,
+                    background: 'rgba(10, 18, 34, 0.9)',
+                    border: '1px solid rgba(148,163,184,0.22)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {nextLockedEnemy.isBoss ? <Skull size={17} color="#f6c445" /> : <Lock size={16} color="#94a3b8" />}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: nextLockedEnemy.isBoss ? '#fde047' : '#cbd5e1' }}>
+                    {nextLockedEnemy.isBoss ? '??? Sector Boss Signal' : '??? Uncharted Hostile'}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 1 }}>
+                    Defeat previous target to reveal
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* CENTER: UNBOXED FLOATING KINETIC 60FPS SPACE BATTLE ARENA OVER PAINTED NEBULA */}
-        <div className="combat-arena-cell" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10 }}>
+        {/* Center: Unboxed Kinetic 60FPS Space Battle Arena + Clamped Tactical Alert Overlays */}
+        <div className="combat-arena-cell">
           <CombatArenaCanvas />
-          {/* Sleek Non-Obstructive Top-Edge Respawn / Warp-In Status Pill (never blocks ships!) */}
-          {activeCombat && activeCombat.respawnTimer > 0 && (
+
+          {/* Top-Center Non-Overflowing Overlay Stack (Respawn / Siege Strike Parry / Stunned) */}
+          <div
+            style={{
+              position: 'absolute',
+              top: 10,
+              left: 12,
+              right: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 6,
+              pointerEvents: 'none',
+            }}
+          >
+            {activeCombat && activeCombat.respawnTimer > 0 && (
+              <div
+                style={{
+                  maxWidth: '100%',
+                  padding: '5px 14px',
+                  borderRadius: 99,
+                  background: 'rgba(10, 16, 28, 0.92)',
+                  border: '1.5px solid #e0ad42',
+                  boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                }}
+              >
+                <span className="font-display" style={{ fontSize: 12, fontWeight: 800, color: '#f2c94c', letterSpacing: '0.05em' }}>
+                  HOSTILE ELIMINATED
+                </span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#38bdf8' }}>
+                  Next Contact {activeCombat.respawnTimer.toFixed(1)}s
+                </span>
+              </div>
+            )}
+
+            {parryWindow && activeCombat && (
+              <div
+                style={{
+                  width: 'min(92%, 340px)',
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  background: activeCombat.parried ? 'rgba(8, 28, 48, 0.94)' : 'rgba(42, 16, 8, 0.94)',
+                  border: `1.5px solid ${activeCombat.parried ? '#38bdf8' : '#f97316'}`,
+                  boxShadow: activeCombat.parried ? '0 0 18px rgba(56,189,248,0.45)' : '0 0 18px rgba(249,115,22,0.48)',
+                }}
+              >
+                <div
+                  className="font-display"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: activeCombat.parried ? '#7dd3fc' : '#fdba74',
+                    marginBottom: 4,
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <AlertTriangle size={12} style={{ flexShrink: 0 }} />
+                    {activeCombat.parried ? 'PARRY LOCKED — REFLECTING STRIKE' : 'BOSS SIEGE STRIKE — PRESS SURGE!'}
+                  </span>
+                </div>
+                <BakedProgressBar
+                  progress={(activeCombat.bossChargeElapsed ?? 0) / Math.max(0.1, activeCombat.bossChargeWindup ?? 2.6)}
+                  color={activeCombat.parried ? '#38bdf8' : '#f97316'}
+                  label={activeCombat.parried ? 'COUNTER READY' : 'CHARGING IMPACT'}
+                  height={16}
+                />
+              </div>
+            )}
+
+            {stunned && (
+              <div
+                className="font-display"
+                style={{
+                  padding: '4px 12px',
+                  borderRadius: 99,
+                  background: 'rgba(8, 28, 48, 0.92)',
+                  border: '1.5px solid #38bdf8',
+                  color: '#7dd3fc',
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                }}
+              >
+                ✦ BOSS STUNNED — WEAPONS FREE
+              </div>
+            )}
+          </div>
+
+          {!activeCombat && (
             <div
               style={{
                 position: 'absolute',
-                top: 10,
+                bottom: 12,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                padding: '6px 16px',
+                maxWidth: 'calc(100% - 24px)',
+                padding: '6px 14px',
                 borderRadius: 99,
-                background: 'rgba(17, 21, 29, 0.90)',
-                border: '1.5px solid #e0ad42',
-                boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
+                background: 'rgba(10, 17, 30, 0.90)',
+                border: '1px solid rgba(56, 189, 248, 0.42)',
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#dbe7f5',
                 whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
                 pointerEvents: 'none',
               }}
             >
-              <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#f2c94c', letterSpacing: '0.06em' }}>
-                HOSTILE ELIMINATED
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#32c5d8' }}>
-                Next Contact in {activeCombat.respawnTimer.toFixed(1)}s
-              </span>
-            </div>
-          )}
-          {!activeCombat && (
-            <div style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 99, background: 'rgba(17,21,29,0.88)', border: '1.5px solid rgba(50,197,216,0.45)', fontSize: 13, fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap' }}>
-              Select an unlocked target on the left to launch live space combat
+              Select an unlocked target on the left to launch combat
             </div>
           )}
         </div>
 
-        {/* Right Panel: Tactical Loadout, Directives, Bounty Contract & Enemy Drops */}
-        <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto' }}>
-          <div>
-            <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#38bdf8', marginBottom: 5 }}>
-              WEAPON STYLE &amp; STANCE
+        {/* Right Panel: Tactical Loadout, Directives, Bounty Contract & Target Intel */}
+        <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 9, overflowY: 'auto' }}>
+          {/* Weapon Style & Stance */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="combat-section-label">
+              <span>WEAPON STYLE</span>
+              {weakness && (
+                <span style={{ color: combatStyle === weakness ? '#4ade80' : '#fdba74', fontSize: 10.5 }}>
+                  {combatStyle === weakness ? '✓ +25% MATCH' : `WEAK: ${weakness.toUpperCase()}`}
+                </span>
+              )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginBottom: 6 }}>
-              {(['kinetic', 'energy', 'ordnance', 'drone'] as CombatStyle[]).map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setCombatStyle(st)}
-                  style={{
-                    padding: '6px 2px',
-                    borderRadius: 5,
-                    fontSize: 12,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    background: combatStyle === st ? 'rgba(56,189,248,0.34)' : 'rgba(20,30,50,0.85)',
-                    border: `1.5px solid ${combatStyle === st ? '#38bdf8' : 'rgba(148,178,214,0.26)'}`,
-                    color: '#ffffff',
-                  }}
-                >
-                  {st}
-                </button>
-              ))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+              {(['kinetic', 'energy', 'ordnance', 'drone'] as CombatStyle[]).map((st) => {
+                const isActive = combatStyle === st;
+                const isWeak = weakness === st;
+                return (
+                  <button
+                    key={st}
+                    onClick={() => setCombatStyle(st)}
+                    className={`combat-toggle-btn ${isActive ? 'active-cyan' : isWeak ? 'weakness-hint' : ''}`}
+                    title={isWeak ? `${STYLE_META[st].tip} — Target is weak to this style (+25% damage)` : STYLE_META[st].tip}
+                  >
+                    <span>{STYLE_META[st].label}</span>
+                    {isWeak && <span style={{ color: '#fb923c' }}>★</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="combat-section-label" style={{ marginTop: 2 }}>
+              <span>COMBAT STANCE</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
               {(['balanced', 'overcharge', 'defensive', 'evasive'] as CombatStance[]).map((stn) => (
                 <button
                   key={stn}
                   onClick={() => setCombatStance(stn)}
-                  style={{
-                    padding: '5px 2px',
-                    borderRadius: 5,
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    cursor: 'pointer',
-                    background: combatStance === stn ? 'rgba(246,196,69,0.28)' : 'rgba(20,30,50,0.85)',
-                    border: `1.5px solid ${combatStance === stn ? '#f6c445' : 'rgba(148,178,214,0.22)'}`,
-                    color: combatStance === stn ? '#fde047' : '#d4e0ef',
-                  }}
+                  className={`combat-toggle-btn ${combatStance === stn ? 'active-gold' : ''}`}
+                  style={{ fontSize: 10.5, padding: '5px 2px' }}
+                  title={STANCE_META[stn].tip}
                 >
-                  {stn}
+                  {STANCE_META[stn].label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div style={{ padding: 8, borderRadius: 6, background: 'rgba(8,14,26,0.78)', border: '1px solid rgba(148,178,214,0.22)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
-              <span style={{ fontWeight: 700, color: '#f6c445', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Zap size={13} /> DIRECTIVES
+          {/* Tactical Directives */}
+          <div className="melvor-well" style={{ padding: '8px 9px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="combat-section-label">
+              <span style={{ color: '#f6c445', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Zap size={12} /> DIRECTIVES
               </span>
-              <span style={{ color: '#cbd5e1', fontWeight: 600 }}>Cells: {(inventory.solar_cell_charge ?? 0).toLocaleString()}</span>
+              <span style={{ color: '#9fb4d1', fontSize: 11, fontWeight: 700 }}>
+                {(inventory.solar_cell_charge ?? 0).toLocaleString()} Cells
+              </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {(
                 [
-                  ['precisionLock', 'Precision Lock (+18% Attack)'],
-                  ['aegisHarmonic', 'Aegis Harmonic (+Shield Regen)'],
-                  ['salvageOverride', 'Salvage Override (+25% Loot)'],
+                  ['precisionLock', 'Precision Lock', '+18% ATK'],
+                  ['aegisHarmonic', 'Aegis Harmonic', '+Shield Regen'],
+                  ['salvageOverride', 'Salvage Override', '+25% Loot'],
                 ] as const
-              ).map(([k, label]) => (
-                <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer', color: directives[k] ? '#ffffff' : '#cbd5e1' }}>
-                  <input type="checkbox" checked={directives[k]} onChange={() => toggleDirective(k)} />
-                  <span>{label}</span>
-                </label>
-              ))}
+              ).map(([k, title, effect]) => {
+                const on = directives[k];
+                return (
+                  <button
+                    key={k}
+                    onClick={() => toggleDirective(k)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '5px 8px',
+                      borderRadius: 5,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      background: on ? 'rgba(56, 189, 248, 0.16)' : 'rgba(10, 17, 32, 0.72)',
+                      border: `1px solid ${on ? 'rgba(56, 189, 248, 0.52)' : 'rgba(148, 163, 184, 0.16)'}`,
+                      color: on ? '#ffffff' : '#9fb4d1',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: 3,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: on ? '#38bdf8' : 'rgba(30, 41, 59, 0.9)',
+                          border: `1px solid ${on ? '#7dd3fc' : 'rgba(148,163,184,0.35)'}`,
+                          color: '#041221',
+                        }}
+                      >
+                        {on && <Check size={10} strokeWidth={3} />}
+                      </span>
+                      {title}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: on ? '#6ee7b7' : '#64748b' }}>{effect}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div style={{ padding: 8, borderRadius: 6, background: 'rgba(246,196,69,0.12)', border: '1.5px solid rgba(246,196,69,0.4)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#f6c445', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Target size={14} /> BOUNTY CONTRACT
+          {/* Bounty Contract */}
+          <div
+            className="melvor-well"
+            style={{
+              padding: '8px 9px',
+              background: 'linear-gradient(155deg, rgba(246,196,69,0.12), rgba(10,16,28,0.88))',
+              borderColor: 'rgba(246,196,69,0.42)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
+          >
+            <div className="combat-section-label">
+              <span style={{ color: '#f6c445', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Target size={13} /> BOUNTY CONTRACT
               </span>
-              <span style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 800 }}>+{bounty.rewardCredits.toLocaleString()} CR</span>
+              <span style={{ color: '#6ee7b7', fontSize: 11.5 }}>+{bounty.rewardCredits.toLocaleString()} CR</span>
             </div>
-            <div style={{ fontSize: 12.5, color: '#ffffff', marginBottom: 6 }}>
-              Eliminate {ENEMY_MAP[bounty.enemyId]?.name}: <strong>{bounty.currentCount}/{bounty.targetCount}</strong>
+            <div style={{ fontSize: 12, color: '#e2e8f0', display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {ENEMY_MAP[bounty.enemyId]?.name ?? 'Hostile Target'}
+              </span>
+              <strong style={{ color: '#fde047', flexShrink: 0 }}>
+                {bounty.currentCount}/{bounty.targetCount}
+              </strong>
+            </div>
+            <div style={{ height: 6, borderRadius: 99, background: 'rgba(6, 10, 20, 0.85)', overflow: 'hidden', border: '1px solid rgba(246,196,69,0.28)' }}>
+              <div style={{ width: `${(bountyPct * 100).toFixed(1)}%`, height: '100%', background: 'linear-gradient(90deg, #d97706, #f6c445)' }} />
             </div>
             <button
               className="baked-btn baked-btn-primary"
-              style={{ width: '100%', padding: '4px 8px', fontSize: 12 }}
+              style={{ width: '100%', padding: '4px 8px', fontSize: 11.5 }}
               disabled={!isEnemyUnlocked(bounty.enemyId)}
               onClick={() => startCombat(bounty.enemyId)}
             >
-              Jump To Target
+              Jump To Bounty Target
             </button>
           </div>
 
+          {/* Target Salvage Intel */}
           {activeEnemy && (
-            <div style={{ padding: 8, borderRadius: 6, background: 'rgba(8,14,26,0.78)', border: '1px solid rgba(148,178,214,0.2)', fontSize: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontWeight: 700, color: '#ffffff' }}>TARGET DROPS</span>
-                <span style={{ color: '#38bdf8', fontWeight: 700 }}>Weak: {activeEnemy.weakness.toUpperCase()}</span>
+            <div className="melvor-well" style={{ padding: '8px 9px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div className="combat-section-label">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Sparkles size={12} color="#f6c445" /> TARGET DROPS
+                </span>
+                <span style={{ color: weakness !== activeEnemy.weakness ? '#fb923c' : '#7dd3fc', fontSize: 10.5 }}>
+                  {weakness?.toUpperCase()} {weakness !== activeEnemy.weakness ? 'SHIFTED' : ''}
+                </span>
               </div>
               {activeEnemy.drops.map((d) => (
-                <div key={d.itemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5, fontWeight: 600, color: ITEMS[d.itemId]?.color ?? '#f8fafc', marginTop: 3 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <ItemBakedIcon itemId={d.itemId} size={18} />
-                    {ITEMS[d.itemId]?.name ?? d.itemId} ({d.minQty}–{d.maxQty})
+                <div
+                  key={d.itemId}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: ITEMS[d.itemId]?.color ?? '#f8fafc',
+                    padding: '2px 0',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <ItemBakedIcon itemId={d.itemId} size={17} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {ITEMS[d.itemId]?.name ?? d.itemId} ({d.minQty}–{d.maxQty})
+                    </span>
                   </span>
-                  <span>{Math.round(d.chance * 100)}%</span>
+                  <span style={{ color: '#cbd5e1', flexShrink: 0, marginLeft: 6 }}>{Math.round(d.chance * 100)}%</span>
                 </div>
               ))}
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, fontSize: 12.5, color: '#d4e0ef', fontWeight: 600 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Swords size={13} color="#fda4af" /> ATK: <strong style={{ color: '#ffffff' }}>{shipStats.attackPower}</strong></span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Shield size={13} color="#38bdf8" /> DEF: <strong style={{ color: '#ffffff' }}>{shipStats.defense}</strong></span>
-            <span>Crit: <strong style={{ color: '#f6c445' }}>{(shipStats.critChance * 100).toFixed(0)}%</strong></span>
-            <span>Regen: <strong style={{ color: '#38bdf8' }}>+{shipStats.shieldRegenPerSec}/s</strong></span>
+          {/* Combat Stats 2x2 Chips */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 'auto' }}>
+            <div className="combat-stat-chip">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Swords size={12} color="#fda4af" /> ATK
+              </span>
+              <strong>{shipStats.attackPower.toLocaleString()}</strong>
+            </div>
+            <div className="combat-stat-chip">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Shield size={12} color="#38bdf8" /> DEF
+              </span>
+              <strong>{shipStats.defense.toLocaleString()}</strong>
+            </div>
+            <div className="combat-stat-chip">
+              <span>CRIT</span>
+              <strong style={{ color: '#f6c445' }}>{(shipStats.critChance * 100).toFixed(0)}%</strong>
+            </div>
+            <div className="combat-stat-chip">
+              <span>REGEN</span>
+              <strong style={{ color: '#38bdf8' }}>+{shipStats.shieldRegenPerSec}/s</strong>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* BOTTOM COMBAT ACTION BAR */}
-      <div className="baked-panel" style={{ padding: '7px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button className="baked-btn baked-btn-primary" disabled={repairQty <= 0} onClick={manualRepair}>
-            <Wrench size={14} /> Repair +{repairDef?.healAmount ?? 0} ({repairQty}) <span className="keycap">ENTER</span>
+      {/* ==================== BOTTOM COMBAT COMMAND DECK ==================== */}
+      <div
+        className="baked-panel"
+        style={{
+          padding: '7px 12px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          flexWrap: 'wrap',
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button className="baked-btn baked-btn-primary" style={{ padding: '5px 11px', fontSize: 12 }} disabled={repairQty <= 0} onClick={manualRepair}>
+            <Wrench size={13} /> Repair +{repairDef?.healAmount ?? 0} ({repairQty}) <span className="keycap">ENTER</span>
           </button>
           <select
             value={equippedRepairItemId}
             onChange={(e) => setEquippedRepairItem(e.target.value)}
-            style={{ background: '#131f36', color: '#ffffff', border: '1.5px solid rgba(148,178,214,0.38)', borderRadius: 6, padding: '6px 10px', fontSize: 12.5, fontWeight: 600 }}
+            style={{
+              background: '#0e192d',
+              color: '#ffffff',
+              border: '1px solid rgba(56, 189, 248, 0.36)',
+              borderRadius: 5,
+              padding: '5px 9px',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
           >
             {REPAIR_IDS.map((id) => (
               <option key={id} value={id}>
@@ -401,35 +896,68 @@ export const CombatView: React.FC = () => {
               </option>
             ))}
           </select>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#e2e8f0' }}>
-            <span>Auto-Repair &lt; {autoRepairThresholdPct}%</span>
-            <input type="range" min={15} max={85} value={autoRepairThresholdPct} onChange={(e) => setAutoRepairThreshold(Number(e.target.value))} style={{ width: 84 }} />
+          <div
+            className="melvor-well"
+            style={{
+              padding: '4px 9px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 12,
+              fontWeight: 600,
+              color: '#d5e2f2',
+            }}
+          >
+            <span>Auto &lt; <strong style={{ color: '#6ee7b7' }}>{autoRepairThresholdPct}%</strong></span>
+            <input
+              type="range"
+              min={15}
+              max={85}
+              value={autoRepairThresholdPct}
+              onChange={(e) => setAutoRepairThreshold(Number(e.target.value))}
+              style={{ width: 78, accentColor: '#38bdf8' }}
+            />
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <button
             className="baked-btn baked-btn-gold"
+            style={{
+              padding: '5px 11px',
+              fontSize: 12,
+              boxShadow: overdriveCharge >= 100 && activeCombat ? '0 0 16px rgba(246,196,69,0.55)' : undefined,
+            }}
             disabled={!activeCombat || activeCombat.respawnTimer > 0 || overdriveCharge < 100}
             onClick={triggerCombatOverdrive}
             title="Fire a devastating 3.6× Overdrive Barrage salvo!"
-            style={{ boxShadow: overdriveCharge >= 100 && activeCombat ? '0 0 16px rgba(246,196,69,0.55)' : undefined }}
           >
-            <Zap size={14} /> {overdriveCharge >= 100 ? 'OVERDRIVE 3.6×!' : `Overdrive ${Math.floor(overdriveCharge)}%`}
+            <Zap size={13} /> {overdriveCharge >= 100 ? 'OVERDRIVE 3.6×!' : `Overdrive ${Math.floor(overdriveCharge)}%`}
           </button>
           <button
-            className="baked-btn baked-btn-primary"
+            className={`baked-btn baked-btn-primary ${parryWindow ? 'parry-pulse' : ''}`}
+            style={{ padding: '5px 11px', fontSize: 12 }}
             disabled={overdriveCharge < 50}
             onClick={triggerShieldSurge}
-            title="Spend 50% Overdrive to restore +45% Max Shield immediately!"
+            title={parryWindow ? 'PARRY the incoming Siege Strike: negate it and stun the boss!' : 'Spend 50% Overdrive to restore +45% Max Shield immediately!'}
           >
-            <Shield size={14} /> Surge
+            <Shield size={13} /> {parryWindow ? (activeCombat?.parried ? 'PARRY LOCKED' : 'PARRY NOW!') : 'Surge'}
           </button>
-          <button className="baked-btn baked-btn-gold" disabled={!activeCombat} onClick={togglePauseCombat}>
-            {activeCombat?.paused ? <Play size={14} /> : <Pause size={14} />} {activeCombat?.paused ? 'Resume' : 'Pause'} <span className="keycap">SPACE</span>
+          <button
+            className="baked-btn baked-btn-gold"
+            style={{ padding: '5px 10px', fontSize: 12 }}
+            disabled={!activeCombat}
+            onClick={togglePauseCombat}
+          >
+            {activeCombat?.paused ? <Play size={13} /> : <Pause size={13} />} {activeCombat?.paused ? 'Resume' : 'Pause'} <span className="keycap">SPACE</span>
           </button>
-          <button className="baked-btn baked-btn-danger" disabled={!activeCombat} onClick={stopCombat}>
-            <LogOut size={14} /> Retreat
+          <button
+            className="baked-btn baked-btn-danger"
+            style={{ padding: '5px 10px', fontSize: 12 }}
+            disabled={!activeCombat}
+            onClick={stopCombat}
+          >
+            <LogOut size={13} /> Retreat
           </button>
         </div>
       </div>

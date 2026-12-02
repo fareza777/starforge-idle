@@ -27,6 +27,10 @@ export interface SkillActionDef {
   masteryXp: number;
   creditsReward: number;
   inputs?: ResourceCost[];
+  /** Alternate salvage-based recipe (fabrication / combat / operations) */
+  altInputs?: ResourceCost[];
+  /** 0..11 operation tier inside its skill */
+  tier: number;
   outputItemId?: string;
   outputQty?: number;
   bonusDropId?: string;
@@ -344,4 +348,29 @@ export interface AscensionPerkDef {
   baseCost: number;
   costStep: number;
   accent: string;
+}
+
+export type StartingDoctrineId = 'prospector' | 'vanguard' | 'aegis' | 'recon';
+
+export type FleetEmblemId =
+  | 'horizon_delta'
+  | 'aegis_hex'
+  | 'starforge_ring'
+  | 'vector_chevron'
+  | 'orbital_compass'
+  | 'quantum_prism';
+
+export interface GuidedOnboardingState {
+  active: boolean;
+  miningDone: boolean;
+  equipDone: boolean;
+  combatDone: boolean;
+}
+
+export interface NewCampaignConfig {
+  name: string;
+  registryCode: string;
+  emblem: FleetEmblemId;
+  doctrine: StartingDoctrineId;
+  paint: ShipPaintScheme;
 }

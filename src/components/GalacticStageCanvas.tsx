@@ -20,22 +20,22 @@ export function pickBiomeBackdrop(
   skillId: string
 ): string {
   if (activeView === 'combat') {
-    if (sectorId === 3) return 'assets/backgrounds/bg_cryo_nebula.jpg';
-    if (sectorId === 5 || sectorId === 10) return 'assets/backgrounds/bg_orbital_foundry.jpg';
-    if (sectorId >= 9) return 'assets/backgrounds/bg_sovereign_core.jpg';
-    if (sectorId === 4 || sectorId === 7) return 'assets/backgrounds/bg_deep_science.jpg';
-    return 'assets/backgrounds/bg_combat_frontier.jpg';
+    if (sectorId === 3) return 'assets/backgrounds/bg_cryo_nebula.webp';
+    if (sectorId === 5 || sectorId === 10) return 'assets/backgrounds/bg_orbital_foundry.webp';
+    if (sectorId >= 9) return 'assets/backgrounds/bg_sovereign_core.webp';
+    if (sectorId === 4 || sectorId === 7) return 'assets/backgrounds/bg_deep_science.webp';
+    return 'assets/backgrounds/bg_combat_frontier.webp';
   }
-  if (activeView === 'shipyard') return 'assets/backgrounds/bg_orbital_foundry.jpg';
+  if (activeView === 'shipyard') return 'assets/backgrounds/bg_orbital_foundry.webp';
 
   const sk = SKILL_MAP[skillId];
-  if (!sk) return 'assets/backgrounds/bg_asteroid_belt.jpg';
-  if (sk.id === 'ice_harvesting' || sk.id === 'cryo_chemistry') return 'assets/backgrounds/bg_cryo_nebula.jpg';
-  if (sk.id === 'graviton_trapping' || sk.id === 'wormhole_navigation') return 'assets/backgrounds/bg_sovereign_core.jpg';
-  if (sk.category === 'fabrication') return 'assets/backgrounds/bg_orbital_foundry.jpg';
-  if (sk.category === 'science') return 'assets/backgrounds/bg_deep_science.jpg';
-  if (sk.category === 'combat') return 'assets/backgrounds/bg_combat_frontier.jpg';
-  return 'assets/backgrounds/bg_asteroid_belt.jpg';
+  if (!sk) return 'assets/backgrounds/bg_asteroid_belt.webp';
+  if (sk.id === 'ice_harvesting' || sk.id === 'cryo_chemistry') return 'assets/backgrounds/bg_cryo_nebula.webp';
+  if (sk.id === 'graviton_trapping' || sk.id === 'wormhole_navigation') return 'assets/backgrounds/bg_sovereign_core.webp';
+  if (sk.category === 'fabrication') return 'assets/backgrounds/bg_orbital_foundry.webp';
+  if (sk.category === 'science') return 'assets/backgrounds/bg_deep_science.webp';
+  if (sk.category === 'combat') return 'assets/backgrounds/bg_combat_frontier.webp';
+  return 'assets/backgrounds/bg_asteroid_belt.webp';
 }
 
 /**

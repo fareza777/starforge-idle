@@ -14,7 +14,7 @@ export const SkillIcon: React.FC<{
       <div style={{ position: 'relative', width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
         {skillId && (
           <img
-            src={`assets/baked/icons/skills/${skillId}.png`}
+            src={`assets/baked/icons/skills/${skillId}.webp`}
             alt={skillId}
             style={{ width: size, height: size, objectFit: 'contain', filter: 'grayscale(1) brightness(0.45)' }}
           />
@@ -25,7 +25,7 @@ export const SkillIcon: React.FC<{
   }
   return (
     <img
-      src={`assets/baked/icons/skills/${skillId ?? 'asteroid_mining'}.png`}
+      src={`assets/baked/icons/skills/${skillId ?? 'asteroid_mining'}.webp`}
       alt={skillId ?? 'skill'}
       style={{
         width: size,
@@ -41,7 +41,7 @@ export const SkillIcon: React.FC<{
 /** Renders a real Blender 5.3 baked 3D Navigation or Ship-Slot System Icon PNG. */
 export const NavBakedIcon: React.FC<{ id: string; size?: number }> = ({ id, size = 22 }) => (
   <img
-    src={`assets/baked/icons/nav/${id}.png`}
+    src={`assets/baked/icons/nav/${id}.webp`}
     alt={id}
     style={{
       width: size,
@@ -56,7 +56,7 @@ export const NavBakedIcon: React.FC<{ id: string; size?: number }> = ({ id, size
 /** Renders a real Blender 5.3 baked 3D Item / Resource / Blueprint Icon PNG. */
 export const ItemBakedIcon: React.FC<{ itemId: string; size?: number }> = ({ itemId, size = 24 }) => (
   <img
-    src={`assets/baked/icons/items/${itemId}.png`}
+    src={`assets/baked/icons/items/${itemId}.webp`}
     alt={itemId}
     style={{
       width: size,

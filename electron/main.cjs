@@ -13,13 +13,15 @@ function createWindow() {
     minWidth: 1180,
     minHeight: 720,
     backgroundColor: '#070b14',
-    title: 'STARFORGE IDLE: Horizon Protocol',
+    title: 'STARFORGE: Horizon Protocol',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // Idle game: keep the simulation timers running while minimized / unfocused.
+      backgroundThrottling: false,
     },
   });
 
@@ -73,4 +75,17 @@ ipcMain.handle('save:read', () => {
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+});
+
+ipcMain.handle('app:toggleFullscreen', () => {
+  if (!mainWindow) return false;
+  const next = !mainWindow.isFullScreen();
+  mainWindow.setFullScreen(next);
+  return next;
+});
+
+ipcMain.handle('app:isFullscreen', () => (mainWindow ? mainWindow.isFullScreen() : false));
+
+ipcMain.handle('app:quit', () => {
+  app.quit();
 });

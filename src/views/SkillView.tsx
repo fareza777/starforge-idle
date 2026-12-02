@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { Lock, Play, Square, Clock, Compass, Zap, Sparkles } from 'lucide-react';
+import { Play, Square, Compass, Zap, Sparkles } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
-import { ITEMS, SKILL_MAP } from '../data/skills';
+import { SKILL_MAP } from '../data/skills';
+import { getActionModifiers } from '../store/sim/modifiers';
+import { ActionCard } from '../components/skill/ActionCard';
+import { MasteryPoolBar, RecipeToggle, ResearchPanel, VeinMeter } from '../components/skill/SkillSystemsPanels';
 import { BakedProgressBar } from '../components/BakedProgressBar';
 import { ItemBakedIcon, SkillIcon } from '../components/SkillIcon';
 import { SkillAnimationStage } from '../components/SkillAnimationStage';
@@ -24,12 +27,13 @@ const STAR_CONSTELLATION_NODES = [
  *   Aerospace Flight-Deck Contract Strips with recessed 3D icon pedestals and quick Engage triggers!
  */
 export const SkillView: React.FC = () => {
-  const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+  const [filter, setFilter] = useState<'available' | 'all' | 'locked'>('available');
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const skills = useGameStore((s) => s.skills);
   const inventory = useGameStore((s) => s.inventory);
   const activeSkillTask = useGameStore((s) => s.activeSkillTask);
   const starNodes = useGameStore((s) => s.starNodes);
+  const researchNodes = useGameStore((s) => s.researchNodes);
   const isSkillUnlocked = useGameStore((s) => s.isSkillUnlocked);
   const startSkillAction = useGameStore((s) => s.startSkillAction);
   const stopSkillAction = useGameStore((s) => s.stopSkillAction);
@@ -104,18 +108,21 @@ export const SkillView: React.FC = () => {
     );
   }
 
+  // Default view: everything unlocked plus only the NEXT locked operation (less noise)
+  const nextLocked = skill.actions.find((a) => rank < a.levelReq);
   const visibleActions = skill.actions.filter((a) => {
-    if (filter === 'unlocked') return rank >= a.levelReq;
+    if (filter === 'available') return rank >= a.levelReq || a === nextLocked;
     if (filter === 'locked') return rank < a.levelReq;
     return true;
   });
+  const activeMods = activeAction ? getActionModifiers(skill, activeAction, sp, shipStats, researchNodes) : null;
 
   return (
     <div className="command-deck-layout">
       {/* ==================== TOP PANORAMIC HERO VIEWPORT (WIDESCREEN SPACE BRIDGE!) ==================== */}
       <section className="command-viewport-section">
         {/* Live Unboxed Widescreen Space Canvas */}
-        <div style={{ position: 'relative', flex: 1, minHeight: 165, width: '100%' }}>
+        <div data-loot-source="skill-stage" style={{ position: 'relative', flex: 1, minHeight: 165, width: '100%' }}>
           <SkillAnimationStage skillId={skill.id} />
 
           {/* Top-Left Subtle System Mission Briefing Badge */}
@@ -168,7 +175,7 @@ export const SkillView: React.FC = () => {
                 {isThisSkillActive ? activeAction?.name : `${activeAction?.name ?? skill.name} (Standby)`}
               </span>
               <span style={{ color: '#f0be4a' }}>
-                {isThisSkillActive ? `${activeSkillTask?.duration.toFixed(2)}s` : `${activeAction?.baseTime.toFixed(2)}s`}
+                {isThisSkillActive ? `${activeSkillTask?.duration.toFixed(2)}s` : `${(activeMods?.duration ?? activeAction?.baseTime ?? 0).toFixed(2)}s`}
               </span>
             </div>
             <BakedProgressBar
@@ -196,6 +203,8 @@ export const SkillView: React.FC = () => {
 
           {/* Compact Telemetry Metrics + Output Preview */}
           <div className="command-telemetry-metrics" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {skill.category === 'extraction' && activeAction && <VeinMeter action={activeAction} />}
+            {isThisSkillActive && activeAction && <RecipeToggle action={activeAction} />}
             <div className="melvor-well" style={{ padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
               {activeAction?.outputItemId && <ItemBakedIcon itemId={activeAction.outputItemId} size={22} />}
               <span style={{ color: '#ffffff' }}>+{activeAction?.outputQty ?? 1}</span>
@@ -205,7 +214,7 @@ export const SkillView: React.FC = () => {
             </div>
             <div className="melvor-well" style={{ padding: '5px 10px', fontSize: 12.5, color: '#cbd5e1', display: 'flex', gap: 9 }}>
               <span>SPD <strong style={{ color: '#6ee7b7' }}>{(shipStats.actionSpeedMult * 100).toFixed(0)}%</strong></span>
-              <span>2× <strong style={{ color: '#f0be4a' }}>{(shipStats.doubleOutputChance * 100).toFixed(0)}%</strong></span>
+              <span>2× <strong style={{ color: '#f0be4a' }}>{((activeMods?.doubleChance ?? shipStats.doubleOutputChance) * 100).toFixed(0)}%</strong></span>
             </div>
           </div>
 
@@ -252,7 +261,7 @@ export const SkillView: React.FC = () => {
             <span className="font-display" style={{ fontSize: 13.5, color: '#7dd3fc', fontWeight: 800, letterSpacing: '0.07em' }}>
               OPERATIONS DECK:
             </span>
-            {(['all', 'unlocked', 'locked'] as const).map((f) => (
+            {(['available', 'all', 'locked'] as const).map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
@@ -273,10 +282,10 @@ export const SkillView: React.FC = () => {
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 13, color: '#d5e2f2', fontWeight: 600 }}>
-            Mastery Reserve: <strong style={{ color: '#f0be4a' }}>{(sp?.masteryPoolXp ?? 0).toLocaleString()}</strong>
-          </span>
         </div>
+
+        <MasteryPoolBar skill={skill} />
+        {skill.category === 'science' && <ResearchPanel />}
 
         {/* Special Interactive Star Cartography Constellation Grid */}
         {skill.id === 'star_cartography' && (
@@ -405,137 +414,9 @@ export const SkillView: React.FC = () => {
 
         {/* 2-Column Horizontal Aerospace Flight-Deck Contract Cards */}
         <div className="command-contract-grid" style={{ paddingBottom: 8 }}>
-          {visibleActions.map((act) => {
-            const actUnlocked = rank >= act.levelReq;
-            const isRunning = activeSkillTask?.actionId === act.id;
-            const effectiveTime = Math.max(0.65, act.baseTime / shipStats.actionSpeedMult);
-            const outItem = act.outputItemId ? ITEMS[act.outputItemId] : null;
-            const canAffordInputs = !act.inputs || act.inputs.every((c) => (inventory[c.itemId] ?? 0) >= c.qty);
-
-            return (
-              <div
-                key={act.id}
-                className={`baked-card ${isRunning ? 'baked-card-active' : ''}`}
-                style={{
-                  padding: '9px 11px',
-                  display: 'grid',
-                  gridTemplateColumns: '64px minmax(0, 1fr) 114px',
-                  alignItems: 'center',
-                  gap: 11,
-                  opacity: actUnlocked ? 1 : 0.68,
-                }}
-              >
-                {/* Left: Recessed 3D Icon Pedestal */}
-                <div
-                  className="melvor-well"
-                  style={{
-                    width: 62,
-                    height: 62,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    position: 'relative',
-                    background: `radial-gradient(circle, ${skill.accent}28 0%, rgba(5, 10, 20, 0.90) 74%)`,
-                  }}
-                >
-                  {act.outputItemId ? (
-                    <ItemBakedIcon itemId={act.outputItemId} size={44} />
-                  ) : (
-                    <SkillIcon skillId={skill.id} size={42} />
-                  )}
-                </div>
-
-                {/* Center: Tactical Contract Specs, Rewards & Material Inputs */}
-                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                    <span className="font-display" style={{ fontSize: 15.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.02em' }}>
-                      {act.name}
-                    </span>
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: actUnlocked ? '#6ee7b7' : '#fda4af',
-                        background: 'rgba(6, 12, 24, 0.78)',
-                        padding: '2px 7px',
-                        borderRadius: 4,
-                        border: `1px solid ${actUnlocked ? 'rgba(52,211,153,0.32)' : 'rgba(244,63,94,0.38)'}`,
-                      }}
-                    >
-                      <Clock size={12} /> {effectiveTime.toFixed(2)}s • R{act.levelReq}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, fontSize: 13.5, fontWeight: 700, flexWrap: 'wrap' }}>
-                    <span style={{ color: '#7dd3fc' }}>+{Math.round(act.xp * shipStats.xpMult)} XP</span>
-                    <span style={{ color: '#f0be4a' }}>+{Math.round(act.creditsReward * shipStats.lootBonusMult)} CR</span>
-                    {outItem && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: outItem.color }}>
-                        <ItemBakedIcon itemId={outItem.id} size={18} />
-                        +{act.outputQty} {outItem.name}
-                      </span>
-                    )}
-                  </div>
-
-                  {act.inputs && act.inputs.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 1 }}>
-                      {act.inputs.map((c) => {
-                        const have = inventory[c.itemId] ?? 0;
-                        const ok = have >= c.qty;
-                        return (
-                          <span
-                            key={c.itemId}
-                            style={{
-                              fontSize: 12.5,
-                              fontWeight: 700,
-                              padding: '2px 7px',
-                              borderRadius: 4,
-                              background: ok ? 'rgba(16, 185, 129, 0.16)' : 'rgba(225, 29, 72, 0.20)',
-                              border: `1px solid ${ok ? 'rgba(52,211,153,0.35)' : 'rgba(244,63,94,0.45)'}`,
-                              color: ok ? '#86efac' : '#fda4af',
-                            }}
-                          >
-                            Req: {c.qty} {ITEMS[c.itemId]?.name ?? c.itemId} ({have})
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: Engage / Abort Trigger */}
-                <div>
-                  {isRunning ? (
-                    <button className="baked-btn baked-btn-danger" style={{ width: '100%' }} onClick={stopSkillAction}>
-                      <Square size={11} /> Stop
-                    </button>
-                  ) : (
-                    <button
-                      className="baked-btn baked-btn-primary"
-                      style={{ width: '100%' }}
-                      disabled={!actUnlocked || !canAffordInputs}
-                      onClick={() => startSkillAction(skill.id, act.id)}
-                    >
-                      {!actUnlocked ? (
-                        <>
-                          <Lock size={11} /> Rank {act.levelReq}
-                        </>
-                      ) : !canAffordInputs ? (
-                        'No Mats'
-                      ) : (
-                        <>
-                          <Play size={11} /> Engage
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {visibleActions.map((act) => (
+            <ActionCard key={act.id} skill={skill} action={act} rank={rank} />
+          ))}
         </div>
       </section>
     </div>

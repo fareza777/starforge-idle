@@ -14,8 +14,17 @@ import { ItemBakedIcon, NavBakedIcon, SkillIcon } from './SkillIcon';
  * accumulated 3D item loot chips, persistent LATEST drop row, and quick Open / Minimize / Stop buttons!
  */
 export const ActiveCombatMiniHud: React.FC = () => {
-  const [minimized, setMinimized] = useState(false);
+  const [userMinimized, setUserMinimized] = useState(false);
+  const [expandedOnDense, setExpandedOnDense] = useState(false);
   const activeView = useGameStore((s) => s.activeView);
+  // Dense management screens (Ship Builder, Cargo, Market...) get the compact pill by default so the
+  // HUD never covers their right-hand panels; the player can still expand it explicitly.
+  const denseView = activeView !== 'skill' && activeView !== 'starmap';
+  const minimized = userMinimized || (denseView && !expandedOnDense);
+  const setMinimized = (v: boolean) => {
+    setUserMinimized(v);
+    setExpandedOnDense(!v);
+  };
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeCombat = useGameStore((s) => s.activeCombat);
   const activeSkillTask = useGameStore((s) => s.activeSkillTask);

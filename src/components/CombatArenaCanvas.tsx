@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
+import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from '../data/shipEvolution';
+import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ENEMY_MAP, SECTORS } from '../data/combat';
 
@@ -57,6 +58,9 @@ function getIm(src: string): HTMLImageElement | null {
   if (!src) return null;
   if (!cache[src]) {
     const img = new Image();
+    img.onerror = () => {
+      delete cache[src];
+    };
     img.src = src;
     cache[src] = img;
   }
@@ -216,9 +220,13 @@ export const CombatArenaCanvas: React.FC = () => {
     const seenDrops = new Set<string>();
 
     let screenShake = 0;
+    let hitStop = 0; // seconds of near-frozen time after crits/kills (impact weight)
+    let camPunch = 0; // extra camera zoom that decays after big hits
+    let visualTime = 0;
     let shipRecoil = 0;
     let enemyHitFlash = 0;
     let shieldDomeFlash = 0;
+    let bossCallout: { text: string; color: string; age: number; maxAge: number } | null = null;
 
     const spawnBurst = (x: number, y: number, color: string, n = 18, spd = 175) => {
       for (let i = 0; i < n; i++) {
@@ -228,32 +236,68 @@ export const CombatArenaCanvas: React.FC = () => {
       }
     };
 
+    let cssW = 1;
+    let cssH = 1;
+    let curDpr = Math.min(window.devicePixelRatio || 1, 2);
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      curDpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cssW = Math.max(1, rect.width || canvas.clientWidth || 1);
+      cssH = Math.max(1, rect.height || canvas.clientHeight || 1);
+      const nextW = Math.max(1, Math.round(cssW * curDpr));
+      const nextH = Math.max(1, Math.round(cssH * curDpr));
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
+      ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
     };
     resize();
     window.addEventListener('resize', resize);
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(canvas);
 
     const render = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      rafId = requestAnimationFrame(render);
+      if (
+        (canvas.clientWidth > 0 && Math.abs(canvas.clientWidth - cssW) > 1) ||
+        (canvas.clientHeight > 0 && Math.abs(canvas.clientHeight - cssH) > 1)
+      ) {
+        resize();
+      }
+      ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+
+      const realDt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const t = now * 0.001;
+      // Hit-stop: visuals crawl at 6% speed for a few frames so impacts land with weight
+      const dt = hitStop > 0 ? realDt * 0.06 : realDt;
+      hitStop = Math.max(0, hitStop - realDt);
+      visualTime += dt;
+      const t = visualTime;
 
       const st = useGameStore.getState();
       const enemy = st.activeCombat ? ENEMY_MAP[st.activeCombat.enemyId] : null;
       const sector = SECTORS.find((s) => s.id === (enemy?.sectorId ?? st.selectedSectorId)) ?? SECTORS[0];
 
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const w = cssW;
+      const h = cssH;
 
       ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       if (screenShake > 0.4) {
         ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
       }
+      if (camPunch > 0.002) {
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(1 + camPunch, 1 + camPunch);
+        ctx.translate(-w / 2, -h / 2);
+      }
+      camPunch *= Math.pow(0.004, realDt);
+      // Sprites carry generous transparent padding, so size them from the arena, not fixed pixels
+      const unit = Math.min(w, h * 1.25);
 
       // 1. Transparent Arena Backdrop so the breathtaking painted Sector nebula shines through!
       ctx.clearRect(0, 0, w, h);
@@ -273,7 +317,7 @@ export const CombatArenaCanvas: React.FC = () => {
 
       // 2. Dynamic Strafing Positions!
       const shipX = w * 0.5 + Math.sin(t * 1.65) * (w * 0.14);
-      const shipY = h * 0.75 + Math.cos(t * 2.4) * 8 + shipRecoil;
+      const shipY = h * (enemy ? 0.74 : 0.60) + Math.cos(t * 2.4) * 8 + shipRecoil;
       const shipBank = Math.cos(t * 1.65) * 0.14;
 
       const enemyX = w * 0.5 + Math.sin(t * 1.25 + 1.1) * (w * 0.16);
@@ -287,7 +331,11 @@ export const CombatArenaCanvas: React.FC = () => {
         if (ev.kind === 'player_hit' || ev.kind === 'player_crit') {
           shipRecoil = 11;
           enemyHitFlash = 1.0;
-          if (ev.kind === 'player_crit') screenShake = 9;
+          if (ev.kind === 'player_crit') {
+            screenShake = 9;
+            hitStop = 0.07;
+            camPunch = Math.max(camPunch, 0.045);
+          }
           const style = st.combatStyle;
           if (style === 'ordnance') {
             for (const side of [-1, 1]) {
@@ -310,7 +358,7 @@ export const CombatArenaCanvas: React.FC = () => {
             }
           }
           spawnBurst(enemyX, enemyY, ev.color, ev.kind === 'player_crit' ? 24 : 14, 180);
-          nums.push({ x: enemyX + (Math.random() - 0.5) * 44, y: enemyY - 14, vy: -72, age: 0, maxAge: 1.0, text: ev.value ?? '', color: ev.color, big: ev.kind === 'player_crit' });
+          nums.push({ x: enemyX + (Math.random() - 0.5) * 60, y: enemyY - 14, vy: -86, age: 0, maxAge: 1.05, text: ev.value ?? '', color: ev.color, big: ev.kind === 'player_crit' });
         } else if (ev.kind === 'enemy_hit' || ev.kind === 'shield_absorb') {
           if (ev.kind === 'shield_absorb') shieldDomeFlash = 1.0;
           else screenShake = 5;
@@ -323,13 +371,17 @@ export const CombatArenaCanvas: React.FC = () => {
           nums.push({ x: shipX + (Math.random() - 0.5) * 38, y: shipY - 34, vy: -58, age: 0, maxAge: 0.95, text: ev.value ?? '', color: ev.color, big: false });
         } else if (ev.kind === 'enemy_kill') {
           screenShake = 14;
+          hitStop = 0.12;
+          camPunch = Math.max(camPunch, 0.085);
           spawnBurst(enemyX, enemyY, '#f6c445', 42, 260);
           spawnBurst(enemyX, enemyY, '#f45b69', 26, 200);
           // Do NOT draw giant blocking text over ships — CombatView shows a sleek top-edge status pill!
         } else if (ev.kind === 'boss_phase') {
           screenShake = 10;
           spawnBurst(enemyX, enemyY, '#f6c445', 28, 210);
-          nums.push({ x: enemyX, y: Math.max(36, enemyY - 56), vy: -32, age: 0, maxAge: 1.25, text: ev.value ?? '', color: ev.color, big: true });
+          if (ev.value) {
+            bossCallout = { text: ev.value, color: ev.color, age: 0, maxAge: 2.3 };
+          }
         } else if (ev.kind === 'repair') {
           spawnBurst(shipX, shipY, '#34d399', 18, 120);
           nums.push({ x: shipX, y: shipY - 40, vy: -50, age: 0, maxAge: 1.0, text: ev.value ?? '', color: '#34d399', big: false });
@@ -344,7 +396,7 @@ export const CombatArenaCanvas: React.FC = () => {
           if (Math.abs(ex.y - spawnY) < 32) spawnY = Math.min(spawnY, ex.y - 34);
         }
         drops.push({
-          iconSrc: d.itemId ? `assets/baked/icons/items/${d.itemId}.png` : 'assets/baked/icons/nav/credits.png',
+          iconSrc: d.itemId ? `assets/baked/icons/items/${d.itemId}.webp` : 'assets/baked/icons/nav/credits.webp',
           x: Math.max(84, Math.min(w - 84, enemyX)),
           y: Math.max(22, spawnY),
           vx: 0,
@@ -389,7 +441,7 @@ export const CombatArenaCanvas: React.FC = () => {
       const respawnTimer = st.activeCombat?.respawnTimer ?? 0;
       if (enemy && respawnTimer <= 0.45) {
         const eImg = getIm(enemy.asset);
-        const eSize = enemy.isBoss ? 185 : 132;
+        const eSize = unit * (enemy.isBoss ? 0.3 : 0.2);
         const warpT = respawnTimer > 0 ? 1 - respawnTimer / 0.45 : 1; // 0 -> 1 warp-in ease
         const easedWarp = 1 - Math.pow(1 - warpT, 3);
         const drawY = enemyY - (1 - easedWarp) * 95;
@@ -409,7 +461,7 @@ export const CombatArenaCanvas: React.FC = () => {
         if (eImg) {
           ctx.shadowColor = enemy.isBoss ? 'rgba(246,196,69,0.55)' : 'rgba(244,91,105,0.45)';
           ctx.shadowBlur = 22;
-          ctx.drawImage(eImg, -eSize / 2, -eSize / 2, eSize, eSize);
+          ctx.drawImage(getCrispSprite(eImg, eSize), -eSize / 2, -eSize / 2, eSize, eSize);
         }
         // Sleek Volumetric Hexagonal Energy Shield on Bosses / Shielded Hostiles (replaces old dashed circle!)
         if (st.activeCombat && respawnTimer <= 0 && st.activeCombat.enemyMaxShield > 0) {
@@ -441,8 +493,67 @@ export const CombatArenaCanvas: React.FC = () => {
         screenShake = Math.max(screenShake, 10);
       }
 
+      // 4.4 Siege Strike wind-up: swelling charge core on the boss + lock-on reticle over the flagship
+      if (enemy && enemy.isBoss && st.activeCombat?.bossCharging && respawnTimer <= 0) {
+        const c = st.activeCombat;
+        const frac = Math.min(1, (c.bossChargeElapsed ?? 0) / Math.max(0.1, c.bossChargeWindup ?? 2.6));
+        const col = c.parried ? '56, 189, 248' : '249, 115, 22';
+        ctx.save();
+        const coreR = 10 + frac * unit * 0.09;
+        const g = ctx.createRadialGradient(enemyX, enemyY + 20, 1, enemyX, enemyY + 20, coreR * 2.2);
+        g.addColorStop(0, 'rgba(255,255,255,0.95)');
+        g.addColorStop(0.35, `rgba(${col}, 0.85)`);
+        g.addColorStop(1, `rgba(${col}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(enemyX, enemyY + 20, coreR * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2 + t * 3;
+          const r0 = unit * 0.2 * (1 - ((t * 1.6 + k * 0.1) % 1));
+          ctx.strokeStyle = `rgba(${col}, 0.6)`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(enemyX + Math.cos(a) * (r0 + 14), enemyY + 20 + Math.sin(a) * (r0 + 14));
+          ctx.lineTo(enemyX + Math.cos(a) * r0, enemyY + 20 + Math.sin(a) * r0);
+          ctx.stroke();
+        }
+        const retR = unit * (0.22 - frac * 0.12);
+        ctx.strokeStyle = `rgba(${col}, ${(0.55 + 0.4 * Math.sin(t * 24)).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(shipX, shipY, retR, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 + t;
+          ctx.beginPath();
+          ctx.moveTo(shipX + Math.cos(a) * retR * 0.7, shipY + Math.sin(a) * retR * 0.7);
+          ctx.lineTo(shipX + Math.cos(a) * retR * 1.25, shipY + Math.sin(a) * retR * 1.25);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (enemy && st.activeCombat && (st.activeCombat.enemyStunUntil ?? 0) > Date.now() && respawnTimer <= 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          let x = enemyX - unit * 0.18;
+          let y = enemyY - unit * 0.05 + k * 12;
+          ctx.moveTo(x, y);
+          for (let j = 0; j < 7; j++) {
+            x += unit * 0.055;
+            y += (Math.random() - 0.5) * 18;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 4.5 Boss Phase II / III Warning Telegraph Beam (builds tension right before heavy boss strike!)
-      if (enemy && enemy.isBoss && st.activeCombat && respawnTimer <= 0 && st.activeCombat.enemyPhaseIndex >= 1) {
+      if (enemy && enemy.isBoss && st.activeCombat && respawnTimer <= 0 && st.activeCombat.enemyPhaseIndex >= 1 && !st.activeCombat.bossCharging) {
         const chargeFrac = st.activeCombat.enemyAttackElapsed / Math.max(0.1, st.activeCombat.enemyAttackInterval);
         if (chargeFrac > 0.68) {
           const warnAlpha = Math.min(0.85, (chargeFrac - 0.68) / 0.32) * (0.6 + 0.4 * Math.sin(t * 28));
@@ -460,45 +571,62 @@ export const CombatArenaCanvas: React.FC = () => {
       }
 
       // 5. Draw Player Flagship (EXACT Built Silhouette + Live Paint Coating + ALL 14 Equipped 3D Parts!)
-      const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
+      const safeTier = Math.max(1, Math.min(HULL_TIERS.length, Math.round(st.ship.hullTier || 1)));
+      const hullDef = HULL_TIERS[safeTier - 1];
       const hullImg = getIm(hullDef.asset);
+      const hullMetrics = HULL_SPRITE_METRICS[safeTier] ?? HULL_SPRITE_METRICS[1];
       const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
       const visualTiers = st.getEffectiveModuleVisualTiers();
-      const sSize = 158;
+      const targetHeroLen = Math.max(82, Math.min(138, unit * (0.24 + (safeTier - 1) * 0.008)));
+      const sSize = targetHeroLen / hullMetrics.spanY;
       ctx.save();
       ctx.translate(shipX, shipY);
       ctx.rotate(shipBank);
 
-      // Bright Plasma Afterburner Plume
-      const fl = 36 + Math.sin(t * 38) * 10 + st.ship.hullTier * 2.5;
-      const fg = ctx.createLinearGradient(0, sSize * 0.22, 0, sSize * 0.22 + fl);
-      fg.addColorStop(0, '#ffffff');
-      fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
-      fg.addColorStop(1, 'rgba(56,189,248,0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.ellipse(0, sSize * 0.28 + fl * 0.35, 11 + st.ship.hullTier * 1.8, fl * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Sleek nozzle-aligned Plasma Afterburner Plumes
+      const sternY = sSize * (hullMetrics.stern - 0.018);
+      const fl = 28 + Math.sin(t * 38) * 7 + safeTier * 1.4;
+      const flameHalfW = Math.max(2.8, Math.min(5.6, targetHeroLen * 0.044));
+      for (const normX of hullMetrics.thrusters) {
+        const tx = normX * sSize;
+        const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + fl);
+        fg.addColorStop(0, '#ffffff');
+        fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
+        fg.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.ellipse(tx, sternY + fl * 0.42, flameHalfW, fl * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (hullImg) {
-        ctx.save();
-        if (paintDef && paintDef.canvasFilter !== 'none') ctx.filter = paintDef.canvasFilter;
-        ctx.shadowColor = `${paintDef?.accentSwatch ?? '#38bdf8'}88`;
-        ctx.shadowBlur = 20;
-        ctx.drawImage(hullImg, -sSize / 2, -sSize / 2, sSize, sSize);
-        ctx.restore();
-      }
-      const modFit = Math.min(1, (0.66 + (st.ship.hullTier - 1) * 0.038) * 1.06);
-      ctx.save();
-      ctx.scale(modFit, modFit);
-      for (const m of SHIP_MODULES) {
-        const vt = visualTiers[m.family] ?? 0;
-        if (vt > 0) {
-          const mImg = getIm(`assets/baked/ship/mod_${m.family}_${vt}.png`);
-          if (mImg) ctx.drawImage(mImg, -sSize / 2, -sSize / 2, sSize, sSize);
+        const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
+        for (const m of SHIP_MODULES) {
+          const vt = visualTiers[m.family] ?? 0;
+          if (vt > 0) {
+            const mImg = getIm(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
+            if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
+          }
         }
+        let shipDrawable: CanvasImageSource = hullImg;
+        try {
+          shipDrawable = getCrispShipComposite({
+            hullImg,
+            hullTier: safeTier,
+            paintId: st.ship.paint,
+            paintFilter: paintDef?.canvasFilter ?? 'none',
+            modScale: moduleSpriteScale(safeTier),
+            modules: loadedMods,
+            displayPx: sSize,
+          });
+        } catch {
+          shipDrawable = hullImg;
+        }
+        ctx.shadowColor = 'rgba(2, 8, 22, 0.72)';
+        ctx.shadowBlur = 10;
+        ctx.drawImage(shipDrawable, -sSize / 2, -sSize / 2, sSize, sSize);
+        ctx.shadowBlur = 0;
       }
-      ctx.restore();
 
       // Sleek Volumetric Hexagonal Deflector Shield Dome around Player Flagship!
       const playerStats = st.getShipComputedStats();
@@ -506,8 +634,8 @@ export const CombatArenaCanvas: React.FC = () => {
       if (playerShdRatio > 0.01 || shieldDomeFlash > 0.02) {
         drawHexEnergyShield(
           ctx,
-          sSize * 0.56,
-          sSize * 0.52,
+          targetHeroLen * 0.72,
+          targetHeroLen * 0.68,
           '56, 189, 248',
           playerShdRatio,
           shieldDomeFlash,
@@ -596,22 +724,23 @@ export const CombatArenaCanvas: React.FC = () => {
         const alpha = p < 0.14 ? p / 0.14 : p > 0.72 ? (1 - p) / 0.28 : 1;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.font = '700 13px Inter, sans-serif';
+        ctx.font = '700 12px "Plus Jakarta Sans", Inter, sans-serif';
         const tw = ctx.measureText(d.label).width;
-        const pw = tw + 38;
+        const pw = Math.min(w - 16, tw + 36);
+        const dx = Math.max(pw / 2 + 8, Math.min(w - pw / 2 - 8, d.x));
         ctx.fillStyle = 'rgba(11, 18, 32, 0.92)';
         ctx.strokeStyle = d.color;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(d.x - pw / 2, d.y - 14, pw, 28, 7);
+        ctx.roundRect(dx - pw / 2, d.y - 13, pw, 26, 7);
         ctx.fill();
         ctx.stroke();
         const ic = getIm(d.iconSrc);
-        if (ic) ctx.drawImage(ic, d.x - pw / 2 + 5, d.y - 10, 20, 20);
+        if (ic) ctx.drawImage(ic, dx - pw / 2 + 5, d.y - 9, 18, 18);
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(d.label, d.x - pw / 2 + 29, d.y + 0.5);
+        ctx.fillText(d.label, dx - pw / 2 + 27, d.y + 0.5, Math.max(20, pw - 33));
         ctx.restore();
       }
 
@@ -622,24 +751,92 @@ export const CombatArenaCanvas: React.FC = () => {
         n.y += n.vy * dt;
         n.vy *= 0.94;
         ctx.save();
-        ctx.globalAlpha = 1 - n.age / n.maxAge;
-        ctx.font = n.big ? '700 24px Rajdhani, sans-serif' : '700 18px Rajdhani, sans-serif';
+        const life = n.age / n.maxAge;
+        ctx.globalAlpha = life > 0.7 ? (1 - life) / 0.3 : 1;
+        // Elastic pop-in, then settle (gentle pop for labels so they never blow past edges)
+        const isLabel = n.text.length > 8;
+        const popPeak = isLabel ? 1.08 : 1.28;
+        const pop = n.age < 0.12 ? 0.55 + (n.age / 0.12) * (popPeak - 0.55) : n.age < 0.22 ? popPeak - ((n.age - 0.12) / 0.1) * (popPeak - 1) : 1;
+        const basePx = isLabel
+          ? Math.min(13.5, Math.max(11, Math.round(unit * 0.032)))
+          : Math.min(n.big ? 24 : 16, Math.max(11, Math.round(unit * (n.big ? 0.050 : 0.035))));
+        ctx.font = `800 ${basePx}px "Exo 2", sans-serif`;
+        const maxTextW = Math.max(80, w - 28);
+        const halfW = Math.min(maxTextW, ctx.measureText(n.text).width) * 0.5 + 12;
+        const clampedX = Math.max(halfW, Math.min(w - halfW, n.x));
+        const clampedY = Math.max(22, Math.min(h - 14, n.y));
+        ctx.translate(clampedX, clampedY);
+        ctx.scale(pop, pop);
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#020617';
-        ctx.fillText(n.text, n.x + 2, n.y + 2);
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(2.5, basePx * 0.18);
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.94)';
+        ctx.strokeText(n.text, 0, 0, maxTextW);
+        if (n.big) {
+          ctx.shadowColor = n.color;
+          ctx.shadowBlur = 12;
+        }
         ctx.fillStyle = n.color;
-        ctx.fillText(n.text, n.x, n.y);
+        ctx.fillText(n.text, 0, 0, maxTextW);
         ctx.restore();
       }
 
+      // Compact, clamped Boss Phase / Skill Alert Pill (never overflows the arena box!)
+      if (bossCallout) {
+        bossCallout.age += dt;
+        if (bossCallout.age >= bossCallout.maxAge) {
+          bossCallout = null;
+        } else {
+          const p = bossCallout.age / bossCallout.maxAge;
+          const alpha = p < 0.12 ? p / 0.12 : p > 0.78 ? (1 - p) / 0.22 : 1;
+          const maxPillW = Math.max(140, w - 24);
+          let fontSize = 12;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          ctx.font = `800 ${fontSize}px "Exo 2", sans-serif`;
+          while (fontSize > 9.5 && ctx.measureText(bossCallout.text).width > maxPillW - 28) {
+            fontSize -= 0.5;
+            ctx.font = `800 ${fontSize}px "Exo 2", sans-serif`;
+          }
+          const innerMax = maxPillW - 26;
+          const textW = Math.min(innerMax, ctx.measureText(bossCallout.text).width);
+          const pillW = Math.min(maxPillW, textW + 26);
+          const pillH = 26;
+          const pillY = st.activeCombat?.bossCharging || (st.activeCombat?.respawnTimer ?? 0) > 0 ? 48 : 12;
+          const pillX = (w - pillW) / 2;
+
+          ctx.fillStyle = 'rgba(10, 14, 26, 0.92)';
+          ctx.strokeStyle = bossCallout.color;
+          ctx.lineWidth = 1.5;
+          ctx.shadowColor = bossCallout.color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.roundRect(pillX, pillY, pillW, pillH, 99);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = bossCallout.color;
+          ctx.beginPath();
+          ctx.arc(pillX + 10, pillY + pillH / 2, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fefce8';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(bossCallout.text, pillX + pillW / 2 + 4, pillY + pillH / 2 + 0.5, innerMax);
+          ctx.restore();
+        }
+      }
+
       ctx.restore();
-      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      resizeObserver?.disconnect();
     };
   }, []);
 

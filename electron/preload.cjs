@@ -7,4 +7,7 @@ contextBridge.exposeInMainWorld('starforgeDesktop', {
   setRichPresence: (key, value) => ipcRenderer.invoke('steam:setRichPresence', key, value),
   writeSave: (payload) => ipcRenderer.invoke('save:write', payload),
   readSave: () => ipcRenderer.invoke('save:read'),
+  toggleFullscreen: () => ipcRenderer.invoke('app:toggleFullscreen'),
+  isFullscreen: () => ipcRenderer.invoke('app:isFullscreen'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
 });

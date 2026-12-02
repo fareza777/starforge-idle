@@ -38,16 +38,24 @@ export const BakedProgressBar: React.FC<BakedProgressBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0 12px',
-          fontSize: 13,
-          fontWeight: 600,
+          gap: 8,
+          padding: '0 10px',
+          fontSize: Math.max(10.5, Math.min(13, Math.round(height * 0.56))),
+          fontWeight: 700,
           color: '#ffffff',
           textShadow: '0 1px 4px rgba(0,0,0,0.95)',
           pointerEvents: 'none',
+          overflow: 'hidden',
         }}
       >
-        <span>{label ?? `${pct}%`}</span>
-        {rightLabel && <span style={{ opacity: 0.96 }}>{rightLabel}</span>}
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {label ?? `${pct}%`}
+        </span>
+        {rightLabel && (
+          <span style={{ opacity: 0.96, flexShrink: 0, whiteSpace: 'nowrap' }}>
+            {rightLabel}
+          </span>
+        )}
       </div>
     </div>
   );

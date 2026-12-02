@@ -26,6 +26,8 @@ const SHIP_DECKS: {
  * live pulsing operation beacons, and Ranks (1-100).
  */
 export const LeftSkillRail: React.FC = () => {
+  const levelUpSkillId = useGameStore((s) => s.levelUpEvent?.skillId);
+  const levelUpEventId = useGameStore((s) => s.levelUpEvent?.id);
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeView = useGameStore((s) => s.activeView);
   const activeSkillTask = useGameStore((s) => s.activeSkillTask);
@@ -206,7 +208,11 @@ export const LeftSkillRail: React.FC = () => {
                 transition: 'all 0.12s ease',
               }}
             >
-              <div style={{ position: 'relative', flexShrink: 0 }}>
+              <div
+                key={levelUpSkillId === sk.id ? levelUpEventId : undefined}
+                className={levelUpSkillId === sk.id ? 'rail-levelup' : undefined}
+                style={{ position: 'relative', flexShrink: 0, borderRadius: 6 }}
+              >
                 <SkillIcon skillId={sk.id} size={26} locked={!unlocked} />
                 {isRunning && (
                   <span

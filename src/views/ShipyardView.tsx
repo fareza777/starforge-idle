@@ -29,6 +29,7 @@ import {
 } from '../data/shipParts';
 import { ShipModuleFamily } from '../types/game';
 import { Hangar3DViewer } from '../components/Hangar3DViewer';
+import { StatDeltaPreview } from '../components/hangar/StatDeltaPreview';
 import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
 
 type BuilderTab = 'armory' | 'forge' | 'hulls' | 'tuning';
@@ -47,6 +48,8 @@ export const ShipyardView: React.FC = () => {
   const [tab, setTab] = useState<BuilderTab>('armory');
   const [slotFilter, setSlotFilter] = useState<'all' | ShipModuleFamily>('all');
   const [highlightTrigger, setHighlightTrigger] = useState(0);
+  const [focusFamily, setFocusFamily] = useState<ShipModuleFamily | null>(null);
+  const [hoverPartUid, setHoverPartUid] = useState<string | null>(null);
 
   const ship = useGameStore((s) => s.ship);
   const credits = useGameStore((s) => s.credits);
@@ -125,6 +128,7 @@ export const ShipyardView: React.FC = () => {
             visualTiers={visualTiers}
             paint={ship.paint}
             highlightTrigger={highlightTrigger}
+            focusFamily={focusFamily}
           />
         </div>
 
@@ -251,6 +255,8 @@ export const ShipyardView: React.FC = () => {
                       <div
                         key={mod.family}
                         onClick={() => setSlotFilter(slotFilter === mod.family ? 'all' : mod.family)}
+                        onMouseEnter={() => setFocusFamily(eqPart ? mod.family : null)}
+                        onMouseLeave={() => setFocusFamily(null)}
                         style={{
                           padding: '7px 9px',
                           borderRadius: 6,
@@ -316,9 +322,23 @@ export const ShipyardView: React.FC = () => {
                       const canEnh = part.enhanceLevel < 10 && credits >= enhCost.credits && haveAlloy >= enhCost.alloyQty;
 
                       return (
-                        <div key={part.uid} className="baked-card" style={{ padding: '9px 10px', borderColor: rm.border, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div
+                          key={part.uid}
+                          className="baked-card"
+                          onMouseEnter={() => {
+                            setHoverPartUid(part.uid);
+                            if (isEquipped) setFocusFamily(part.family);
+                          }}
+                          onMouseLeave={() => {
+                            setHoverPartUid(null);
+                            setFocusFamily(null);
+                          }}
+                          style={{ padding: '9px 10px', borderColor: rm.border, display: 'flex', flexDirection: 'column', gap: 6 }}
+                        >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <NavBakedIcon id={`slot_${part.family}`} size={30} />
+                            <div className="part-thumb" style={{ borderColor: rm.border, boxShadow: `inset 0 0 14px ${rm.color}44` }}>
+                              <img src={`assets/baked/ship/mod_${part.family}_${bp.visualTier}.webp`} alt={bp.name} />
+                            </div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                                 <span style={{ fontSize: 10.5, fontWeight: 800, color: rm.color, letterSpacing: '0.06em' }}>
@@ -335,6 +355,7 @@ export const ShipyardView: React.FC = () => {
                           <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>
                             {formatPartStatsShort(bp.stats, part.enhanceLevel).join(' • ')}
                           </div>
+                          {!isEquipped && hoverPartUid === part.uid && <StatDeltaPreview part={part} />}
 
                           <div style={{ display: 'flex', gap: 5 }}>
                             {!isEquipped ? (

@@ -1,4 +1,4 @@
-import { ItemDef, SkillCategory, SkillDef, SkillActionDef, SceneAnimKind, SkillUnlockReq } from '../types/game';
+import { ItemDef, ResourceCost, SkillCategory, SkillDef, SkillActionDef, SceneAnimKind, SkillUnlockReq } from '../types/game';
 
 export const MAX_SKILL_LEVEL = 100;
 
@@ -123,7 +123,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f97316',
     icon: 'Crosshair',
     description: 'Master rotary autocannons, flak batteries, and hypersonic railguns. Increases Kinetic combat accuracy and hull penetration.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'combat_fire',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Calibrate Vulcan Turrets', 'Tungsten Slug Drills', 'Twin Flak Barrage', 'Coilgun Overpressure', 'Hyper-Velocity Railgun', 'Capital Mass-Driver Calibration'],
@@ -138,7 +138,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#22d3ee',
     icon: 'Zap',
     description: 'Harness focused pulse lasers, plasma lances, and particle beams to melt enemy deflector shields.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'combat_fire',
     unlockReq: { type: 'skill_level', skillId: 'kinetic_ballistics', level: 5, label: 'Kinetic Ballistics Lv 5' },
     actionNames: ['Pulse Laser Alignment', 'Thermal Beam Focus', 'Ion Disruptor Tuning', 'Plasma Lance Charge', 'Positron Beam Array', 'Stellar Nova Cannon'],
@@ -153,7 +153,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#ef4444',
     icon: 'Rocket',
     description: 'Deploy guided torpedoes, micro-swarm rockets, and heavy siege warheads for explosive burst strikes.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'combat_fire',
     unlockReq: { type: 'sector_boss', sectorId: 1, label: 'Defeat Sector 1 Boss' },
     actionNames: ['Dummy Pod Salvo', 'Seeker Rocket Lock', 'Cluster Swarm Guidance', 'EMP Torpedo Calibration', 'Antimatter Siege Salvo', 'Nova Barrage Protocol'],
@@ -168,7 +168,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#10b981',
     icon: 'Bot',
     description: 'Coordinate autonomous fighter wings, interceptors, and shield-leech micro-drones around your flagship.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'probe_deploy',
     unlockReq: { type: 'sector_boss', sectorId: 2, label: 'Defeat Sector 2 Boss' },
     actionNames: ['Scout Micro-Drone Wing', 'Laser Escort Formation', 'Repair Swarm Routing', 'EMP Interceptor Flock', 'Siege Bomber Wing', 'Sovereign Autonomous Armada'],
@@ -183,7 +183,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#e11d48',
     icon: 'HeartPulse',
     description: 'Reinforce bulkheads, damage-control teams, and structural framing to expand flagship Max Hull HP.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'repair_nanites',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Bulkhead Stress Test', 'Welded Rib Reinforcement', 'Reactive Plate Bracing', 'Zero-G Shock Dampeners', 'Iridium Spine Fortification', 'Sovereign Fortress Frame'],
@@ -198,7 +198,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#38bdf8',
     icon: 'Shield',
     description: 'Boost maximum deflector shield capacity, harmonic mitigation, and passive shield recharge rates.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Harmonic Grid Tuning', 'Polarized Emitter Cycle', 'Hex-Barrier Overcharge', 'Phase-Shift Deflection', 'Adaptive Aegis Matrix', 'Singularity Barrier Field'],
@@ -213,7 +213,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#06b6d4',
     icon: 'Navigation',
     description: 'Master high-G thrusters, vector rolls, and asteroid slaloms to increase combat evasion and critical windows.',
-    propAsset: 'assets/baked/props/prop_asteroid_ore.png',
+    propAsset: 'assets/baked/props/prop_asteroid_ore.webp',
     animKind: 'trade_warp',
     unlockReq: { type: 'skill_level', skillId: 'hull_integrity', level: 8, label: 'Hull Integrity Lv 8' },
     actionNames: ['Thruster Vector Drills', 'Debris Slalom Run', 'High-G Roll Evasion', 'Gravity Slingshot Turn', 'Micro-Warp Blink Dodge', 'Hyper-Drift Mastery'],
@@ -228,7 +228,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#a855f7',
     icon: 'Radio',
     description: 'Jam enemy targeting locks, disrupt hostile shields, and inject sensor spoofing packets during battle.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'sector_boss', sectorId: 1, label: 'Defeat Sector 1 Boss' },
     actionNames: ['Sensor Noise Sweep', 'Targeting Lock Jammer', 'Firewall Intrusion', 'Shield Frequency Spoof', 'Fleet Comms Blackout', 'Quantum Ghost Protocol'],
@@ -243,7 +243,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fbbf24',
     icon: 'Target',
     description: 'Complete Galactic Bounty Contracts against sector pirates and rogue AI fleets for massive bonus loot and damage multipliers.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'star_scan',
     unlockReq: { type: 'skill_level', skillId: 'kinetic_ballistics', level: 10, label: 'Kinetic Ballistics Lv 10' },
     actionNames: ['Outer Belt Patrol Intel', 'Pirate Transponder Trace', 'Smuggler Convoy Dossier', 'Rogue Dreadnought Track', 'Deep-Void Syndicate Hunt', 'Apex Sovereign Warrant'],
@@ -258,7 +258,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f59e0b',
     icon: 'Award',
     description: 'Unlock shipboard Command Directives & Reactor Overdrives (Precision Lock, Aegis Protocol, Overclocked Volleys) fueled by Photonic Cells.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'skill_level', skillId: 'deflector_shields', level: 10, label: 'Deflector Shields Lv 10' },
     actionNames: ['Bridge Drill Protocol', 'Fire-Control Synchronization', 'Capacitor Diversion Grid', 'Capital Siege Doctrine', 'Zero-Latency Fleet Link', 'Horizon Supreme Command'],
@@ -275,7 +275,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f59e0b',
     icon: 'Pickaxe',
     description: 'Carve metallic ores and rare crystalline veins from drifting asteroid belts using flagship mining lasers.',
-    propAsset: 'assets/baked/props/prop_asteroid_ore.png',
+    propAsset: 'assets/baked/props/prop_asteroid_ore.webp',
     animKind: 'mining_laser',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Ferrite Dust Belt', 'Dense Ferrite Boulder', 'Titanium Vein Cluster', 'Iridium Core Asteroid', 'Aetherium Crystal Rift', 'Starforge Neutron Rock'],
@@ -290,7 +290,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#3b82f6',
     icon: 'Wind',
     description: 'Skim upper planetary atmospheres to vacuum Helium-3, Deuterium, and volatile Plasma Isotopes.',
-    propAsset: 'assets/baked/props/prop_gas_core.png',
+    propAsset: 'assets/baked/props/prop_gas_core.webp',
     animKind: 'siphon_beam',
     unlockReq: { type: 'skill_level', skillId: 'asteroid_mining', level: 6, label: 'Asteroid Mining Lv 6' },
     actionNames: ['Upper Cloud Scoop', 'Helium-3 Jet Stream', 'Ionized Storm Band', 'Deep Plasma Vortex', 'Super-Giant Core Draft', 'Hyper-Nebula Tap'],
@@ -305,7 +305,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#67e8f9',
     icon: 'Snowflake',
     description: 'Fracture frozen comets and glacial moons for ultra-pure Cryo-Ice Shards used in cooling and chemistry.',
-    propAsset: 'assets/baked/props/prop_ice_comet.png',
+    propAsset: 'assets/baked/props/prop_ice_comet.webp',
     animKind: 'mining_laser',
     unlockReq: { type: 'skill_level', skillId: 'asteroid_mining', level: 10, label: 'Asteroid Mining Lv 10' },
     actionNames: ['Comet Tail Shards', 'Glacial Ring Drift', 'Deep Cryo-Core', 'Nitrogen Frost Spire', 'Absolute-Zero Monolith', 'Quantum Glacier Vein'],
@@ -320,7 +320,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fb923c',
     icon: 'Wrench',
     description: 'Strip derelict freighters, ancient battlefields, and destroyed corsair hulls for intact components and scrap.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'salvage_claw',
     unlockReq: { type: 'skill_level', skillId: 'asteroid_mining', level: 4, label: 'Asteroid Mining Lv 4' },
     actionNames: ['Drifting Escape Pods', 'Abandoned Ore Barge', 'Pirate Frigate Hulk', 'Federation Cruiser Wreck', 'Silent Dreadnought Grave', 'Precursor Vault Carrier'],
@@ -335,7 +335,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#eab308',
     icon: 'Search',
     description: 'Sweep orbital debris fields and dead relays for encrypted Nav-Data Cores, power cells, and black boxes.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'salvage_claw',
     unlockReq: { type: 'skill_level', skillId: 'wreckage_salvaging', level: 10, label: 'Wreckage Salvaging Lv 10' },
     actionNames: ['Orbital Junk Ring', 'Dead Relay Buoys', 'Black-Box Recovery', 'Smuggler Cache Sweep', 'Dark Sector Vaults', 'Sovereign Relic Field'],
@@ -350,7 +350,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fde047',
     icon: 'Sun',
     description: 'Dive near blazing stellar coronas with heat shields raised to harvest pure Photonic Charge Cells.',
-    propAsset: 'assets/baked/props/prop_gas_core.png',
+    propAsset: 'assets/baked/props/prop_gas_core.webp',
     animKind: 'siphon_beam',
     unlockReq: { type: 'sector_boss', sectorId: 2, label: 'Defeat Sector 2 Boss' },
     actionNames: ['Outer Photosphere Skim', 'Solar Flare Catch', 'Red Dwarf Corona', 'Blue Giant Surge', 'Pulsar Beam Harvest', 'Hyper-Nova Corona Tap'],
@@ -365,7 +365,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#ea580c',
     icon: 'Layers',
     description: 'Deploy orbital tectonic drills into barren moons and volcanic worlds for massive deep-crust yields.',
-    propAsset: 'assets/baked/props/prop_asteroid_crystal.png',
+    propAsset: 'assets/baked/props/prop_asteroid_crystal.webp',
     animKind: 'mining_laser',
     unlockReq: { type: 'sector_boss', sectorId: 3, label: 'Defeat Sector 3 Boss' },
     actionNames: ['Lunar Mantle Bore', 'Volcanic Crust Tap', 'Titanium Tectonic Seam', 'Iridium Core Shaft', 'Aetherium Magma Vent', 'Starforge Core Extractor'],
@@ -380,7 +380,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#22c55e',
     icon: 'Sprout',
     description: 'Cultivate shipboard bio-algae, oxygen mosses, and medical flora in pressurized hydroponic bays.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'repair_nanites',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Starter Algae Tanks', 'Protein Kelp Vats', 'Cryo-Moss Cultures', 'Nano-Spore Blooms', 'Luminous Bio-Canopy', 'Sovereign Eden Deck'],
@@ -395,7 +395,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#ec4899',
     icon: 'Cloud',
     description: 'Compress interstellar dust clouds into high-purity isotopes and rare photonic catalysts.',
-    propAsset: 'assets/baked/props/prop_gas_core.png',
+    propAsset: 'assets/baked/props/prop_gas_core.webp',
     animKind: 'siphon_beam',
     unlockReq: { type: 'sector_boss', sectorId: 4, label: 'Defeat Sector 4 Boss' },
     actionNames: ['Rosette Dust Filter', 'Ion Cloud Condenser', 'Crimson Nebula Tap', 'Aetherium Mist Trap', 'Void Veil Compression', 'Genesis Cloud Harvest'],
@@ -410,7 +410,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#c084fc',
     icon: 'Orbit',
     description: 'Anchor magnetic containment traps near black hole accretion disks to capture Dark Matter & Graviton Shards.',
-    propAsset: 'assets/baked/props/prop_asteroid_crystal.png',
+    propAsset: 'assets/baked/props/prop_asteroid_crystal.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'sector_boss', sectorId: 6, label: 'Defeat Sector 6 Boss' },
     actionNames: ['Micro-Well Tether', 'Event Horizon Skim', 'Binary Pull Anchor', 'Singularity Lens Trap', 'Void Rift Siphon', 'Horizon Apex Containment'],
@@ -427,7 +427,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fb923c',
     icon: 'Flame',
     description: 'Smelt raw asteroid ores in shipboard plasma crucibles into high-grade structural alloys and ingots.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Smelt Ferrite Alloy', 'Purify Salvage Ingots', 'Forge Titanium-Carbon', 'Press Iridium Bulkhead', 'Fuse Aetherium Lattice', 'Cast Starforge Sovereign Ingot'],
@@ -450,7 +450,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#94a3b8',
     icon: 'Hammer',
     description: 'Fabricate armored ribs, prow rams, and capital superstructure plates required to evolve your flagship.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'skill_level', skillId: 'ore_refining', level: 5, label: 'Ore Refining Lv 5' },
     actionNames: ['Riveted Patch Plates', 'Reinforced Corvette Ribs', 'Composite Frigate Armor', 'Iridium Dreadnought Hull', 'Adaptive Titan Plating', 'Sovereign Ark Superstructure'],
@@ -473,7 +473,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f43f5e',
     icon: 'Crosshair',
     description: 'Assemble shipboard railgun barrels, laser focusing lenses, and broadside capital batteries.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'skill_level', skillId: 'ore_refining', level: 8, label: 'Ore Refining Lv 8' },
     actionNames: ['Autocannon Barrel Set', 'Twin Laser Focusing Rig', 'Heavy Flak Battery', 'Plasma Lance Core', 'Capital Railgun Array', 'Horizon Star-Cleaver'],
@@ -496,7 +496,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#0ea5e9',
     icon: 'ShieldCheck',
     description: 'Construct multi-layered shield emitters, harmonic capacitors, and regenerative phase coils.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'skill_level', skillId: 'deflector_shields', level: 8, label: 'Deflector Shields Lv 8' },
     actionNames: ['Starter Emitter Coil', 'Cryo-Cooled Capacitor', 'Harmonic Hex Node', 'Aetherium Field Projector', 'Capital Aegis Dome', 'Horizon Singularity Shield'],
@@ -511,7 +511,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#38bdf8',
     icon: 'Gauge',
     description: 'Engineer ion drives, fusion afterburners, and warp nacelles that permanently boost action & travel speed.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'skill_level', skillId: 'gas_siphoning', level: 6, label: 'Gas Siphoning Lv 6' },
     actionNames: ['Ion Nozzle Polish', 'Fusion Thruster Cone', 'Twin Afterburner Rig', 'Plasma Vector Nacelle', 'Warp Coil Injector', 'Horizon Fold Engine'],
@@ -526,7 +526,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#facc15',
     icon: 'Atom',
     description: 'Design fission, fusion, and antimatter cores to supply raw power to every shipboard system.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'sector_boss', sectorId: 1, label: 'Defeat Sector 1 Boss' },
     actionNames: ['Fission Rod Tuning', 'Deuterium Fusion Ring', 'Tokamak Plasma Core', 'Aetherium Power Matrix', 'Antimatter Containment', 'Starforge Artificial Sun'],
@@ -541,7 +541,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#2dd4bf',
     icon: 'Cpu',
     description: 'Etch targeting processors, autonomous logic boards, and quantum micro-cores.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'skill_level', skillId: 'wreckage_salvaging', level: 8, label: 'Wreckage Salvaging Lv 8' },
     actionNames: ['Silicon Logic Board', 'Targeting Co-Processor', 'Encrypted Bus Chip', 'Quantum Micro-Core', 'Neural Fleet Array', 'Sovereign Hyper-Core'],
@@ -556,7 +556,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fb7185',
     icon: 'FlameKindling',
     description: 'Produce armor-piercing kinetic slugs, photonic cells, and guided plasma warheads.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'skill_level', skillId: 'kinetic_ballistics', level: 12, label: 'Kinetic Ballistics Lv 12' },
     actionNames: ['Ferrite Slug Belt', 'Cryo-Sabot Rounds', 'Photonic Cell Pack', 'Guided Plasma Warhead', 'Cluster Torpedo Rack', 'Singularity Lance Charge'],
@@ -571,7 +571,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#34d399',
     icon: 'Bot',
     description: 'Build autonomous mining, repair, and combat escort drones that assist every operation.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'probe_deploy',
     unlockReq: { type: 'skill_level', skillId: 'micro_circuitry', level: 10, label: 'Micro-Circuitry Lv 10' },
     actionNames: ['Maintenance Spider-Bot', 'Ore Collector Drone', 'Escort Fighter Chassis', 'Shield Repair Drone', 'Heavy Gun-Drone', 'Sovereign Swarm Node'],
@@ -586,7 +586,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#4ade80',
     icon: 'FlaskConical',
     description: 'Synthesize Hull Patch Gels, Nano-Repair Capsules, and Cryo-Stabilizers used for instant mid-combat Auto-Repair.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'repair_nanites',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Mix Hull Patch Gel', 'Refine Bio-Sealant', 'Synthesize Nano-Repair Kit', 'Brew Cryo-Stabilizer Cell', 'Press Aetherium Regen Pack', 'Forge Sovereign Nanite Core'],
@@ -609,7 +609,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#67e8f9',
     icon: 'TestTube2',
     description: 'Compound super-coolants, polymer sealants, and plasma stabilizers for peak reactor efficiency.',
-    propAsset: 'assets/baked/props/prop_ice_comet.png',
+    propAsset: 'assets/baked/props/prop_ice_comet.webp',
     animKind: 'siphon_beam',
     unlockReq: { type: 'skill_level', skillId: 'ice_harvesting', level: 8, label: 'Ice Harvesting Lv 8' },
     actionNames: ['Coolant Flush Mix', 'Cryo-Polymer Gel', 'Superconductor Slurry', 'Plasma Stabilizer', 'Zero-Kelvin Catalyst', 'Horizon Cryo-Matrix'],
@@ -624,7 +624,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#14b8a6',
     icon: 'Sparkles',
     description: 'Program microscopic self-replicating nanite clouds for smart armor regeneration and precision crafting.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'repair_nanites',
     unlockReq: { type: 'sector_boss', sectorId: 5, label: 'Defeat Sector 5 Boss' },
     actionNames: ['Micro-Weld Swarm', 'Smart-Skin Coating', 'Combat Repair Cloud', 'Molecular Assembler', 'Grey-Hull Regeneration', 'Sovereign Omni-Nanites'],
@@ -641,7 +641,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#818cf8',
     icon: 'Telescope',
     description: 'Chart deep-space stellar coordinates, pulsar beacons, and galactic sectors for permanent ship-wide telemetry bonuses.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'star_scan',
     unlockReq: { type: 'skill_level', skillId: 'asteroid_mining', level: 5, label: 'Asteroid Mining Lv 5' },
     actionNames: ['Outer Rim Parallax', 'Binary Star Triangulation', 'Nebula Corridor Chart', 'Pulsar Lighthouse Sync', 'Galactic Core Survey', 'Horizon Edge Atlas'],
@@ -656,7 +656,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#d97706',
     icon: 'Mountain',
     description: 'Analyze asteroid mineral spectroscopy and planetary crusts to reveal richer ore deposits and double-yield veins.',
-    propAsset: 'assets/baked/props/prop_asteroid_crystal.png',
+    propAsset: 'assets/baked/props/prop_asteroid_crystal.webp',
     animKind: 'star_scan',
     unlockReq: { type: 'skill_level', skillId: 'asteroid_mining', level: 12, label: 'Asteroid Mining Lv 12' },
     actionNames: ['Ferrite Assay Scan', 'Titanium Fault Mapping', 'Iridium Density Probe', 'Crystalline Resonance', 'Tectonic Core Imaging', 'Neutron Crust Analysis'],
@@ -671,7 +671,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#22d3ee',
     icon: 'Binary',
     description: 'Crack encrypted distress beacons, pirate ciphers, and ancient telemetry broadcasts for blueprints and credits.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'skill_level', skillId: 'star_cartography', level: 8, label: 'Star Cartography Lv 8' },
     actionNames: ['Distress Beacon Decode', 'Pirate Burst Cipher', 'Corporate Vault Key', 'Sector Gate Telemetry', 'Precursor Signal Crack', 'Horizon Protocol Key'],
@@ -686,7 +686,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#06b6d4',
     icon: 'Cpu',
     description: 'Run parallel shipboard simulations to optimize every production queue, crit calculation, and resource preservation rate.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'sector_boss', sectorId: 2, label: 'Defeat Sector 2 Boss' },
     actionNames: ['Qubit Calibration', 'Pathfinding Heuristic', 'Combat Predictive Sim', 'Resource Preservation AI', 'Multi-Sector Optimization', 'Singularity Logic Core'],
@@ -701,7 +701,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#a855f7',
     icon: 'Compass',
     description: 'Stabilize jump-gate corridors and fold-space shortcuts between distant galactic sectors.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'trade_warp',
     unlockReq: { type: 'sector_boss', sectorId: 3, label: 'Defeat Sector 3 Boss' },
     actionNames: ['Sub-Space Drift Buoy', 'Jump-Gate Harmonic Lock', 'Short-Hop Fold Tunnel', 'Cross-Sector Corridor', 'Deep-Void Rift Mapping', 'Galactic Apex Bridge'],
@@ -716,7 +716,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#38bdf8',
     icon: 'Radar',
     description: 'Expand long-range sensor domes to boost combat hit chance, critical strike rate, and rare loot discovery.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'star_scan',
     unlockReq: { type: 'skill_level', skillId: 'star_cartography', level: 5, label: 'Star Cartography Lv 5' },
     actionNames: ['Short-Range Sweep', 'Thermal Signature Lock', 'Asteroid Ghost Filter', 'Stealth Ship Detection', 'Sector-Wide Sensor Web', 'Omniscient Array'],
@@ -731,7 +731,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f59e0b',
     icon: 'Compass',
     description: 'Excavate silent pre-federation orbital megastructures and automated vaults for priceless technological relics.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'salvage_claw',
     unlockReq: { type: 'sector_boss', sectorId: 3, label: 'Defeat Sector 3 Boss' },
     actionNames: ['Outer Relay Ruins', 'Silent Dockyard Vault', 'Crystalline Archive', 'Automated Forge Spire', 'Obsidian Ring Station', 'Starforge Origin Vault'],
@@ -746,7 +746,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#6366f1',
     icon: 'Zap',
     description: 'Compress local spacetime bubbles around your ship to accelerate skilling cycles and cooldown recovery.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'trade_warp',
     unlockReq: { type: 'sector_boss', sectorId: 4, label: 'Defeat Sector 4 Boss' },
     actionNames: ['Field Bubble Test', 'Dilated Work Bay', 'Sub-Light Compression', 'Alcubierre Ring Sync', 'Chrono-Stable Fold', 'Horizon Zero-Delay Drive'],
@@ -761,7 +761,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#10b981',
     icon: 'Globe',
     description: 'Establish automated orbital outposts and supply relays that ship passive alloys and rations to your flagship.',
-    propAsset: 'assets/baked/props/prop_gas_core.png',
+    propAsset: 'assets/baked/props/prop_gas_core.webp',
     animKind: 'probe_deploy',
     unlockReq: { type: 'sector_boss', sectorId: 2, label: 'Defeat Sector 2 Boss' },
     actionNames: ['Beacon Relay Outpost', 'Mining Rig Platform', 'Hydroponic Ring Dome', 'Refinery Orbital Hub', 'Capital Drydock Colony', 'Sovereign Sector Nexus'],
@@ -776,7 +776,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#14b8a6',
     icon: 'Scan',
     description: '3-stage automated probe missions (Scan → Track → Intercept) uncovering hidden pirate caches and rare alloys.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'probe_deploy',
     unlockReq: { type: 'skill_level', skillId: 'telemetry_radar', level: 8, label: 'Telemetry & Radar Lv 8' },
     actionNames: ['Belt Recon Sweep', 'Corsair Trail Probe', 'Ghost Freighter Track', 'Deep-Void Anomaly', 'Warlord Supply Intercept', 'Apex Sector Recon'],
@@ -793,7 +793,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fbbf24',
     icon: 'Coins',
     description: 'Run galactic freight arbitrage and starport trade contracts to multiply Galactic Credit earnings.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'trade_warp',
     unlockReq: { type: 'skill_level', skillId: 'ore_refining', level: 4, label: 'Ore Refining Lv 4' },
     actionNames: ['Local Ore Shuttle', 'Frontier Supply Run', 'Starport Alloy Contract', 'High-Value Tech Freight', 'Sector-Wide Consortium', 'Galactic Reserve Exchange'],
@@ -808,7 +808,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f59e0b',
     icon: 'Package',
     description: 'Optimize magnetic cargo bays, auto-sorting containers, and compression holds for massive stockpiles.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'salvage_claw',
     unlockReq: { type: 'skill_level', skillId: 'trade_brokerage', level: 6, label: 'Trade Brokerage Lv 6' },
     actionNames: ['Bay Rack Organization', 'Magnetic Container Grid', 'Vacuum Compression Pod', 'Automated Drone Sorting', 'Sub-Space Cargo Vault', 'Infinite Ark Hold'],
@@ -823,7 +823,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#f43f5e',
     icon: 'Siren',
     description: 'Lawful fleet security operations: board illicit pirate supply runners to confiscate credits, contraband alloys, and blueprints.',
-    propAsset: 'assets/baked/props/prop_derelict_wreck.png',
+    propAsset: 'assets/baked/props/prop_derelict_wreck.webp',
     animKind: 'probe_deploy',
     unlockReq: { type: 'sector_boss', sectorId: 1, label: 'Defeat Sector 1 Boss' },
     actionNames: ['Belt Contraband Skiff', 'Pirate Fuel Tanker', 'Black-Market Courier', 'Armed Corsair Convoy', 'Syndicate Vault Barge', 'Warlord Flagship Raid'],
@@ -838,7 +838,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#60a5fa',
     icon: 'Handshake',
     description: 'Build standing with the Frontier Guild, Science Directorate, and Starforge Engineers to unlock sector permits and discounts.',
-    propAsset: 'assets/baked/props/prop_star_beacon.png',
+    propAsset: 'assets/baked/props/prop_star_beacon.webp',
     animKind: 'star_scan',
     unlockReq: { type: 'skill_level', skillId: 'trade_brokerage', level: 10, label: 'Trade Brokerage Lv 10' },
     actionNames: ['Frontier Guild Charter', 'Mining Union Accord', 'Science Council Brief', 'Defense Coalition Pact', 'Capital Shipyard Treaty', 'Galactic Sovereign Charter'],
@@ -853,7 +853,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#38bdf8',
     icon: 'Users',
     description: 'Train bridge officers, gunners, and chief engineers to boost XP gain and mastery speed across all 50 skills.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'hull_tier', hullTier: 2, label: 'Evolve Flagship to Tier 2' },
     actionNames: ['Cadet Bridge Drills', 'Gunnery Sim Training', 'Engineering Red-Alert', 'Tactical Officer Exam', 'Veteran Command Course', 'Elite Horizon Cadre'],
@@ -868,7 +868,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#22d3ee',
     icon: 'Wrench',
     description: 'Calibrate conduits, flush coolant lines, and polish optics to keep your flagship running at maximum overclock.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'repair_nanites',
     unlockReq: { type: 'starter', label: 'Unlocked at Start' },
     actionNames: ['Hull Weld Check', 'Thruster Vent Purge', 'Optics Recalibration', 'Reactor Conduit Sync', 'Full Drydock Overhaul', 'Zero-Wear Nanite Polish'],
@@ -883,7 +883,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#a855f7',
     icon: 'Microscope',
     description: 'Develop breakthrough cross-skill technologies that amplify extraction, crafting, and combat efficiency simultaneously.',
-    propAsset: 'assets/baked/props/prop_quantum_cube.png',
+    propAsset: 'assets/baked/props/prop_quantum_cube.webp',
     animKind: 'quantum_pulse',
     unlockReq: { type: 'skill_level', skillId: 'star_cartography', level: 10, label: 'Star Cartography Lv 10' },
     actionNames: ['Alloy Metallurgy Paper', 'Plasma Containment Sim', 'Autonomous AI Study', 'Aetherium Synthesis Lab', 'Dark-Matter Prototyping', 'Horizon Protocol Thesis'],
@@ -898,7 +898,7 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     accent: '#fbbf24',
     icon: 'Building2',
     description: 'Construct and expand your personal Orbital Starforge Drydock — unlocking global ship buffs and endgame megaprojects.',
-    propAsset: 'assets/baked/props/prop_forge_crucible.png',
+    propAsset: 'assets/baked/props/prop_forge_crucible.webp',
     animKind: 'forge_arc',
     unlockReq: { type: 'sector_boss', sectorId: 4, label: 'Defeat Sector 4 Boss' },
     actionNames: ['Docking Clamp Frame', 'Orbital Refinery Ring', 'Automated Shipyard Bay', 'Defense Turret Bastion', 'Quantum Beacon Spire', 'Starforge Grand Citadel'],
@@ -939,6 +939,63 @@ const INTERMEDIATE_OUTPUT_BY_CAT: Record<SkillCategory, [string, string, string,
   operations: ['emergency_sealant', 'cobalt_steel_bar', 'precursor_cipher', 'aether_regen_pack', 'omega_repair_swarm', 'omega_blueprint'],
 };
 
+// ==================== PRODUCTION-CHAIN ECONOMY ====================
+// Extraction skills harvest raw matter from nothing. Every other discipline now CONSUMES feedstock
+// from an earlier link of the chain, so Mining -> Refining -> Fabrication/Combat/Operations is real.
+const ORE_LADDER = CATEGORY_12_OUTPUTS.asteroid_mining;
+const GAS_LADDER = CATEGORY_12_OUTPUTS.gas_siphoning;
+const REFINED_LADDER = CATEGORY_12_OUTPUTS.ore_refining;
+
+const FEEDSTOCK_BY_CATEGORY: Record<SkillCategory, string[] | null> = {
+  extraction: null,
+  fabrication: ORE_LADDER,
+  combat: REFINED_LADDER,
+  science: GAS_LADDER,
+  operations: REFINED_LADDER,
+};
+
+/** Target: inputs are worth ~55% of the output, so crafting adds value but is never free. */
+const INPUT_VALUE_RATIO = 0.55;
+const MAX_INPUT_QTY = 5;
+
+function pickFeedstock(ladder: string[], tier: number, outputItemId: string | undefined): ResourceCost[] | undefined {
+  const outVal = (outputItemId && ITEMS[outputItemId]?.sellValue) || 10;
+  const target = outVal * INPUT_VALUE_RATIO;
+  let best: ResourceCost | null = null;
+  let bestErr = Number.POSITIVE_INFINITY;
+  // Only look up to 3 tiers back so the feedstock's own skill level stays close to the consumer's.
+  // Candidates: the category ladder first, raw ore as a fallback when the ladder only offers the output itself.
+  const candidates: { itemId: string; tierGap: number }[] = [];
+  for (let i = Math.max(0, tier - 3); i <= tier; i++) {
+    candidates.push({ itemId: ladder[i], tierGap: tier - i });
+    if (ladder !== ORE_LADDER) candidates.push({ itemId: ORE_LADDER[i], tierGap: tier - i + 2 });
+  }
+  for (const { itemId, tierGap } of candidates) {
+    if (!itemId || itemId === outputItemId) continue;
+    const v = ITEMS[itemId]?.sellValue ?? 1;
+    const qty = Math.max(1, Math.min(MAX_INPUT_QTY, Math.round(target / v)));
+    const err = Math.abs(Math.log((qty * v) / target)) + tierGap * 0.15;
+    if (err < bestErr) {
+      bestErr = err;
+      best = { itemId, qty };
+    }
+  }
+  return best ? [best] : undefined;
+}
+
+/** Salvage recipe: lets combat loot (Hull Scrap, Nav-Data, Ciphers) replace refined feedstock. */
+const SALVAGE_RECIPE_ITEMS = new Set(['salvage_scrap', 'nav_data_core', 'precursor_cipher']);
+
+function salvageRecipe(tier: number, outputItemId: string | undefined): ResourceCost[] | undefined {
+  if (outputItemId && SALVAGE_RECIPE_ITEMS.has(outputItemId)) return undefined;
+  const outVal = (outputItemId && ITEMS[outputItemId]?.sellValue) || 10;
+  const scrapQty = Math.max(2, Math.min(40, Math.round((outVal * 0.6) / ITEMS.salvage_scrap.sellValue)));
+  const recipe: ResourceCost[] = [{ itemId: 'salvage_scrap', qty: scrapQty }];
+  if (tier >= 8) recipe.push({ itemId: 'precursor_cipher', qty: 1 });
+  else if (tier >= 4) recipe.push({ itemId: 'nav_data_core', qty: 1 });
+  return recipe;
+}
+
 function expandActions(bp: SkillBlueprint): SkillActionDef[] {
   const customLadder = CATEGORY_12_OUTPUTS[bp.id];
   const interOutputs = INTERMEDIATE_OUTPUT_BY_CAT[bp.category];
@@ -966,6 +1023,15 @@ function expandActions(bp: SkillBlueprint): SkillActionDef[] {
       inputs = [{ itemId: altInputMap[baseIdx], qty: 2 }];
     }
 
+    const feedLadder = FEEDSTOCK_BY_CATEGORY[bp.category];
+    // Hand-authored recipes that would turn X into X are replaced by proper upstream feedstock
+    const selfLoop = inputs?.some((c) => c.itemId === outputItemId);
+    if ((!inputs || selfLoop) && (feedLadder || selfLoop)) inputs = pickFeedstock(feedLadder ?? ORE_LADDER, tier, outputItemId);
+    const altInputs =
+      inputs && (bp.category === 'fabrication' || bp.category === 'combat' || bp.category === 'operations')
+        ? salvageRecipe(tier, outputItemId)
+        : undefined;
+
     const bonusPool = ['salvage_scrap', 'copper_ferrite_ore', 'nav_data_core', 'optic_lens', 'precursor_cipher', 'xeno_relic'];
     actions.push({
       id: `${bp.id}_act_${tier + 1}`,
@@ -977,6 +1043,8 @@ function expandActions(bp: SkillBlueprint): SkillActionDef[] {
       masteryXp: Math.round(8 * Math.pow(1.28, tier)),
       creditsReward: Math.round(baseCr * Math.pow(1.52, tier)),
       inputs,
+      altInputs,
+      tier,
       outputItemId,
       outputQty: 1,
       bonusDropId: bonusPool[Math.min(5, Math.floor(tier / 2))],

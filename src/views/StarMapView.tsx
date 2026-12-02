@@ -11,9 +11,9 @@ import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
 
 // 3 Spacious Galactic Regions spanning ALL 25 Sectors (S01 -> S25) so every 3D Blender planet shines big & clear!
 const GALAXY_REGIONS = [
-  { id: 0, label: 'Outer Frontier (S01–S09)', short: 'Frontier S1–9', minId: 1, maxId: 9, bg: 'assets/backgrounds/bg_deep_science.jpg' },
-  { id: 1, label: 'Mid-Rim Nebula (S10–S17)', short: 'Mid-Rim S10–17', minId: 10, maxId: 17, bg: 'assets/backgrounds/bg_cryo_nebula.jpg' },
-  { id: 2, label: 'Omega Core (S18–S25)', short: 'Omega S18–25', minId: 18, maxId: 25, bg: 'assets/backgrounds/bg_sovereign_core.jpg' },
+  { id: 0, label: 'Outer Frontier (S01–S09)', short: 'Frontier S1–9', minId: 1, maxId: 9, bg: 'assets/backgrounds/bg_deep_science.webp' },
+  { id: 1, label: 'Mid-Rim Nebula (S10–S17)', short: 'Mid-Rim S10–17', minId: 10, maxId: 17, bg: 'assets/backgrounds/bg_cryo_nebula.webp' },
+  { id: 2, label: 'Omega Core (S18–S25)', short: 'Omega S18–25', minId: 18, maxId: 25, bg: 'assets/backgrounds/bg_sovereign_core.webp' },
 ] as const;
 
 function regionForSector(sectorId: number): number {
@@ -404,7 +404,7 @@ export const StarMapView: React.FC = () => {
         }
 
         const bonusDef = SECTOR_BONUSES[sec.id];
-        const secImg = loadImg(bonusDef?.asset ?? 'assets/baked/starmap/sector_01.png');
+        const secImg = loadImg(bonusDef?.asset ?? 'assets/baked/starmap/sector_01.webp');
         ctx.save();
         ctx.translate(pos.x, pos.y);
         if (!secUnlocked) {
@@ -1093,49 +1093,95 @@ export const StarMapView: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14 }}>
-          <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.07em', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <ShieldAlert size={14} /> HOSTILE ROSTER ({inspectedSector.enemies.length})
-          </div>
-
-          {inspectedSector.enemies.map((en) => {
-            const enUnlocked = isEnemyUnlocked(en.id);
-            const kills = enemyKillCounts[en.id] ?? 0;
-            return (
-              <div
-                key={en.id}
-                onClick={() => enUnlocked && startCombat(en.id)}
-                className="melvor-well"
-                style={{
-                  padding: '6px 9px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 9,
-                  cursor: enUnlocked ? 'pointer' : 'default',
-                  opacity: enUnlocked ? 1 : 0.56,
-                  borderColor: en.isBoss ? 'rgba(240, 190, 74, 0.45)' : undefined,
-                }}
-              >
-                <img src={en.asset} alt={en.name} style={{ width: 30, height: 30, objectFit: 'contain' }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: en.isBoss ? '#fde047' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {en.isBoss ? '★ ' : ''}{en.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                    Lv {en.level} • HP {en.maxHp.toLocaleString()}
+          {(() => {
+            if (!unlocked) {
+              return (
+                <div className="melvor-well" style={{ padding: '10px 11px', display: 'flex', alignItems: 'center', gap: 9, borderColor: 'rgba(148,163,184,0.22)' }}>
+                  <Lock size={16} color="#94a3b8" style={{ flexShrink: 0 }} />
+                  <div style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.4 }}>
+                    <strong style={{ color: '#cbd5e1' }}>Hostile Roster Classified</strong> — Unlock Jump-Gate S{String(inspectedSector.id).padStart(2, '0')} to scan hostiles in this zone.
                   </div>
                 </div>
-                {kills > 0 ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 700, color: '#6ee7b7' }}>
-                    <CheckCircle2 size={13} /> {kills}
+              );
+            }
+            const unlockedEnemies = inspectedSector.enemies.filter((en) => isEnemyUnlocked(en.id));
+            const nextLockedEnemy = inspectedSector.enemies.find((en) => !isEnemyUnlocked(en.id));
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.07em', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <ShieldAlert size={14} /> CHARTED HOSTILES
+                  </div>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8' }}>
+                    {unlockedEnemies.length}/{inspectedSector.enemies.length} Revealed
                   </span>
-                ) : enUnlocked ? (
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8' }}>READY</span>
-                ) : (
-                  <Lock size={14} color="#94a3b8" />
+                </div>
+
+                {unlockedEnemies.map((en) => {
+                  const kills = enemyKillCounts[en.id] ?? 0;
+                  return (
+                    <div
+                      key={en.id}
+                      onClick={() => startCombat(en.id)}
+                      className="melvor-well"
+                      style={{
+                        padding: '6px 9px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 9,
+                        cursor: 'pointer',
+                        borderColor: en.isBoss ? 'rgba(240, 190, 74, 0.50)' : undefined,
+                      }}
+                    >
+                      <img src={en.asset} alt={en.name} style={{ width: 30, height: 30, objectFit: 'contain' }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 800, color: en.isBoss ? '#fde047' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {en.isBoss ? '★ ' : ''}{en.name}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                          Lv {en.level} • HP {en.maxHp.toLocaleString()}
+                        </div>
+                      </div>
+                      {kills > 0 ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 700, color: '#6ee7b7' }}>
+                          <CheckCircle2 size={13} /> {kills}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8' }}>READY</span>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {nextLockedEnemy && (
+                  <div
+                    className="melvor-well"
+                    style={{
+                      padding: '7px 9px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      opacity: 0.72,
+                      borderStyle: 'dashed',
+                      borderColor: nextLockedEnemy.isBoss ? 'rgba(246, 196, 69, 0.38)' : 'rgba(148, 163, 184, 0.28)',
+                    }}
+                  >
+                    <div style={{ width: 30, height: 30, borderRadius: 6, background: 'rgba(15, 23, 42, 0.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Lock size={14} color={nextLockedEnemy.isBoss ? '#f6c445' : '#94a3b8'} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 800, color: nextLockedEnemy.isBoss ? '#fde047' : '#cbd5e1' }}>
+                        {nextLockedEnemy.isBoss ? '??? Sector Boss Signal' : '??? Uncharted Hostile'}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                        Defeat previous target to reveal
+                      </div>
+                    </div>
+                  </div>
                 )}
-              </div>
+              </>
             );
-          })}
+          })()}
         </div>
       </div>
         );

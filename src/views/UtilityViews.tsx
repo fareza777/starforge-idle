@@ -1,3 +1,5 @@
+import { LogisticsPanel } from '../components/LogisticsPanel';
+import { CatchUpOverlay, OfflineReportModal } from '../components/OfflineSync';
 import React, { useMemo, useState } from 'react';
 import { Package, ShoppingBag, Trophy, Settings, Volume2, VolumeX, Download, Upload, Save, Trash2, Gift, Award, X, CheckCircle2, Coins, ArrowUpDown, ExternalLink } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
@@ -424,6 +426,8 @@ export const MarketView: React.FC = () => {
         </div>
       </div>
 
+
+      <LogisticsPanel />
       {/* Compact 2-Column Horizontal Supply Rows */}
       <div className="baked-panel" style={{ padding: 11, flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div className="market-compact-grid">
@@ -508,7 +512,7 @@ export const AchievementsView: React.FC = () => {
     <div style={{ padding: 14, height: '100%', overflowY: 'auto' }}>
       <div className="baked-panel" style={{ padding: 14 }}>
         <div className="font-display" style={{ fontSize: 19, fontWeight: 700, color: '#e5b94c', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Trophy size={18} /> STEAM ACHIEVEMENTS ({unlocked.length} / {ACHIEVEMENTS.length})
+          <Trophy size={18} /> COMMAND ACHIEVEMENTS ({unlocked.length} / {ACHIEVEMENTS.length})
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 10 }}>
           {ACHIEVEMENTS.map((a) => {
@@ -521,7 +525,7 @@ export const AchievementsView: React.FC = () => {
                 </div>
                 <div style={{ fontSize: 13, color: '#cbd5e1', margin: '5px 0 9px' }}>{a.description}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ color: '#94a3b8' }}>Steam ID: {a.steamId}</span>
+                  <span style={{ color: '#94a3b8' }}>Commendation: {a.steamId}</span>
                   <span style={{ color: '#e5b94c', fontWeight: 700 }}>+{a.rewardCredits.toLocaleString()} CR</span>
                 </div>
               </div>
@@ -580,15 +584,15 @@ export const SettingsView: React.FC = () => {
           <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.16)' }}>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
               {sfxEnabled ? <Volume2 size={15} color="#38bdf8" /> : <VolumeX size={15} color="#64748b" />}
-              Sci-Fi SFX &amp; Hull Ambience (Zero Musical Instruments)
+              Tactical Audio &amp; Hull Ambience
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 6, cursor: 'pointer' }}>
               <input type="checkbox" checked={sfxEnabled} onChange={(e) => setAudioConfig(e.target.checked, ambienceEnabled, volume)} />
-              Enable Tactile Sci-Fi SFX (Lasers, Mining, Forge, UI, Rare Drops)
+              Enable Combat, Drydock &amp; Bridge Sound Effects
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 8, cursor: 'pointer' }}>
               <input type="checkbox" checked={ambienceEnabled} onChange={(e) => setAudioConfig(sfxEnabled, e.target.checked, volume)} />
-              Enable Subtle Deep-Space Hull Reactor Ambience (Non-Musical)
+              Enable Deep-Space Reactor Ambience
             </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
               <span>Volume: {Math.round(volume * 100)}%</span>
@@ -597,23 +601,23 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.14)', fontSize: 12, color: '#94a3b8' }}>
-            <strong style={{ color: '#e5b94c' }}>ABOUT STARFORGE IDLE: HORIZON PROTOCOL</strong>
+            <strong style={{ color: '#e5b94c' }}>ABOUT STARFORGE: HORIZON PROTOCOL</strong>
             <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: '#cbd5e1' }}>
-              Developed by <strong>F7 Developer</strong> for Steam PC. Features 50 distinct galactic disciplines (600 operations), 25 sequential combat sectors with multi-phase bosses, 10 evolving Blender-3D flagship hulls, 14 interactive 3D modular hardpoints, 30 RPG Main &amp; Side Quests, 40 Steam Achievements, 100% precision progress cycles, and Steam Cloud integration.
+              Developed by <strong>F7 Developer</strong>. Command an independent modular flagship across twenty-five frontier sectors, master fifty galactic disciplines, engineer ten evolving starship classes with fourteen customizable hardpoints, complete thirty story and faction operations, and continue fleet operations seamlessly while offline.
             </p>
           </div>
         </div>
 
         <div className="baked-panel" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: '#e5b94c' }}>
-            STEAM CLOUD &amp; SAVE MANAGEMENT
+            SAVE &amp; CLOUD ARCHIVE
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               className="baked-btn baked-btn-primary"
               onClick={() => {
                 saveGame();
-                setStatusMsg('Saved cleanly to Local Disk + Steam Cloud bridge!');
+                setStatusMsg('Campaign archive saved successfully.');
               }}
             >
               <Save size={13} /> Save Now
@@ -666,8 +670,6 @@ export const ModalsOverlay: React.FC = () => {
   const showMasteryModal = useGameStore((s) => s.showMasteryModal);
   const setShowMasteryModal = useGameStore((s) => s.setShowMasteryModal);
   const skills = useGameStore((s) => s.skills);
-  const offlineReport = useGameStore((s) => s.offlineReport);
-  const dismissOfflineReport = useGameStore((s) => s.dismissOfflineReport);
 
   const today = new Date().toISOString().slice(0, 10);
   const canClaimDaily = lastDailyClaimDate !== today;
@@ -681,13 +683,13 @@ export const ModalsOverlay: React.FC = () => {
               WELCOME ABOARD — COMMANDER BRIEFING
             </div>
             <p className="text-justified" style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.6, margin: '0 0 12px' }}>
-              You begin with a humble <strong>Mk-I Scrap Prospector</strong> shuttle in Sector 01. Train across <strong>50 Galactic Skills</strong>, mine &amp; refine alloys, customize your flagship live in the <strong>Interactive 3D Hangar</strong>, and conquer <strong>12 Sequential Combat Sectors &amp; Bosses</strong> to evolve into the legendary <strong>Mk-X Sovereign Ark</strong>.
+              You begin aboard a <strong>Mk-I Scrap Prospector</strong> in Sector 01. Train across <strong>50 Galactic Disciplines</strong>, mine and refine frontier alloys, customize your flagship live in the <strong>Ship Builder Drydock</strong>, and liberate <strong>25 Sequential Combat Sectors</strong> on the path to the <strong>Mk-X Sovereign Ark</strong>.
             </p>
             <ul style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.65, paddingLeft: 18, margin: '0 0 16px' }}>
-              <li>Start <strong>Asteroid Mining</strong> on the left icon rail to gather Ferrite Ore.</li>
-              <li>Open <strong>Combat</strong> to defeat Sector 01 hostiles in sequence until the Sector Boss unlocks.</li>
-              <li>Open <strong>3D Hangar</strong> to rotate/zoom your Blender 3D ship 360° and mount visible modular upgrades.</li>
-              <li>Check <strong>Quests</strong> for Main Story &amp; Side Contracts with RPG bridge briefings.</li>
+              <li>Start <strong>Asteroid Mining</strong> on the left discipline rail to gather Ferrite Ore.</li>
+              <li>Open <strong>Combat</strong> to defeat Sector 01 hostiles in sequence until the Sector Guardian unlocks.</li>
+              <li>Open <strong>Ship Builder</strong> to inspect your flagship in 360° and mount visible modular upgrades.</li>
+              <li>Check <strong>Quests</strong> for Main Story and Faction Contracts with command briefings.</li>
             </ul>
             <button className="baked-btn baked-btn-gold" style={{ width: '100%' }} onClick={dismissOnboarding}>
               Engage Horizon Protocol
@@ -759,29 +761,8 @@ export const ModalsOverlay: React.FC = () => {
         </div>
       )}
 
-      {offlineReport && (
-        <div style={modalBackdropStyle}>
-          <div className="baked-panel-gold" style={{ width: 480, padding: 22 }}>
-            <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: '#e5b94c', marginBottom: 6 }}>
-              WHILE YOU WERE AWAY (100% OFFLINE SYNC)
-            </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
-              Away for {Math.floor(offlineReport.secondsAway / 60)}m {offlineReport.secondsAway % 60}s • {offlineReport.activityName}
-            </div>
-            <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.65)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 14 }}>
-              <div>Cycles Completed: <strong style={{ color: '#38bdf8' }}>{offlineReport.cyclesCompleted.toLocaleString()}</strong></div>
-              <div>XP Earned: <strong style={{ color: '#4ade80' }}>+{offlineReport.xpGained.toLocaleString()} XP</strong></div>
-              <div>Credits Earned: <strong style={{ color: '#e5b94c' }}>+{offlineReport.creditsGained.toLocaleString()} CR</strong></div>
-              {Object.entries(offlineReport.itemsGained).map(([id, q]) => (
-                <div key={id}>+{q.toLocaleString()} {ITEMS[id]?.name ?? id}</div>
-              ))}
-            </div>
-            <button className="baked-btn baked-btn-gold" style={{ width: '100%' }} onClick={dismissOfflineReport}>
-              Collect Offline Progress
-            </button>
-          </div>
-        </div>
-      )}
+      <CatchUpOverlay />
+      <OfflineReportModal />
     </>
   );
 };
