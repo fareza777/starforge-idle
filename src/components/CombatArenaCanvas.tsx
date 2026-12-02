@@ -577,7 +577,7 @@ export const CombatArenaCanvas: React.FC = () => {
       const hullMetrics = HULL_SPRITE_METRICS[safeTier] ?? HULL_SPRITE_METRICS[1];
       const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
       const visualTiers = st.getEffectiveModuleVisualTiers();
-      const targetHeroLen = Math.max(82, Math.min(138, unit * (0.24 + (safeTier - 1) * 0.008)));
+      const targetHeroLen = Math.max(54, Math.min(92, unit * (0.155 + (safeTier - 1) * 0.006)));
       const sSize = targetHeroLen / hullMetrics.spanY;
       ctx.save();
       ctx.translate(shipX, shipY);
@@ -585,8 +585,8 @@ export const CombatArenaCanvas: React.FC = () => {
 
       // Sleek nozzle-aligned Plasma Afterburner Plumes
       const sternY = sSize * (hullMetrics.stern - 0.018);
-      const fl = 28 + Math.sin(t * 38) * 7 + safeTier * 1.4;
-      const flameHalfW = Math.max(2.8, Math.min(5.6, targetHeroLen * 0.044));
+      const fl = 18 + Math.sin(t * 38) * 5 + safeTier * 0.9;
+      const flameHalfW = Math.max(2.0, Math.min(4.2, targetHeroLen * 0.042));
       for (const normX of hullMetrics.thrusters) {
         const tx = normX * sSize;
         const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + fl);
@@ -634,8 +634,8 @@ export const CombatArenaCanvas: React.FC = () => {
       if (playerShdRatio > 0.01 || shieldDomeFlash > 0.02) {
         drawHexEnergyShield(
           ctx,
-          targetHeroLen * 0.72,
           targetHeroLen * 0.68,
+          targetHeroLen * 0.64,
           '56, 189, 248',
           playerShdRatio,
           shieldDomeFlash,

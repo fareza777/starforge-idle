@@ -152,7 +152,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${ship.hullTier} • 3D`, '#38bdf8')}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
         {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
-        {navBtn('missions', 'missions', 'Quests', '30 Story/Side', '#c084fc')}
+        {navBtn('missions', 'missions', 'Story & Ops', '5-Act + Ops', '#c084fc')}
       </div>
 
       {/* Center Active System Telemetry Core + Original Sci-Fi Rank Wing Badge (Rank 1-100) */}

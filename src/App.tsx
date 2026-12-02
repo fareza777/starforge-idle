@@ -12,6 +12,8 @@ import { LevelUpCelebration } from './components/LevelUpCelebration';
 import { LootFlyToCargo } from './components/LootFlyToCargo';
 import { DualSplashScreen } from './components/DualSplashScreen';
 import { GuidedOnboardingBar } from './components/GuidedOnboardingBar';
+import { StoryRadioModal } from './components/StoryRadioModal';
+import { OnboardingSpotlightOverlay } from './components/OnboardingSpotlightOverlay';
 import { MainMenuScreen } from './components/menu/MainMenuScreen';
 import { CinematicIntroScreen } from './components/menu/CinematicIntroScreen';
 import { FlagshipSetupScreen } from './components/menu/FlagshipSetupScreen';
@@ -210,6 +212,12 @@ export function App() {
 
       {/* Daily Supply, Mastery Guild & Offline Sync Modals */}
       <ModalsOverlay />
+
+      {/* Phase 2 AAA Story Radio Transmissions (Plays FIRST on New Campaign Entry!) */}
+      <StoryRadioModal />
+
+      {/* Crystal-Clear Spotlight Highlighted Onboarding Tour (Activates right after Opening Story) */}
+      <OnboardingSpotlightOverlay />
     </div>
   );
 }

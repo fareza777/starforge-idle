@@ -414,8 +414,13 @@ export const SkillView: React.FC = () => {
 
         {/* 2-Column Horizontal Aerospace Flight-Deck Contract Cards */}
         <div className="command-contract-grid" style={{ paddingBottom: 8 }}>
-          {visibleActions.map((act) => (
-            <ActionCard key={act.id} skill={skill} action={act} rank={rank} />
+          {visibleActions.map((act, idx) => (
+            <div
+              key={act.id}
+              data-onboard={idx === 0 && skill.id === 'asteroid_mining' ? 'mining-first-action' : undefined}
+            >
+              <ActionCard skill={skill} action={act} rank={rank} />
+            </div>
           ))}
         </div>
       </section>

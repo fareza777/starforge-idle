@@ -416,13 +416,14 @@ export const CombatView: React.FC = () => {
 
           {/* Progressive Hostile Roster (Only Unlocked Enemies + 1 Next Classified Target!) */}
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 2 }}>
-            {unlockedEnemies.map((en) => {
+            {unlockedEnemies.map((en, enIdx) => {
               const kills = enemyKillCounts[en.id] ?? 0;
               const fighting = activeCombat?.enemyId === en.id;
 
               return (
                 <div
                   key={en.id}
+                  data-onboard={enIdx === 0 ? 'combat-first-enemy' : undefined}
                   className={`combat-hostile-card ${fighting ? 'is-fighting' : ''} ${en.isBoss ? 'is-boss' : ''}`}
                 >
                   <div

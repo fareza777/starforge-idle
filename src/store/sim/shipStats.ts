@@ -1,4 +1,4 @@
-import { CombatStance, CombatStyle, FleetEmblemId, OwnedShipPart, ShipModuleFamily, StartingDoctrineId } from '../../types/game';
+import { CombatStance, CombatStyle, FleetEmblemId, OwnedShipPart, ShipModuleFamily, StartingDoctrineId, StasisVaultChoice } from '../../types/game';
 import { HULL_TIERS } from '../../data/shipEvolution';
 import { SECTOR_BONUSES } from '../../data/starmapData';
 import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP } from '../../data/shipParts';
@@ -8,6 +8,7 @@ import { SkillProgress } from '../../types/game';
 /** Everything the flagship stat sheet depends on (a structural subset of GameState). */
 export interface ShipStatsInput {
   ship: { hullTier: number; modules: Record<ShipModuleFamily, number>; doctrine?: StartingDoctrineId; emblem?: FleetEmblemId };
+  story?: { stasisChoice?: StasisVaultChoice };
   skills: Record<string, SkillProgress>;
   combatStyle: CombatStyle;
   combatStance: CombatStance;
@@ -145,6 +146,11 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
 
   const doc = st.ship.doctrine ? DOCTRINE_MAP[st.ship.doctrine]?.bonuses : undefined;
   const emb = st.ship.emblem ? EMBLEM_MAP[st.ship.emblem]?.bonuses : undefined;
+  const stasis = st.story?.stasisChoice ?? null;
+  const stasisAtk = stasis === 'armada_overclock' ? 0.20 : 0;
+  const stasisShd = stasis === 'armada_overclock' ? 0.20 : 0;
+  const stasisXp = stasis === 'colony_recovery' ? 0.20 : 0;
+  const stasisLoot = stasis === 'colony_recovery' ? 0.20 : 0;
 
   const maxHp = Math.round(
     (hull.bonuses.maxHp + hullSkill * 12 + eqHpFlat) *
@@ -152,7 +158,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
   );
   const maxShield = Math.round(
     (hull.bonuses.maxShield + shieldSkill * 7 + eqShdFlat) *
-      (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (doc?.shieldPct ?? 0) + (emb?.shieldPct ?? 0) + (secBonus.shieldMult ?? 0))
+      (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (doc?.shieldPct ?? 0) + (emb?.shieldPct ?? 0) + stasisShd + (secBonus.shieldMult ?? 0))
   );
   const shieldRegenPerSec = Math.max(
     1,
@@ -165,7 +171,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
 
   let attackPower = Math.round(
     (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3 + eqAtkFlat) *
-      (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (doc?.attackPct ?? 0) + (emb?.attackPct ?? 0) + (secBonus.atkMult ?? 0))
+      (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (doc?.attackPct ?? 0) + (emb?.attackPct ?? 0) + stasisAtk + (secBonus.atkMult ?? 0))
   );
   if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
   if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
@@ -195,7 +201,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     (secBonus.actionSpeedAdd ?? 0);
 
   const attackInterval = Number(Math.max(0.82, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + eqSpdPct * 0.6 + (pilotSkill - 1) * 0.004)).toFixed(2));
-  const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + eqXpPct + milestoneBonus + ascXp + (doc?.xpPct ?? 0) + (emb?.xpPct ?? 0) + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
+  const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + eqXpPct + milestoneBonus + ascXp + (doc?.xpPct ?? 0) + (emb?.xpPct ?? 0) + stasisXp + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
   const lootBonusMult =
     1 +
     hull.bonuses.lootBonusPct / 100 +
@@ -205,6 +211,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     ascLoot +
     (doc?.lootPct ?? 0) +
     (emb?.lootPct ?? 0) +
+    stasisLoot +
     starLoot * 0.05 +
     (secBonus.lootAdd ?? 0) +
     (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
@@ -241,6 +248,7 @@ function depsOf(st: ShipStatsInput): unknown[] {
     st.ship.modules,
     st.ship.doctrine,
     st.ship.emblem,
+    st.story?.stasisChoice,
     st.skills,
     st.combatStyle,
     st.combatStance,

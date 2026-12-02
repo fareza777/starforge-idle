@@ -362,9 +362,32 @@ export type FleetEmblemId =
 
 export interface GuidedOnboardingState {
   active: boolean;
+  storyOpeningDone: boolean;
   miningDone: boolean;
   equipDone: boolean;
   combatDone: boolean;
+}
+
+export type RadioSpeakerId =
+  | 'aria'
+  | 'vex'
+  | 'zero_one'
+  | 'chief_engineer'
+  | 'kestrel'
+  | 'ironclad'
+  | 'virex'
+  | 'halcyon';
+
+export type StasisVaultChoice = null | 'colony_recovery' | 'armada_overclock';
+
+export interface StoryState {
+  seenStoryIds: string[];
+  activeStoryId: string | null;
+  stasisChoice: StasisVaultChoice;
+  decodedBlackBoxes: string[];
+  claimedFactionSteps: string[];
+  defeatedRivalTiers: Record<string, number>;
+  completedTrials: string[];
 }
 
 export interface NewCampaignConfig {

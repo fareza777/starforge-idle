@@ -15,8 +15,9 @@ export const GuidedOnboardingBar: React.FC = () => {
   const selectSkill = useGameStore((s) => s.selectSkill);
   const setView = useGameStore((s) => s.setView);
   const activeView = useGameStore((s) => s.activeView);
+  const activeStoryId = useGameStore((s) => s.story.activeStoryId);
 
-  if (!guided.active) return null;
+  if (!guided.active || !guided.storyOpeningDone || activeStoryId) return null;
 
   const doneCount = (guided.miningDone ? 1 : 0) + (guided.equipDone ? 1 : 0) + (guided.combatDone ? 1 : 0);
   const allDone = doneCount === 3;
@@ -185,6 +186,7 @@ export const GuidedOnboardingBar: React.FC = () => {
             <strong style={{ color: '#38bdf8' }}>NEXT OBJECTIVE:</strong> {currentStep.instruction}
           </span>
           <button
+            data-onboard="guide-jump-btn"
             onClick={currentStep.onGo}
             className="baked-btn baked-btn-primary"
             style={{ padding: '4px 10px', fontSize: 11.5, flexShrink: 0 }}

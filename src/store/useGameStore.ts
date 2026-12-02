@@ -16,6 +16,8 @@ import {
   ShipPaintScheme,
   SkillProgress,
   StartingDoctrineId,
+  StasisVaultChoice,
+  StoryState,
   TelemetryEntry,
   ThemeMode,
 } from '../types/game';
@@ -27,6 +29,14 @@ import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { DOCTRINE_MAP } from '../data/campaignSetup';
+import {
+  ACE_RIVAL_COMMANDERS,
+  BLACK_BOX_INVESTIGATIONS,
+  ENGINEER_BUILD_TRIALS,
+  FACTION_STORYLINES,
+  STORY_CHAPTERS,
+  STORY_CHAPTER_MAP,
+} from '../data/storyPhase2';
 import { sfxEngine } from '../audio/sfxEngine';
 import {
   deleteSlotRaw,
@@ -188,6 +198,7 @@ export interface GameState {
   };
   activeSlotId: SaveSlotId;
   guidedOnboarding: GuidedOnboardingState;
+  story: StoryState;
   unlockedHulls: number[]; // all hulls the player has engineered & can freely swap between!
   discoveredBlueprints: string[]; // discovered ShipPartBlueprint ids
   ownedParts: OwnedShipPart[]; // RPG ship equipment inventory
@@ -344,6 +355,12 @@ export interface GameState {
   dismissLevelUp: () => void;
   completeGuidedStep: (step: 'mining' | 'equip' | 'combat') => void;
   dismissGuidedOnboarding: () => void;
+  openStoryChapter: (chapterId: string) => void;
+  completeStoryChapter: (chapterId: string, choice?: Exclude<StasisVaultChoice, null>) => void;
+  claimFactionStep: (stepId: string) => boolean;
+  decodeBlackBox: (boxId: string) => boolean;
+  engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
+  claimBuildTrial: (trialId: string) => boolean;
   loadSlot: (slotId: SaveSlotId) => boolean;
   startNewCampaign: (slotId: SaveSlotId, config: NewCampaignConfig) => void;
   deleteSaveSlot: (slotId: SaveSlotId) => void;
@@ -434,7 +451,16 @@ export const useGameStore = create<GameState>((set, get) => ({
   showMasteryModal: false,
   offlineReport: null,
   activeSlotId: getActiveSlotId(),
-  guidedOnboarding: { active: false, miningDone: false, equipDone: false, combatDone: false },
+  guidedOnboarding: { active: false, storyOpeningDone: false, miningDone: false, equipDone: false, combatDone: false },
+  story: {
+    seenStoryIds: [],
+    activeStoryId: null,
+    stasisChoice: null,
+    decodedBlackBoxes: [],
+    claimedFactionSteps: [],
+    defeatedRivalTiers: {},
+    completedTrials: [],
+  },
 
   credits: 120,
   inventory: {
@@ -1598,6 +1624,19 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (after.guidedOnboarding.active && !after.guidedOnboarding.combatDone && after.stats.totalEnemiesDefeated >= 1) {
         after.completeGuidedStep('combat');
       }
+      // Auto-trigger next 5-Act story transmission upon clearing milestone sector bosses
+      if (!after.story.activeStoryId) {
+        const nextChapter = STORY_CHAPTERS.find(
+          (ch) =>
+            ch.triggerSectorCleared > 0 &&
+            after.highestSectorBossCleared >= ch.triggerSectorCleared &&
+            !after.story.seenStoryIds.includes(ch.id)
+        );
+        if (nextChapter) {
+          sfxEngine.playRadioStatic();
+          set((s) => ({ story: { ...s.story, activeStoryId: nextChapter.id } }));
+        }
+      }
     }
   },
 
@@ -1720,6 +1759,228 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().saveGame();
   },
 
+  openStoryChapter: (chapterId) => {
+    if (!STORY_CHAPTER_MAP[chapterId]) return;
+    sfxEngine.playRadioStatic();
+    set((s) => ({ story: { ...s.story, activeStoryId: chapterId } }));
+  },
+
+  completeStoryChapter: (chapterId, choice) => {
+    const st = get();
+    const seen = st.story.seenStoryIds.includes(chapterId)
+      ? st.story.seenStoryIds
+      : [...st.story.seenStoryIds, chapterId];
+    let bonusCr = 0;
+    let nextChoice = st.story.stasisChoice;
+    const popups = [...st.lootPopups];
+    if (choice && !st.story.stasisChoice) {
+      nextChoice = choice;
+      bonusCr = 15000;
+      popups.push({
+        id: uid('pop'),
+        text:
+          choice === 'colony_recovery'
+            ? 'EXECUTIVE ORDER: COLONY ARKS PRESERVED (+20% XP & LOOT, +15,000 CR)'
+            : 'EXECUTIVE ORDER: ARMADA OVERCLOCKED (+20% ATK & SHIELD, +15,000 CR)',
+        color: choice === 'colony_recovery' ? '#34d399' : '#f45b69',
+        createdAt: Date.now(),
+      });
+    }
+    const nextGuided =
+      chapterId === 'act1_opening'
+        ? { ...st.guidedOnboarding, storyOpeningDone: true }
+        : st.guidedOnboarding;
+
+    sfxEngine.playClick();
+    set({
+      credits: st.credits + bonusCr,
+      guidedOnboarding: nextGuided,
+      story: {
+        ...st.story,
+        seenStoryIds: seen,
+        activeStoryId: null,
+        stasisChoice: nextChoice,
+      },
+      lootPopups: popups.slice(-5),
+    });
+    get().saveGame();
+  },
+
+  claimFactionStep: (stepId) => {
+    const st = get();
+    if (st.story.claimedFactionSteps.includes(stepId)) return false;
+    const step = FACTION_STORYLINES.flatMap((f) => f.steps).find((x) => x.id === stepId);
+    if (!step) return false;
+    const cur =
+      step.reqType === 'actions'
+        ? st.stats.totalActionsCompleted
+        : step.reqType === 'kills'
+        ? st.stats.totalEnemiesDefeated
+        : step.reqType === 'boss_clear'
+        ? st.highestSectorBossCleared
+        : step.reqType === 'hull_tier'
+        ? st.ship.hullTier
+        : st.getTotalSkillLevel();
+    if (cur < step.reqValue) return false;
+
+    const nextInv = { ...st.inventory };
+    for (const r of step.rewardItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    const nextBps =
+      step.rewardBlueprintId && !st.discoveredBlueprints.includes(step.rewardBlueprintId)
+        ? [...st.discoveredBlueprints, step.rewardBlueprintId]
+        : st.discoveredBlueprints;
+
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + step.rewardCredits,
+      inventory: nextInv,
+      discoveredBlueprints: nextBps,
+      story: {
+        ...st.story,
+        claimedFactionSteps: [...st.story.claimedFactionSteps, stepId],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `FACTION CONTRACT COMPLETE: ${step.title} (+${step.rewardCredits.toLocaleString()} CR)`,
+          color: '#34d399',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  decodeBlackBox: (boxId) => {
+    const st = get();
+    if (st.story.decodedBlackBoxes.includes(boxId)) return false;
+    const box = BLACK_BOX_INVESTIGATIONS.find((b) => b.id === boxId);
+    if (!box) return false;
+    if (st.highestSectorBossCleared < box.unlockSectorCleared) return false;
+    for (const c of box.decodeCost) {
+      if ((st.inventory[c.itemId] ?? 0) < c.qty) return false;
+    }
+    const nextInv = { ...st.inventory };
+    for (const c of box.decodeCost) {
+      nextInv[c.itemId] = Math.max(0, (nextInv[c.itemId] ?? 0) - c.qty);
+    }
+    for (const r of box.rewardItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    const nextBps =
+      box.rewardBlueprintId && !st.discoveredBlueprints.includes(box.rewardBlueprintId)
+        ? [...st.discoveredBlueprints, box.rewardBlueprintId]
+        : st.discoveredBlueprints;
+
+    sfxEngine.playRadioStatic();
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + box.rewardCredits,
+      inventory: nextInv,
+      discoveredBlueprints: nextBps,
+      story: {
+        ...st.story,
+        decodedBlackBoxes: [...st.story.decodedBlackBoxes, boxId],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `BLACK-BOX DECODED: ${box.code} (+${box.rewardCredits.toLocaleString()} CR)`,
+          color: box.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  engageAceRival: (rivalId) => {
+    const st = get();
+    const rival = ACE_RIVAL_COMMANDERS.find((r) => r.id === rivalId);
+    if (!rival) return { ok: false };
+    const defeatedTier = st.story.defeatedRivalTiers[rivalId] ?? 0;
+    const nextTier = rival.tiers.find((t) => t.tier === defeatedTier + 1);
+    if (!nextTier) return { ok: false };
+    const stats = st.getShipComputedStats();
+    const combatPower = Math.round(stats.attackPower + stats.maxShield * 0.12 + stats.maxHp * 0.08);
+    if (st.highestSectorBossCleared + 1 < nextTier.sectorReq || combatPower < nextTier.powerReq) {
+      return { ok: false };
+    }
+    const nextInv = { ...st.inventory };
+    for (const r of nextTier.rewardItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    sfxEngine.playWeaponFire(true);
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + nextTier.rewardCredits,
+      inventory: nextInv,
+      story: {
+        ...st.story,
+        defeatedRivalTiers: { ...st.story.defeatedRivalTiers, [rivalId]: nextTier.tier },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ACE RIVAL DEFEATED: ${rival.name} TIER ${nextTier.tier} (+${nextTier.rewardCredits.toLocaleString()} CR)`,
+          color: rival.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return { ok: true, debrief: nextTier.defeatDebrief, tier: nextTier.tier };
+  },
+
+  claimBuildTrial: (trialId) => {
+    const st = get();
+    if (st.story.completedTrials.includes(trialId)) return false;
+    const trial = ENGINEER_BUILD_TRIALS.find((t) => t.id === trialId);
+    if (!trial) return false;
+    const stats = st.getShipComputedStats();
+    const res = trial.check({
+      equippedCount: Object.keys(st.equippedParts).length,
+      activeSynergies: st.getActiveSynergies().length,
+      attackPower: stats.attackPower,
+      maxShield: stats.maxShield,
+      critChance: stats.critChance,
+      hullTier: st.ship.hullTier,
+    });
+    if (!res.done) return false;
+
+    const nextInv = { ...st.inventory };
+    for (const r of trial.rewardItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + trial.rewardCredits,
+      inventory: nextInv,
+      story: {
+        ...st.story,
+        completedTrials: [...st.story.completedTrials, trialId],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ENGINEERING TRIAL PASSED: ${trial.title} (+${trial.rewardCredits.toLocaleString()} CR)`,
+          color: trial.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
   startNewCampaign: (slotId, config) => {
     const doc = DOCTRINE_MAP[config.doctrine] ?? DOCTRINE_MAP.prospector;
     const now = Date.now();
@@ -1789,7 +2050,16 @@ export const useGameStore = create<GameState>((set, get) => ({
       offlineReport: null,
       catchUp: null,
       levelUpEvent: null,
-      guidedOnboarding: { active: true, miningDone: false, equipDone: false, combatDone: false },
+      guidedOnboarding: { active: true, storyOpeningDone: false, miningDone: false, equipDone: false, combatDone: false },
+      story: {
+        seenStoryIds: [],
+        activeStoryId: 'act1_opening',
+        stasisChoice: null,
+        decodedBlackBoxes: [],
+        claimedFactionSteps: [],
+        defeatedRivalTiers: {},
+        completedTrials: [],
+      },
 
       credits: doc.starterCredits,
       inventory: baseInv,
@@ -1918,6 +2188,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       theme: st.theme,
       showOnboarding: st.showOnboarding,
       guidedOnboarding: st.guidedOnboarding,
+      story: st.story,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -2009,7 +2280,28 @@ export const useGameStore = create<GameState>((set, get) => ({
         starNodes: { ...get().starNodes, ...(data.starNodes ?? {}) },
         theme,
         showOnboarding: false,
-        guidedOnboarding: data.guidedOnboarding ?? { active: false, miningDone: false, equipDone: false, combatDone: false },
+        guidedOnboarding: data.guidedOnboarding
+          ? { storyOpeningDone: true, ...data.guidedOnboarding }
+          : { active: false, storyOpeningDone: true, miningDone: false, equipDone: false, combatDone: false },
+        story: data.story
+          ? {
+              seenStoryIds: Array.isArray(data.story.seenStoryIds) ? data.story.seenStoryIds : [],
+              activeStoryId: null,
+              stasisChoice: data.story.stasisChoice ?? null,
+              decodedBlackBoxes: Array.isArray(data.story.decodedBlackBoxes) ? data.story.decodedBlackBoxes : [],
+              claimedFactionSteps: Array.isArray(data.story.claimedFactionSteps) ? data.story.claimedFactionSteps : [],
+              defeatedRivalTiers: data.story.defeatedRivalTiers ?? {},
+              completedTrials: Array.isArray(data.story.completedTrials) ? data.story.completedTrials : [],
+            }
+          : {
+              seenStoryIds: [],
+              activeStoryId: null,
+              stasisChoice: null,
+              decodedBlackBoxes: [],
+              claimedFactionSteps: [],
+              defeatedRivalTiers: {},
+              completedTrials: [],
+            },
         stats: data.stats ?? get().stats,
         veins: data.veins ?? {},
         researchPoints: data.researchPoints ?? 0,

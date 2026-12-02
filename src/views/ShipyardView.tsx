@@ -99,7 +99,13 @@ export const ShipyardView: React.FC = () => {
       (inventory[nextHull.alloyItemId] ?? 0) >= nextHull.alloyCost
   );
 
-  const filteredArmoryParts = ownedParts.filter((p) => slotFilter === 'all' || p.family === slotFilter);
+  const filteredArmoryParts = ownedParts
+    .filter((p) => slotFilter === 'all' || p.family === slotFilter)
+    .sort((a, b) => {
+      const aEq = equippedParts[a.family] === a.uid ? 1 : 0;
+      const bEq = equippedParts[b.family] === b.uid ? 1 : 0;
+      return aEq - bEq; // Unequipped / newly looted parts appear first for instant 1-click Equip 3D
+    });
   const filteredBlueprints = SHIP_PART_BLUEPRINTS.filter((b) => slotFilter === 'all' || b.family === slotFilter);
 
   return (
@@ -209,6 +215,7 @@ export const ShipyardView: React.FC = () => {
           ).map(([id, lbl, IconComp]) => (
             <button
               key={id}
+              data-onboard={id === 'armory' ? 'shipyard-armory-tab' : undefined}
               onClick={() => setTab(id)}
               style={{
                 display: 'flex',
@@ -359,11 +366,22 @@ export const ShipyardView: React.FC = () => {
 
                           <div style={{ display: 'flex', gap: 5 }}>
                             {!isEquipped ? (
-                              <button className="baked-btn baked-btn-primary" style={{ flex: 1, padding: '4px 8px', fontSize: 12 }} onClick={() => { equipShipPart(part.uid); pulse3D(); }}>
+                              <button
+                                data-onboard="shipyard-equip-action"
+                                className="baked-btn baked-btn-primary"
+                                style={{ flex: 1, padding: '4px 8px', fontSize: 12 }}
+                                onClick={() => { equipShipPart(part.uid); pulse3D(); }}
+                              >
                                 Equip 3D
                               </button>
                             ) : (
-                              <button className="baked-btn baked-btn-gold" style={{ flex: 1, padding: '4px 8px', fontSize: 12 }} disabled={!canEnh} onClick={() => { enhanceShipPart(part.uid); pulse3D(); }}>
+                              <button
+                                data-onboard="shipyard-enhance-action"
+                                className="baked-btn baked-btn-gold"
+                                style={{ flex: 1, padding: '4px 8px', fontSize: 12 }}
+                                disabled={!canEnh}
+                                onClick={() => { enhanceShipPart(part.uid); pulse3D(); }}
+                              >
                                 <Plus size={12} /> {part.enhanceLevel >= 10 ? 'MAX +10' : `Enhance (${enhCost.credits.toLocaleString()} CR)`}
                               </button>
                             )}
