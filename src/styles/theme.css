@@ -73,7 +73,7 @@ html, body, #root {
   background: var(--bg-void);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: 14.5px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -213,7 +213,7 @@ html, body, #root {
   color: #ffffff;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: 13.5px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
@@ -521,20 +521,20 @@ html, body, #root {
   }
 
   .ship-deck-rail {
-    width: 138px !important;
+    width: 206px !important;
   }
 
   .top-nav-btn {
-    padding: 4px 6px !important;
-    gap: 4px !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
   }
 
   .top-nav-label {
-    font-size: 10.5px !important;
+    font-size: 12.5px !important;
   }
 
   .top-view-title {
-    font-size: 14px !important;
+    font-size: 15.5px !important;
   }
 
   .top-view-sub {

@@ -147,14 +147,14 @@ export const QuestsView: React.FC = () => {
               key={id}
               onClick={() => setTab(id)}
               style={{
-                padding: '5px 4px',
+                padding: '6px 5px',
                 borderRadius: 5,
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
                 background: tab === id ? 'rgba(56,189,248,0.24)' : 'rgba(15,23,42,0.75)',
                 border: `1px solid ${tab === id ? '#38bdf8' : 'rgba(148,163,184,0.18)'}`,
-                color: tab === id ? '#f8fafc' : '#94a3b8',
+                color: tab === id ? '#f8fafc' : '#cbd5e1',
               }}
             >
               {lbl}
@@ -186,17 +186,17 @@ export const QuestsView: React.FC = () => {
                     color: '#f8fafc',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
                     <span style={{ color: m.kind === 'main' ? '#e5b94c' : '#38bdf8', fontWeight: 700, textTransform: 'uppercase' }}>
                       {m.kind === 'main' ? `Main • Act ${m.act}` : `Side Contract`}
                     </span>
                     {claimed ? (
-                      <CheckCircle2 size={13} color="#2ec486" />
+                      <CheckCircle2 size={14} color="#2ec486" />
                     ) : ready ? (
                       <span style={{ color: '#4ade80', fontWeight: 700 }}>READY</span>
                     ) : null}
                   </div>
-                  <div className="font-display" style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>{m.title}</div>
+                  <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, marginTop: 3 }}>{m.title}</div>
                 </button>
               );
             })

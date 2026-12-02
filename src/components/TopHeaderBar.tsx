@@ -99,7 +99,7 @@ export const TopHeaderBar: React.FC = () => {
       >
         <NavBakedIcon id={iconId} size={20} />
         <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
-          <div className="top-nav-label" style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div className="top-nav-label" style={{ fontSize: 13.5, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
             {label}
             {id === 'combat' && activeCombat && activeView !== 'combat' && (
               <span className="live-combat-dot" title="Active Battle Running" />
@@ -108,7 +108,7 @@ export const TopHeaderBar: React.FC = () => {
               <span className="live-skill-dot" style={{ background: '#f6c445' }} title={`${sectorAnomalies.length} Active Sector Anomaly!`} />
             )}
           </div>
-          <div className="top-nav-sub" style={{ fontSize: 10.5, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#9fb4d1' }}>
+          <div className="top-nav-sub" style={{ fontSize: 12, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#b4c6df' }}>
             {id === 'combat' && activeCombat && activeView !== 'combat'
               ? 'LIVE BATTLE'
               : id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap'
@@ -150,17 +150,17 @@ export const TopHeaderBar: React.FC = () => {
         {activeView === 'skill' && skillDef ? (
           <>
             <SkillIcon skillId={skillDef.id} size={32} />
-            <div style={{ flex: 1, minWidth: 110 }}>
+            <div style={{ flex: 1, minWidth: 120 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, gap: 6 }}>
-                <span className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+                <span className="font-display" style={{ fontSize: 16.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
                   {skillDef.name}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div style={{ flex: 1, height: 6, background: 'rgba(6, 11, 22, 0.92)', borderRadius: 3, overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
+                <div style={{ flex: 1, height: 7, background: 'rgba(6, 11, 22, 0.92)', borderRadius: 3, overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
                   <div style={{ width: `${xpPct}%`, height: '100%', background: `linear-gradient(90deg, ${skillDef.accent}, #f6c445)` }} />
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: '#cdd7e6', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#d8e3f2', whiteSpace: 'nowrap' }}>
                   {curXp.toLocaleString()}/{nextReq.toLocaleString()}
                 </span>
               </div>
@@ -168,7 +168,7 @@ export const TopHeaderBar: React.FC = () => {
             <div
               title={`System Rank ${curLvl} / ${MAX_SKILL_LEVEL}`}
               style={{
-                padding: '4px 10px',
+                padding: '4px 11px',
                 background: 'linear-gradient(155deg, rgba(16, 30, 56, 0.92), rgba(7, 13, 26, 0.95))',
                 border: `1.5px solid ${skillDef.accent}`,
                 clipPath: 'polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%)',
@@ -178,18 +178,18 @@ export const TopHeaderBar: React.FC = () => {
                 boxShadow: `0 0 12px ${skillDef.accent}33`,
               }}
             >
-              <div style={{ fontSize: 8.5, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.08em' }}>RANK</div>
-              <div className="font-display" style={{ fontSize: 14.5, fontWeight: 800, color: '#ffffff' }}>
-                {curLvl}<span style={{ fontSize: 9.5, color: '#94a3b8' }}>/{MAX_SKILL_LEVEL}</span>
+              <div style={{ fontSize: 10, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.08em' }}>RANK</div>
+              <div className="font-display" style={{ fontSize: 16, fontWeight: 800, color: '#ffffff' }}>
+                {curLvl}<span style={{ fontSize: 11.5, color: '#94a3b8' }}>/{MAX_SKILL_LEVEL}</span>
               </div>
             </div>
           </>
         ) : (
           <div style={{ textAlign: 'center', minWidth: 0, overflow: 'hidden' }}>
-            <div className="font-display top-view-title" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.06em', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="font-display top-view-title" style={{ fontSize: 19, fontWeight: 700, letterSpacing: '0.06em', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {viewTitle.toUpperCase()}
             </div>
-            <div className="top-view-sub" style={{ fontSize: 11, color: '#d4e0ef', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="top-view-sub" style={{ fontSize: 12.5, color: '#d4e0ef', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Flagship: <strong style={{ color: '#f6c445' }}>{hullDef.name}</strong>
             </div>
           </div>
@@ -228,7 +228,7 @@ export const TopHeaderBar: React.FC = () => {
             borderRadius: 6,
             background: 'rgba(10, 16, 29, 0.82)',
             border: '1px solid rgba(148, 178, 214, 0.26)',
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: 700,
             color: '#e2e8f0',
             whiteSpace: 'nowrap',
@@ -245,12 +245,12 @@ const utilBtnStyle: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 5,
-  padding: '6px 8px',
+  padding: '6px 9px',
   borderRadius: 6,
   background: 'rgba(22, 33, 54, 0.85)',
   border: '1.5px solid rgba(148, 178, 214, 0.28)',
   color: '#f8fafc',
-  fontSize: 12,
+  fontSize: 13,
   fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',

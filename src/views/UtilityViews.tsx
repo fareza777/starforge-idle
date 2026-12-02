@@ -28,22 +28,22 @@ export const CargoView: React.FC = () => {
                 <div key={id} className="baked-card" style={{ padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ color: item.color, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                        <ItemBakedIcon itemId={id} size={26} />
+                      <strong style={{ color: item.color, fontSize: 14.5, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <ItemBakedIcon itemId={id} size={28} />
                         {item.name}
                       </strong>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#f8fafc' }}>×{qty.toLocaleString()}</span>
+                      <span style={{ fontSize: 13.5, fontWeight: 700, color: '#f8fafc' }}>×{qty.toLocaleString()}</span>
                     </div>
-                    <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: '#cbd5e1', textTransform: 'uppercase', marginTop: 3 }}>
                       {item.rarity} • {item.category} • {item.sellValue} CR ea
                     </div>
-                    <div style={{ fontSize: 11, color: '#9aa8be', marginTop: 4 }}>{item.description}</div>
+                    <div style={{ fontSize: 12.5, color: '#b4c6df', marginTop: 4 }}>{item.description}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="baked-btn baked-btn-gold" style={{ flex: 1, padding: '3px 6px', fontSize: 10 }} onClick={() => sellItem(id, 1)}>
+                    <button className="baked-btn baked-btn-gold" style={{ flex: 1, padding: '4px 6px', fontSize: 12 }} onClick={() => sellItem(id, 1)}>
                       Sell 1
                     </button>
-                    <button className="baked-btn baked-btn-danger" style={{ flex: 1, padding: '3px 6px', fontSize: 10 }} onClick={() => sellItem(id, Math.max(1, Math.floor(qty / 2)))}>
+                    <button className="baked-btn baked-btn-danger" style={{ flex: 1, padding: '4px 6px', fontSize: 12 }} onClick={() => sellItem(id, Math.max(1, Math.floor(qty / 2)))}>
                       Sell 50%
                     </button>
                   </div>
@@ -81,19 +81,19 @@ export const MarketView: React.FC = () => {
             return (
               <div key={id} className="baked-card" style={{ padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
                 <div>
-                  <strong style={{ color: item.color, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <ItemBakedIcon itemId={id} size={26} />
+                  <strong style={{ color: item.color, fontSize: 14.5, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <ItemBakedIcon itemId={id} size={28} />
                     {item.name}
                   </strong>
-                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 3 }}>{item.description}</div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 4 }}>{item.description}</div>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#e5b94c', fontWeight: 700, fontSize: 12 }}>{price.toLocaleString()} CR</span>
+                  <span style={{ color: '#e5b94c', fontWeight: 700, fontSize: 13.5 }}>{price.toLocaleString()} CR</span>
                   <div style={{ display: 'flex', gap: 5 }}>
-                    <button className="baked-btn baked-btn-primary" style={{ padding: '3px 8px', fontSize: 10 }} disabled={credits < price} onClick={() => buyMarketItem(id, 1)}>
+                    <button className="baked-btn baked-btn-primary" style={{ padding: '4px 9px', fontSize: 12 }} disabled={credits < price} onClick={() => buyMarketItem(id, 1)}>
                       Buy 1
                     </button>
-                    <button className="baked-btn baked-btn-gold" style={{ padding: '3px 8px', fontSize: 10 }} disabled={credits < price * 5} onClick={() => buyMarketItem(id, 5)}>
+                    <button className="baked-btn baked-btn-gold" style={{ padding: '4px 9px', fontSize: 12 }} disabled={credits < price * 5} onClick={() => buyMarketItem(id, 5)}>
                       Buy 5
                     </button>
                   </div>
@@ -122,12 +122,12 @@ export const AchievementsView: React.FC = () => {
             return (
               <div key={a.id} className="baked-card" style={{ padding: 12, opacity: done ? 1 : 0.65 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="font-display" style={{ fontSize: 15, fontWeight: 700, color: done ? '#e5b94c' : '#cbd5e1' }}>{a.title}</span>
-                  {done && <CheckCircle2 size={15} color="#2ec486" />}
+                  <span className="font-display" style={{ fontSize: 16.5, fontWeight: 700, color: done ? '#e5b94c' : '#e2e8f0' }}>{a.title}</span>
+                  {done && <CheckCircle2 size={16} color="#2ec486" />}
                 </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', margin: '4px 0 8px' }}>{a.description}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                  <span style={{ color: '#64748b' }}>Steam ID: {a.steamId}</span>
+                <div style={{ fontSize: 13, color: '#cbd5e1', margin: '5px 0 9px' }}>{a.description}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <span style={{ color: '#94a3b8' }}>Steam ID: {a.steamId}</span>
                   <span style={{ color: '#e5b94c', fontWeight: 700 }}>+{a.rewardCredits.toLocaleString()} CR</span>
                 </div>
               </div>
@@ -204,8 +204,8 @@ export const SettingsView: React.FC = () => {
 
           <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.14)', fontSize: 12, color: '#94a3b8' }}>
             <strong style={{ color: '#e5b94c' }}>ABOUT STARFORGE IDLE: HORIZON PROTOCOL</strong>
-            <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>
-              Developed by <strong>F7 Developer</strong> for Steam PC. Features 50 distinct galactic disciplines, 12 sequential combat sectors with multi-phase bosses, 10 evolving Blender-3D flagship hulls, 8 interactive 3D modular hardpoints, RPG-style Main &amp; Side Quests, 100% precision progress cycles, and Steam Cloud / Achievement integration.
+            <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: '#cbd5e1' }}>
+              Developed by <strong>F7 Developer</strong> for Steam PC. Features 50 distinct galactic disciplines (600 operations), 25 sequential combat sectors with multi-phase bosses, 10 evolving Blender-3D flagship hulls, 14 interactive 3D modular hardpoints, 30 RPG Main &amp; Side Quests, 40 Steam Achievements, 100% precision progress cycles, and Steam Cloud integration.
             </p>
           </div>
         </div>

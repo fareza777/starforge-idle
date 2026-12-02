@@ -39,7 +39,7 @@ export const BakedProgressBar: React.FC<BakedProgressBarProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0 12px',
-          fontSize: 12.5,
+          fontSize: 13.5,
           fontWeight: 800,
           color: '#ffffff',
           textShadow: '0 1px 4px rgba(0,0,0,0.95)',

@@ -45,7 +45,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
     activeView === 'skill'
       ? { top: 76, bottom: 'auto', right: 16, left: 'auto' }
       : activeView === 'starmap'
-      ? { bottom: 48, top: 'auto', left: 174, right: 'auto' }
+      ? { bottom: 48, top: 'auto', right: 16, left: 'auto' }
       : { bottom: 48, top: 'auto', right: 16, left: 'auto' };
 
   // ==================== MODE A: LIVE COMBAT MINI-HUD ====================
@@ -110,10 +110,10 @@ export const ActiveCombatMiniHud: React.FC = () => {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
             <span className="live-combat-dot" />
-            <span className="font-display" style={{ fontSize: 11.5, fontWeight: 800, color: '#fda4af', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
+            <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#fda4af', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
               {activeCombat.paused ? 'COMBAT PAUSED' : 'LIVE COMBAT'}
             </span>
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#f6c445', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#f6c445', whiteSpace: 'nowrap' }}>
               • S{String(enemy.sectorId).padStart(2, '0')}
             </span>
           </div>
@@ -124,16 +124,16 @@ export const ActiveCombatMiniHud: React.FC = () => {
               title="Open Combat Arena"
               style={{
                 ...miniIconBtn,
-                padding: '2px 7px',
+                padding: '3px 8px',
                 background: 'rgba(56, 189, 248, 0.20)',
                 borderColor: 'rgba(56, 189, 248, 0.55)',
                 color: '#e0f2fe',
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: 800,
-                gap: 3,
+                gap: 4,
               }}
             >
-              <Crosshair size={11} /> Arena
+              <Crosshair size={12} /> Arena
             </button>
             <button onClick={togglePauseCombat} title={activeCombat.paused ? 'Resume' : 'Pause'} style={miniIconBtn}>
               {activeCombat.paused ? <Play size={11} /> : <Pause size={11} />}
@@ -167,10 +167,10 @@ export const ActiveCombatMiniHud: React.FC = () => {
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: enemy.isBoss ? '#fde047' : '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="font-display" style={{ fontSize: 14, fontWeight: 800, color: enemy.isBoss ? '#fde047' : '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {enemy.name}
                 </span>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: isRespawning ? '#38bdf8' : '#fda4af', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: isRespawning ? '#38bdf8' : '#fda4af', whiteSpace: 'nowrap' }}>
                   {isRespawning ? `Warp ${activeCombat.respawnTimer.toFixed(1)}s` : `${activeCombat.enemyHp}/${activeCombat.enemyMaxHp}`}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
                   }}
                 />
               </div>
-              <div style={{ height: 3, background: 'rgba(5, 9, 18, 0.85)', borderRadius: 2, overflow: 'hidden', marginTop: 3 }}>
+              <div style={{ height: 3.5, background: 'rgba(5, 9, 18, 0.85)', borderRadius: 2, overflow: 'hidden', marginTop: 3 }}>
                 <div style={{ width: `${atkPct}%`, height: '100%', background: '#32d2f2' }} />
               </div>
             </div>
@@ -193,7 +193,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, color: playerHpPct < 35 ? '#fb7185' : '#86efac', marginBottom: 2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 700, color: playerHpPct < 35 ? '#fb7185' : '#86efac', marginBottom: 2 }}>
                 <span>HULL</span>
                 <span>{curHpInt.toLocaleString()}/{maxHpInt.toLocaleString()}</span>
               </div>
@@ -202,7 +202,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
               </div>
             </div>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, color: '#7dd3fc', marginBottom: 2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 700, color: '#7dd3fc', marginBottom: 2 }}>
                 <span>SHIELD</span>
                 <span>{curShdInt.toLocaleString()}/{maxShdInt.toLocaleString()}</span>
               </div>
@@ -212,8 +212,8 @@ export const ActiveCombatMiniHud: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ padding: '6px 8px', borderRadius: 5, background: 'rgba(5, 10, 20, 0.78)', border: '1px solid rgba(56, 189, 248, 0.18)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 700, marginBottom: 5 }}>
+          <div style={{ padding: '7px 9px', borderRadius: 5, background: 'rgba(5, 10, 20, 0.78)', border: '1px solid rgba(56, 189, 248, 0.18)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 700, marginBottom: 5 }}>
               <span style={{ color: '#cbd5e1' }}>
                 Kills: <strong style={{ color: '#ffffff' }}>{activeCombat.sessionKills ?? 0}</strong>
               </span>
@@ -234,28 +234,28 @@ export const ActiveCombatMiniHud: React.FC = () => {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
-                        padding: '2px 6px',
+                        padding: '2px 7px',
                         borderRadius: 4,
                         background: 'rgba(15, 25, 44, 0.88)',
                         border: `1px solid ${(it?.color ?? '#38bdf8')}55`,
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontWeight: 700,
                         color: it?.color ?? '#e2e8f0',
                       }}
                     >
-                      <ItemBakedIcon itemId={itemId} size={14} />+{qty}
+                      <ItemBakedIcon itemId={itemId} size={16} />+{qty}
                     </span>
                   );
                 })}
               </div>
             ) : (
-              <div style={{ fontSize: 10.5, color: '#94a3b8' }}>Engaging hostile — loot drops will stream here live...</div>
+              <div style={{ fontSize: 12, color: '#cbd5e1' }}>Engaging hostile — loot drops will stream here live...</div>
             )}
 
             {lastDrop && (
-              <div style={{ marginTop: 5, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: '#e2e8f0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: 9.5 }}>LATEST:</span>
-                {lastDrop.itemId ? <ItemBakedIcon itemId={lastDrop.itemId} size={14} /> : <NavBakedIcon id="credits" size={14} />}
+              <div style={{ marginTop: 5, paddingTop: 5, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#e2e8f0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: 11 }}>LATEST:</span>
+                {lastDrop.itemId ? <ItemBakedIcon itemId={lastDrop.itemId} size={16} /> : <NavBakedIcon id="credits" size={16} />}
                 <span style={{ color: lastDrop.color, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   +{lastDrop.qty} {lastDrop.label}
                 </span>
@@ -298,10 +298,10 @@ export const ActiveCombatMiniHud: React.FC = () => {
           <span className="live-skill-dot" />
           <SkillIcon skillId={skill.id} size={24} />
           <div style={{ lineHeight: 1.15 }}>
-            <div className="font-display" style={{ fontSize: 11.5, fontWeight: 800, color: '#ffffff' }}>
-              {skill.shortName} • {cyclePct.toFixed(0)}%
+            <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>
+              {skill.name} • {cyclePct.toFixed(0)}%
             </div>
-            <div style={{ fontSize: 10.5, color: '#6ee7b7', fontWeight: 700 }}>
+            <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>
               Cycles: {activeSkillTask.sessionCycles ?? 0} • +{(activeSkillTask.sessionXp ?? 0).toLocaleString()} XP
             </div>
           </div>
@@ -328,10 +328,10 @@ export const ActiveCombatMiniHud: React.FC = () => {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span className="live-skill-dot" />
-            <span className="font-display" style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+            <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#6ee7b7', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
               SKILL
             </span>
-            <span style={{ fontSize: 10.5, fontWeight: 800, color: '#f6c445', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#f6c445', whiteSpace: 'nowrap' }}>
               • R{lvl}
             </span>
           </div>
@@ -342,33 +342,33 @@ export const ActiveCombatMiniHud: React.FC = () => {
               title={`Open ${skill.name}`}
               style={{
                 ...miniIconBtn,
-                padding: '2px 7px',
+                padding: '3px 8px',
                 background: 'rgba(52, 211, 153, 0.22)',
                 borderColor: 'rgba(52, 211, 153, 0.55)',
                 color: '#d1fae5',
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: 800,
-                gap: 3,
+                gap: 4,
               }}
             >
-              <ExternalLink size={10} /> Open
+              <ExternalLink size={12} /> Open
             </button>
             <button onClick={() => setMinimized(true)} title="Minimize" style={miniIconBtn}>
-              <ChevronDown size={12} />
+              <ChevronDown size={13} />
             </button>
             <button onClick={stopSkillAction} title="Stop Skill Operation" style={{ ...miniIconBtn, color: '#fda4af', borderColor: 'rgba(244, 63, 94, 0.45)' }}>
-              <X size={12} />
+              <X size={13} />
             </button>
           </div>
         </div>
 
         {/* Body: Live 100% Cycle Bar, Skill XP Bar, Session Yields & Latest Drop */}
-        <div style={{ padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <div
               style={{
-                width: 42,
-                height: 42,
+                width: 44,
+                height: 44,
                 flexShrink: 0,
                 borderRadius: 6,
                 background: 'rgba(6, 11, 22, 0.85)',
@@ -378,19 +378,19 @@ export const ActiveCombatMiniHud: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              <SkillIcon skillId={skill.id} size={32} />
+              <SkillIcon skillId={skill.id} size={34} />
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="font-display" style={{ fontSize: 14, fontWeight: 800, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {action.name}
                 </span>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: isPulsing ? '#fde047' : '#6ee7b7', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: isPulsing ? '#fde047' : '#6ee7b7', whiteSpace: 'nowrap' }}>
                   {isPulsing ? '100%' : `${cyclePct.toFixed(0)}%`}
                 </span>
               </div>
-              <div style={{ fontSize: 10, color: '#9fb4d1', marginTop: 1 }}>{skill.name}</div>
+              <div style={{ fontSize: 12, color: '#cbd9ec', marginTop: 1 }}>{skill.name}</div>
 
               {/* 100% Cycle Progress Bar */}
               <div style={{ height: 7, background: 'rgba(5, 9, 18, 0.9)', borderRadius: 4, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', marginTop: 4 }}>
@@ -405,17 +405,17 @@ export const ActiveCombatMiniHud: React.FC = () => {
 
               {/* Skill XP Progress Micro-Bar */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                <div style={{ flex: 1, height: 3.5, background: 'rgba(5, 9, 18, 0.88)', borderRadius: 2, overflow: 'hidden' }}>
+                <div style={{ flex: 1, height: 4, background: 'rgba(5, 9, 18, 0.88)', borderRadius: 2, overflow: 'hidden' }}>
                   <div style={{ width: `${xpPct}%`, height: '100%', background: '#38bdf8' }} />
                 </div>
-                <span style={{ fontSize: 9.5, fontWeight: 700, color: '#7dd3fc' }}>{xpPct.toFixed(0)}% XP</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#7dd3fc' }}>{xpPct.toFixed(0)}% XP</span>
               </div>
             </div>
           </div>
 
           {/* Session Activity Tally + Yield Loot Chips */}
-          <div style={{ padding: '6px 8px', borderRadius: 5, background: 'rgba(5, 10, 20, 0.78)', border: '1px solid rgba(52, 211, 153, 0.20)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 700, marginBottom: 5 }}>
+          <div style={{ padding: '7px 9px', borderRadius: 5, background: 'rgba(5, 10, 20, 0.78)', border: '1px solid rgba(52, 211, 153, 0.20)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 700, marginBottom: 5 }}>
               <span style={{ color: '#cbd5e1' }}>
                 Cycles: <strong style={{ color: '#ffffff' }}>{activeSkillTask.sessionCycles ?? 0}</strong>
               </span>
@@ -435,28 +435,28 @@ export const ActiveCombatMiniHud: React.FC = () => {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
-                        padding: '2px 6px',
+                        padding: '2px 7px',
                         borderRadius: 4,
                         background: 'rgba(15, 25, 44, 0.88)',
                         border: `1px solid ${(it?.color ?? '#34d399')}55`,
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontWeight: 700,
                         color: it?.color ?? '#e2e8f0',
                       }}
                     >
-                      <ItemBakedIcon itemId={itemId} size={14} />+{qty}
+                      <ItemBakedIcon itemId={itemId} size={16} />+{qty}
                     </span>
                   );
                 })}
               </div>
             ) : (
-              <div style={{ fontSize: 10.5, color: '#94a3b8' }}>Running operation — yields will stream here live...</div>
+              <div style={{ fontSize: 12, color: '#cbd5e1' }}>Running operation — yields will stream here live...</div>
             )}
 
             {lastDrop && (
-              <div style={{ marginTop: 5, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: '#e2e8f0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                <span style={{ color: '#34d399', fontWeight: 800, fontSize: 9.5 }}>LATEST:</span>
-                {lastDrop.itemId ? <ItemBakedIcon itemId={lastDrop.itemId} size={14} /> : <NavBakedIcon id="credits" size={14} />}
+              <div style={{ marginTop: 5, paddingTop: 5, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#e2e8f0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#34d399', fontWeight: 800, fontSize: 11 }}>LATEST:</span>
+                {lastDrop.itemId ? <ItemBakedIcon itemId={lastDrop.itemId} size={16} /> : <NavBakedIcon id="credits" size={16} />}
                 <span style={{ color: lastDrop.color, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   +{lastDrop.qty} {lastDrop.label}
                 </span>

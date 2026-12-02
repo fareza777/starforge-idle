@@ -412,17 +412,17 @@ export const StarMapView: React.FC = () => {
         const shortName = sec.name.replace(/^Sector\s+\d+:\s*/i, '').replace(/^The\s+/i, '').split(' ')[0];
         const label = `S${String(sec.id).padStart(2, '0')} · ${shortName}`;
         ctx.save();
-        ctx.font = '800 10.5px "Exo 2", sans-serif';
-        const tw = ctx.measureText(label).width + 14;
-        const ly = pos.y + pSize * 0.52 + 8;
-        ctx.fillStyle = isSel ? 'rgba(30, 24, 12, 0.92)' : 'rgba(6, 12, 24, 0.86)';
+        ctx.font = '800 12.5px "Exo 2", sans-serif';
+        const tw = ctx.measureText(label).width + 16;
+        const ly = pos.y + pSize * 0.52 + 10;
+        ctx.fillStyle = isSel ? 'rgba(30, 24, 12, 0.92)' : 'rgba(6, 12, 24, 0.88)';
         ctx.strokeStyle = isSel ? '#f6c445' : secCleared ? '#34d399' : secUnlocked ? 'rgba(56, 189, 248, 0.55)' : 'rgba(100, 116, 139, 0.40)';
         ctx.lineWidth = isSel ? 1.5 : 1;
         ctx.beginPath();
-        ctx.roundRect(pos.x - tw / 2, ly - 9, tw, 18, 4);
+        ctx.roundRect(pos.x - tw / 2, ly - 10.5, tw, 21, 5);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isSel ? '#fde047' : secUnlocked ? '#f8fafc' : '#94a3b8';
+        ctx.fillStyle = isSel ? '#fde047' : secUnlocked ? '#f8fafc' : '#cbd5e1';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, pos.x, ly + 0.5);
@@ -459,20 +459,20 @@ export const StarMapView: React.FC = () => {
 
         const remSec = Math.max(0, Math.ceil((anom.expiresAt - Date.now()) / 1000));
         ctx.save();
-        ctx.font = '800 9.5px "Exo 2", sans-serif';
+        ctx.font = '800 11.5px "Exo 2", sans-serif';
         const tag = `ANOMALY ${remSec}s`;
-        const bw = ctx.measureText(tag).width + 10;
-        ctx.fillStyle = 'rgba(10, 16, 28, 0.92)';
+        const bw = ctx.measureText(tag).width + 12;
+        ctx.fillStyle = 'rgba(10, 16, 28, 0.94)';
         ctx.strokeStyle = anom.color;
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.roundRect(ax - bw / 2, ay - 30, bw, 15, 4);
+        ctx.roundRect(ax - bw / 2, ay - 33, bw, 18, 4);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = anom.color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tag, ax, ay - 22);
+        ctx.fillText(tag, ax, ay - 24);
         ctx.restore();
       }
 
@@ -651,15 +651,15 @@ export const StarMapView: React.FC = () => {
       <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div>
-            <div className="font-display" style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Navigation size={15} color="#22d3ee" /> GALACTIC STAR-MAP • 25 ZONES
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 800, color: '#ffffff', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Navigation size={17} color="#22d3ee" /> GALACTIC STAR-MAP • 25 ZONES
             </div>
-            <div style={{ fontSize: 11, color: '#9fb4d1' }}>
+            <div style={{ fontSize: 13, color: '#cbd9ec' }}>
               Active Buff (<strong style={{ color: '#6ee7b7' }}>S{String(effectiveStationId).padStart(2, '0')}</strong>): <strong style={{ color: '#f6c445' }}>{activeStationBonus.label}</strong>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {GALAXY_REGIONS.map((r) => {
               const active = regionIdx === r.id;
               const hasAnom = sectorAnomalies.some((a) => a.sectorId >= r.minId && a.sectorId <= r.maxId);
@@ -672,24 +672,24 @@ export const StarMapView: React.FC = () => {
                   }}
                   style={{
                     position: 'relative',
-                    padding: '4px 9px',
-                    fontSize: 10.5,
+                    padding: '5px 11px',
+                    fontSize: 12.5,
                     fontWeight: 800,
                     cursor: 'pointer',
                     clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
                     background: active ? 'rgba(34, 211, 238, 0.24)' : 'rgba(8, 15, 29, 0.84)',
                     border: `1px solid ${active ? '#22d3ee' : 'rgba(56, 189, 248, 0.26)'}`,
-                    color: active ? '#ffffff' : '#9fb4d1',
+                    color: active ? '#ffffff' : '#cbd9ec',
                   }}
                 >
                   {r.short}
-                  {hasAnom && <span className="live-skill-dot" style={{ background: '#f6c445', width: 6, height: 6, marginLeft: 5 }} />}
+                  {hasAnom && <span className="live-skill-dot" style={{ background: '#f6c445', width: 7, height: 7, marginLeft: 5 }} />}
                 </button>
               );
             })}
             {sectorAnomalies.length > 0 && (
-              <button onClick={() => triggerScanAnomaly(sectorAnomalies[0].id)} className="baked-btn baked-btn-gold" style={{ padding: '4px 9px', fontSize: 10.5 }}>
-                <Radar size={12} /> Scan S{String(sectorAnomalies[0].sectorId).padStart(2, '0')}
+              <button onClick={() => triggerScanAnomaly(sectorAnomalies[0].id)} className="baked-btn baked-btn-gold" style={{ padding: '4px 11px', fontSize: 12.5 }}>
+                <Radar size={13} /> Scan S{String(sectorAnomalies[0].sectorId).padStart(2, '0')}
               </button>
             )}
           </div>
@@ -738,7 +738,7 @@ export const StarMapView: React.FC = () => {
           )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#9fb4d1', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#cbd9ec', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <span><strong style={{ color: '#34d399' }}>●</strong> Cleared</span>
             <span><strong style={{ color: '#38bdf8' }}>●</strong> Unlocked ({Math.min(25, highestSectorBossCleared + 1)}/25)</span>
@@ -749,13 +749,13 @@ export const StarMapView: React.FC = () => {
       </div>
 
       {/* ==================== RIGHT: SECTOR COMMAND DOSSIER ==================== */}
-      <div className="baked-panel-gold" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9, minHeight: 0, overflowY: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <div
             className="melvor-well"
             style={{
-              width: 68,
-              height: 68,
+              width: 72,
+              height: 72,
               flexShrink: 0,
               display: 'flex',
               alignItems: 'center',
@@ -763,31 +763,31 @@ export const StarMapView: React.FC = () => {
               background: 'radial-gradient(circle, rgba(56,189,248,0.22) 0%, rgba(5,10,20,0.92) 75%)',
             }}
           >
-            <img src={inspectedBonus.asset} alt={inspectedSector.name} style={{ width: 58, height: 58, objectFit: 'contain' }} />
+            <img src={inspectedBonus.asset} alt={inspectedSector.name} style={{ width: 62, height: 62, objectFit: 'contain' }} />
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3, gap: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 4 }}>
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: 800,
-                  padding: '2px 6px',
-                  borderRadius: 3,
+                  padding: '2px 7px',
+                  borderRadius: 4,
                   background: bossCleared ? 'rgba(16, 185, 129, 0.24)' : unlocked ? 'rgba(56, 189, 248, 0.20)' : 'rgba(100, 116, 139, 0.22)',
                   border: `1px solid ${bossCleared ? '#34d399' : unlocked ? '#38bdf8' : '#64748b'}`,
-                  color: bossCleared ? '#6ee7b7' : unlocked ? '#7dd3fc' : '#94a3b8',
+                  color: bossCleared ? '#6ee7b7' : unlocked ? '#7dd3fc' : '#cbd5e1',
                 }}
               >
                 S{String(inspectedSector.id).padStart(2, '0')} • {bossCleared ? 'CLEARED' : unlocked ? 'OPEN' : 'LOCKED'}
               </span>
-              <span style={{ fontSize: 10.5, fontWeight: 800, color: '#fda4af' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 800, color: '#fda4af' }}>
                 {inspectedSector.dangerLevel}
               </span>
             </div>
-            <div className="font-display" style={{ fontSize: 16.5, fontWeight: 800, color: '#ffffff', lineHeight: 1.15 }}>
+            <div className="font-display" style={{ fontSize: 19, fontWeight: 800, color: '#ffffff', lineHeight: 1.15 }}>
               {inspectedSector.name.replace(/^Sector\s+\d+:\s*/i, '')}
             </div>
-            <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: '#d5e2f2', marginTop: 3 }}>
               {inspectedSector.subtitle}
             </div>
           </div>
@@ -795,11 +795,11 @@ export const StarMapView: React.FC = () => {
 
         <div
           style={{
-            padding: '7px 9px',
+            padding: '8px 10px',
             borderRadius: 5,
             background: effectiveStationId === inspectedSector.id ? 'rgba(16, 185, 129, 0.16)' : 'rgba(14, 165, 233, 0.12)',
             border: `1px solid ${effectiveStationId === inspectedSector.id ? 'rgba(52, 211, 153, 0.50)' : 'rgba(56, 189, 248, 0.35)'}`,
-            fontSize: 11.5,
+            fontSize: 13,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -807,9 +807,9 @@ export const StarMapView: React.FC = () => {
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#e2e8f0', fontWeight: 700 }}>
-            <Zap size={13} color="#34d399" /> {inspectedBonus.label}
+            <Zap size={14} color="#34d399" /> {inspectedBonus.label}
           </span>
-          <span style={{ fontSize: 9.5, fontWeight: 800, color: effectiveStationId === inspectedSector.id ? '#6ee7b7' : unlocked ? '#7dd3fc' : '#f87171' }}>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: effectiveStationId === inspectedSector.id ? '#6ee7b7' : unlocked ? '#7dd3fc' : '#f87171', whiteSpace: 'nowrap' }}>
             {effectiveStationId === inspectedSector.id ? 'ACTIVE' : unlocked ? 'WARP TO ACTIVATE' : 'LOCKED'}
           </span>
         </div>
@@ -817,7 +817,7 @@ export const StarMapView: React.FC = () => {
         {anomalyOnInspected && (
           <div
             style={{
-              padding: '8px 10px',
+              padding: '9px 11px',
               borderRadius: 6,
               background: `linear-gradient(135deg, ${anomalyOnInspected.color}24, rgba(8, 14, 28, 0.90))`,
               border: `1.5px solid ${anomalyOnInspected.color}`,
@@ -826,26 +826,26 @@ export const StarMapView: React.FC = () => {
               gap: 6,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <img src={anomalyOnInspected.asset} alt={anomalyOnInspected.title} style={{ width: 36, height: 36, objectFit: 'contain' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <img src={anomalyOnInspected.asset} alt={anomalyOnInspected.title} style={{ width: 40, height: 40, objectFit: 'contain' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 800, color: anomalyOnInspected.color }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, color: anomalyOnInspected.color }}>
                   <span>RANDOM ANOMALY DETECTED</span>
                   <span>{Math.max(0, Math.ceil((anomalyOnInspected.expiresAt - Date.now()) / 1000))}s</span>
                 </div>
-                <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>
+                <div className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff' }}>
                   {anomalyOnInspected.title}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                <div style={{ fontSize: 12.5, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: 7, marginTop: 2 }}>
                   <span style={{ color: '#f6c445', fontWeight: 700 }}>+{anomalyOnInspected.rewardCredits} CR</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: ITEMS[anomalyOnInspected.rewardItemId]?.color ?? '#7dd3fc', fontWeight: 700 }}>
-                    <ItemBakedIcon itemId={anomalyOnInspected.rewardItemId} size={14} />+{anomalyOnInspected.rewardItemQty} {ITEMS[anomalyOnInspected.rewardItemId]?.name}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: ITEMS[anomalyOnInspected.rewardItemId]?.color ?? '#7dd3fc', fontWeight: 700 }}>
+                    <ItemBakedIcon itemId={anomalyOnInspected.rewardItemId} size={16} />+{anomalyOnInspected.rewardItemQty} {ITEMS[anomalyOnInspected.rewardItemId]?.name}
                   </span>
                 </div>
               </div>
             </div>
             <button className="baked-btn baked-btn-gold" style={{ width: '100%' }} onClick={() => triggerScanAnomaly(anomalyOnInspected.id)}>
-              <Radar size={13} /> Warp & Scan Anomaly
+              <Radar size={14} /> Warp & Scan Anomaly
             </button>
           </div>
         )}
@@ -853,11 +853,11 @@ export const StarMapView: React.FC = () => {
         {inspectedSector.unlockHullBlueprint && (
           <div
             style={{
-              padding: '6px 9px',
+              padding: '7px 10px',
               borderRadius: 5,
               background: 'rgba(240, 190, 74, 0.14)',
               border: '1px solid rgba(240, 190, 74, 0.38)',
-              fontSize: 11,
+              fontSize: 13,
               color: '#fde047',
               fontWeight: 700,
               display: 'flex',
@@ -865,7 +865,7 @@ export const StarMapView: React.FC = () => {
               gap: 6,
             }}
           >
-            <Sparkles size={13} /> Boss Clear Unlocks Flagship Hull Tier {inspectedSector.unlockHullBlueprint}
+            <Sparkles size={14} /> Boss Clear Unlocks Flagship Hull Tier {inspectedSector.unlockHullBlueprint}
           </div>
         )}
 
@@ -874,12 +874,12 @@ export const StarMapView: React.FC = () => {
             <>
               {selectedSectorId !== inspectedSector.id && (
                 <button className="baked-btn baked-btn-gold" style={{ width: '100%' }} onClick={() => triggerWarp(inspectedSector.id)}>
-                  <Navigation size={13} /> Warp Flagship Here ({inspectedBonus.shortTag})
+                  <Navigation size={14} /> Warp Flagship Here ({inspectedBonus.shortTag})
                 </button>
               )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 <button className="baked-btn baked-btn-danger" style={{ width: '100%' }} onClick={handleDeployCombat}>
-                  <Crosshair size={12} /> Combat
+                  <Crosshair size={13} /> Combat
                 </button>
                 <button
                   className="baked-btn baked-btn-primary"
@@ -889,7 +889,7 @@ export const StarMapView: React.FC = () => {
                     selectSkill('asteroid_mining');
                   }}
                 >
-                  <Pickaxe size={12} /> Extract
+                  <Pickaxe size={13} /> Extract
                 </button>
               </div>
             </>
@@ -901,21 +901,21 @@ export const StarMapView: React.FC = () => {
                 background: 'rgba(225, 29, 72, 0.18)',
                 border: '1px solid rgba(244, 63, 94, 0.45)',
                 color: '#fda4af',
-                fontSize: 11.5,
+                fontSize: 13,
                 fontWeight: 700,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 7,
               }}
             >
-              <Lock size={14} /> Defeat Sector {inspectedSector.id - 1} Boss to unlock this Jump-Gate!
+              <Lock size={15} /> Defeat Sector {inspectedSector.id - 1} Boss to unlock this Jump-Gate!
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingBottom: 14 }}>
-          <div className="font-display" style={{ fontSize: 11.5, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.07em', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <ShieldAlert size={13} /> HOSTILE ROSTER ({inspectedSector.enemies.length})
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 14 }}>
+          <div className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.07em', display: 'flex', alignItems: 'center', gap: 5 }}>
+            <ShieldAlert size={14} /> HOSTILE ROSTER ({inspectedSector.enemies.length})
           </div>
 
           {inspectedSector.enemies.map((en) => {
@@ -927,32 +927,32 @@ export const StarMapView: React.FC = () => {
                 onClick={() => enUnlocked && startCombat(en.id)}
                 className="melvor-well"
                 style={{
-                  padding: '5px 8px',
+                  padding: '6px 9px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 8,
+                  gap: 9,
                   cursor: enUnlocked ? 'pointer' : 'default',
-                  opacity: enUnlocked ? 1 : 0.48,
+                  opacity: enUnlocked ? 1 : 0.56,
                   borderColor: en.isBoss ? 'rgba(240, 190, 74, 0.45)' : undefined,
                 }}
               >
-                <img src={en.asset} alt={en.name} style={{ width: 26, height: 26, objectFit: 'contain' }} />
+                <img src={en.asset} alt={en.name} style={{ width: 30, height: 30, objectFit: 'contain' }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: en.isBoss ? '#fde047' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: en.isBoss ? '#fde047' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {en.isBoss ? '★ ' : ''}{en.name}
                   </div>
-                  <div style={{ fontSize: 10, color: '#94a3b8' }}>
+                  <div style={{ fontSize: 12, color: '#cbd5e1' }}>
                     Lv {en.level} • HP {en.maxHp.toLocaleString()}
                   </div>
                 </div>
                 {kills > 0 ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10.5, fontWeight: 700, color: '#6ee7b7' }}>
-                    <CheckCircle2 size={12} /> {kills}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 700, color: '#6ee7b7' }}>
+                    <CheckCircle2 size={13} /> {kills}
                   </span>
                 ) : enUnlocked ? (
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#38bdf8' }}>READY</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8' }}>READY</span>
                 ) : (
-                  <Lock size={12} color="#64748b" />
+                  <Lock size={14} color="#94a3b8" />
                 )}
               </div>
             );

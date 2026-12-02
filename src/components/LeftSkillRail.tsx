@@ -56,7 +56,7 @@ export const LeftSkillRail: React.FC = () => {
     <aside
       className="ship-deck-rail"
       style={{
-        width: 158,
+        width: 238,
         height: '100%',
         background: 'linear-gradient(180deg, rgba(8, 15, 29, 0.90) 0%, rgba(5, 10, 20, 0.95) 100%)',
         backdropFilter: 'blur(16px)',
@@ -64,8 +64,8 @@ export const LeftSkillRail: React.FC = () => {
         borderRight: '1px solid rgba(56, 189, 248, 0.24)',
         display: 'flex',
         flexDirection: 'column',
-        padding: '8px 7px',
-        gap: 7,
+        padding: '9px 8px',
+        gap: 8,
         zIndex: 25,
         position: 'relative',
         flexShrink: 0,
@@ -74,17 +74,17 @@ export const LeftSkillRail: React.FC = () => {
       {/* 5 Ship Compartment Deck Selector Grid + ALL Toggle */}
       <div
         style={{
-          padding: '6px',
+          padding: '8px',
           background: 'rgba(5, 10, 22, 0.78)',
           border: '1px solid rgba(56, 189, 248, 0.20)',
           clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 5,
+          gap: 6,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' }}>
-          <span className="font-display" style={{ fontSize: 10, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.09em' }}>
+          <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.08em' }}>
             SHIP DECKS
           </span>
           <button
@@ -93,10 +93,10 @@ export const LeftSkillRail: React.FC = () => {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 3,
-              padding: '1px 6px',
-              borderRadius: 3,
-              fontSize: 9.5,
+              gap: 4,
+              padding: '2px 8px',
+              borderRadius: 4,
+              fontSize: 11.5,
               fontWeight: 800,
               cursor: 'pointer',
               background: activeDeck === 'all' ? 'rgba(240, 190, 74, 0.24)' : 'rgba(15, 25, 44, 0.85)',
@@ -104,11 +104,11 @@ export const LeftSkillRail: React.FC = () => {
               color: activeDeck === 'all' ? '#fde047' : '#cbd5e1',
             }}
           >
-            <Layers size={10} /> ALL 50
+            <Layers size={12} /> ALL 50
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 3 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
           {SHIP_DECKS.map((deck) => {
             const selected = activeDeck === deck.id;
             const hasActiveRun = activeRunningCat === deck.id;
@@ -120,7 +120,7 @@ export const LeftSkillRail: React.FC = () => {
                 title={`${deck.label} Compartment`}
                 style={{
                   position: 'relative',
-                  height: 28,
+                  height: 36,
                   padding: 0,
                   borderRadius: 4,
                   cursor: 'pointer',
@@ -128,21 +128,21 @@ export const LeftSkillRail: React.FC = () => {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 1,
+                  gap: 2,
                   background: selected ? `${deck.color}30` : 'rgba(13, 22, 40, 0.84)',
                   border: `1px solid ${selected ? deck.color : hasActiveRun ? '#34d399' : 'rgba(56, 189, 248, 0.18)'}`,
                   boxShadow: selected ? `0 0 10px ${deck.color}33` : undefined,
                   color: '#ffffff',
                 }}
               >
-                <IconComp size={12} color={selected ? deck.color : '#9fb4d1'} />
-                <span style={{ fontSize: 7.5, fontWeight: 800, letterSpacing: '0.03em', color: selected ? '#ffffff' : '#94a3b8' }}>
+                <IconComp size={14} color={selected ? deck.color : '#9fb4d1'} />
+                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.03em', color: selected ? '#ffffff' : '#cbd5e1' }}>
                   {deck.code}
                 </span>
                 {hasActiveRun && (
                   <span
                     className="live-skill-dot"
-                    style={{ position: 'absolute', top: -2, right: -2, width: 6, height: 6 }}
+                    style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7 }}
                   />
                 )}
               </button>
@@ -150,7 +150,7 @@ export const LeftSkillRail: React.FC = () => {
           })}
         </div>
 
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: activeDeckMeta ? activeDeckMeta.color : '#f0be4a', textAlign: 'center', paddingTop: 1 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: activeDeckMeta ? activeDeckMeta.color : '#f0be4a', textAlign: 'center', paddingTop: 1 }}>
           {activeDeckMeta ? activeDeckMeta.label : 'All 50 Ship Systems'}
         </div>
       </div>
@@ -163,7 +163,7 @@ export const LeftSkillRail: React.FC = () => {
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: 4,
+          gap: 5,
           paddingRight: 2,
         }}
       >
@@ -182,11 +182,11 @@ export const LeftSkillRail: React.FC = () => {
               style={{
                 position: 'relative',
                 width: '100%',
-                minHeight: 36,
-                padding: '4px 7px',
+                minHeight: 42,
+                padding: '6px 8px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 7,
+                gap: 8,
                 textAlign: 'left',
                 cursor: 'pointer',
                 clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
@@ -202,16 +202,16 @@ export const LeftSkillRail: React.FC = () => {
                   : isSelected
                   ? `1px solid ${sk.accent}`
                   : '1px solid rgba(56, 189, 248, 0.14)',
-                opacity: unlocked ? 1 : 0.56,
+                opacity: unlocked ? 1 : 0.62,
                 transition: 'all 0.12s ease',
               }}
             >
               <div style={{ position: 'relative', flexShrink: 0 }}>
-                <SkillIcon skillId={sk.id} size={24} locked={!unlocked} />
+                <SkillIcon skillId={sk.id} size={26} locked={!unlocked} />
                 {isRunning && (
                   <span
                     className="live-skill-dot"
-                    style={{ position: 'absolute', top: -2, right: -2, width: 6, height: 6 }}
+                    style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7 }}
                   />
                 )}
               </div>
@@ -219,15 +219,15 @@ export const LeftSkillRail: React.FC = () => {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 13.5,
+                    lineHeight: 1.2,
                     fontWeight: isSelected || isRunning ? 800 : 600,
-                    color: isRunning ? '#6ee7b7' : isSelected ? '#ffffff' : '#d5e0f0',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    color: isRunning ? '#6ee7b7' : isSelected ? '#ffffff' : '#e2ebf8',
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
                   }}
                 >
-                  {sk.shortName}
+                  {sk.name}
                 </div>
               </div>
 
@@ -235,20 +235,20 @@ export const LeftSkillRail: React.FC = () => {
                 <span
                   className="font-display"
                   style={{
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: 800,
                     color: isRunning ? '#6ee7b7' : '#f0be4a',
                     background: 'rgba(5, 10, 22, 0.80)',
-                    padding: '1px 5px',
-                    borderRadius: 3,
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    border: '1px solid rgba(255,255,255,0.10)',
                     flexShrink: 0,
                   }}
                 >
                   R{sp?.level ?? 1}
                 </span>
               ) : (
-                <span style={{ fontSize: 9.5, color: '#64748b', fontWeight: 700, flexShrink: 0 }}>LOCK</span>
+                <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, flexShrink: 0 }}>LOCK</span>
               )}
             </button>
           );
@@ -261,28 +261,28 @@ export const LeftSkillRail: React.FC = () => {
           className="baked-card"
           style={{
             position: 'fixed',
-            left: 168,
+            left: 248,
             top: 86,
-            width: 246,
-            padding: '10px 12px',
+            width: 280,
+            padding: '12px 14px',
             zIndex: 60,
             pointerEvents: 'none',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <SkillIcon skillId={hoveredSkill.id} size={26} locked={!isSkillUnlocked(hoveredSkill.id)} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 6 }}>
+            <SkillIcon skillId={hoveredSkill.id} size={30} locked={!isSkillUnlocked(hoveredSkill.id)} />
             <div>
-              <div className="font-display" style={{ fontWeight: 800, fontSize: 13.5, color: '#ffffff' }}>
+              <div className="font-display" style={{ fontWeight: 800, fontSize: 15, color: '#ffffff' }}>
                 {hoveredSkill.name}
               </div>
-              <div style={{ fontSize: 11, color: hoveredSkill.accent, fontWeight: 700 }}>
+              <div style={{ fontSize: 12.5, color: hoveredSkill.accent, fontWeight: 700 }}>
                 {isSkillUnlocked(hoveredSkill.id)
                   ? `Rank ${skills[hoveredSkill.id]?.level ?? 1} / 100`
                   : `Locked • ${hoveredSkill.unlockReq.label}`}
               </div>
             </div>
           </div>
-          <div style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.42 }}>
+          <div style={{ fontSize: 13, color: '#dbe6f5', lineHeight: 1.45 }}>
             {hoveredSkill.description}
           </div>
         </div>

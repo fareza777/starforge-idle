@@ -138,7 +138,7 @@ export const CombatView: React.FC = () => {
             <span style={{ fontSize: 12, color: '#f6c445', fontWeight: 700 }}>Bosses: {highestSectorBossCleared}/25</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 3, maxHeight: 118, overflowY: 'auto', paddingRight: 2 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, maxHeight: 132, overflowY: 'auto', paddingRight: 2 }}>
             {SECTORS.map((s) => {
               const secUnlocked = s.id === 1 || highestSectorBossCleared >= s.id - 1;
               const active = s.id === sector.id;
@@ -147,9 +147,9 @@ export const CombatView: React.FC = () => {
                   key={s.id}
                   onClick={() => selectSector(s.id)}
                   style={{
-                    padding: '4px 0',
+                    padding: '5px 0',
                     borderRadius: 4,
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: 800,
                     cursor: 'pointer',
                     background: active ? 'rgba(56,189,248,0.34)' : secUnlocked ? 'rgba(22,33,54,0.9)' : 'rgba(12,18,30,0.75)',
@@ -163,9 +163,9 @@ export const CombatView: React.FC = () => {
             })}
           </div>
 
-          <div style={{ fontSize: 12, color: '#e2e8f0', padding: '6px 8px', borderRadius: 6, background: 'rgba(8,14,26,0.78)' }}>
-            <strong style={{ color: '#f6c445', fontSize: 13 }}>{sector.name}</strong>
-            <div style={{ fontSize: 11.5, color: '#cbd5e1', marginTop: 1 }}>{sector.dangerLevel}</div>
+          <div style={{ fontSize: 13, color: '#e2e8f0', padding: '7px 9px', borderRadius: 6, background: 'rgba(8,14,26,0.78)' }}>
+            <strong style={{ color: '#f6c445', fontSize: 14.5 }}>{sector.name}</strong>
+            <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>{sector.dangerLevel}</div>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 2 }}>
@@ -196,11 +196,11 @@ export const CombatView: React.FC = () => {
                 >
                   <img src={en.asset} alt={en.name} style={{ width: 38, height: 38, objectFit: 'contain' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: en.isBoss ? '#f6c445' : '#ffffff', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {en.isBoss && <Skull size={13} color="#f6c445" />}
+                    <div style={{ fontSize: 14, fontWeight: 700, color: en.isBoss ? '#f6c445' : '#ffffff', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      {en.isBoss && <Skull size={14} color="#f6c445" />}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{en.name}</span>
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#cbd5e1' }}>
+                    <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
                       Lv {en.level} • HP {en.maxHp.toLocaleString()} • Kills: {kills}
                     </div>
                   </div>
@@ -273,9 +273,9 @@ export const CombatView: React.FC = () => {
                   key={st}
                   onClick={() => setCombatStyle(st)}
                   style={{
-                    padding: '5px 2px',
+                    padding: '6px 2px',
                     borderRadius: 5,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     textTransform: 'uppercase',
                     cursor: 'pointer',
@@ -294,9 +294,9 @@ export const CombatView: React.FC = () => {
                   key={stn}
                   onClick={() => setCombatStance(stn)}
                   style={{
-                    padding: '4px 2px',
+                    padding: '5px 2px',
                     borderRadius: 5,
-                    fontSize: 10,
+                    fontSize: 11.5,
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     cursor: 'pointer',

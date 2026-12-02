@@ -117,6 +117,7 @@ export const SkillView: React.FC = () => {
               position: 'absolute',
               left: 12,
               top: 8,
+              maxWidth: 'calc(100% - 185px)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
@@ -128,12 +129,12 @@ export const SkillView: React.FC = () => {
               pointerEvents: 'none',
             }}
           >
-            <SkillIcon skillId={skill.id} size={20} />
-            <div>
-              <div className="font-display" style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', letterSpacing: '0.05em' }}>
+            <SkillIcon skillId={skill.id} size={24} />
+            <div style={{ minWidth: 0 }}>
+              <div className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', letterSpacing: '0.05em' }}>
                 {skill.name.toUpperCase()}
               </div>
-              <div style={{ fontSize: 10, color: '#9fb4d1', maxWidth: 340, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: 12.5, color: '#cbd9ec', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {skill.description}
               </div>
             </div>
@@ -144,7 +145,7 @@ export const SkillView: React.FC = () => {
         <div
           className="baked-panel"
           style={{
-            padding: '8px 14px',
+            padding: '9px 14px',
             display: 'grid',
             gridTemplateColumns: 'minmax(180px, 1.1fr) minmax(170px, 1fr) auto auto',
             alignItems: 'center',
@@ -154,9 +155,9 @@ export const SkillView: React.FC = () => {
         >
           {/* Operation Cycle 100% Sync Bar */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: '#d5e2f2', marginBottom: 3 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: isThisSkillActive ? '#6ee7b7' : '#94a3b8' }}>
-                <Zap size={12} color={isThisSkillActive ? '#34d399' : '#64748b'} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: '#d5e2f2', marginBottom: 4 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: isThisSkillActive ? '#6ee7b7' : '#cbd5e1' }}>
+                <Zap size={13} color={isThisSkillActive ? '#34d399' : '#64748b'} />
                 {isThisSkillActive ? activeAction?.name : `${activeAction?.name ?? skill.name} (Standby)`}
               </span>
               <span style={{ color: '#f0be4a' }}>
@@ -168,13 +169,13 @@ export const SkillView: React.FC = () => {
               isCompletePulse={isThisSkillActive && isPulsing}
               color={skill.accent}
               label={isThisSkillActive ? (isPulsing ? '100.0% SYNCED!' : `${(progress * 100).toFixed(1)}%`) : 'STANDBY'}
-              height={21}
+              height={24}
             />
           </div>
 
           {/* System Rank XP Bar */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: '#d5e2f2', marginBottom: 3 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: '#d5e2f2', marginBottom: 4 }}>
               <span>Rank {rank}/{MAX_SKILL_LEVEL}</span>
               <span style={{ color: '#38bdf8' }}>{(xpRatio * 100).toFixed(1)}%</span>
             </div>
@@ -182,20 +183,20 @@ export const SkillView: React.FC = () => {
               progress={xpRatio}
               color="#22b8cf"
               label={`${curXp.toLocaleString()} / ${nextReq.toLocaleString()} XP`}
-              height={21}
+              height={24}
             />
           </div>
 
           {/* Compact Telemetry Metrics + Output Preview */}
           <div className="command-telemetry-metrics" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div className="melvor-well" style={{ padding: '4px 9px', display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700 }}>
-              {activeAction?.outputItemId && <ItemBakedIcon itemId={activeAction.outputItemId} size={20} />}
+            <div className="melvor-well" style={{ padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
+              {activeAction?.outputItemId && <ItemBakedIcon itemId={activeAction.outputItemId} size={22} />}
               <span style={{ color: '#ffffff' }}>+{activeAction?.outputQty ?? 1}</span>
               <span style={{ color: '#64748b' }}>|</span>
-              <Sparkles size={12} color="#f0be4a" />
+              <Sparkles size={13} color="#f0be4a" />
               <span style={{ color: '#f0be4a' }}>{Math.round((activeAction?.bonusDropChance ?? 0.1) * 100)}%</span>
             </div>
-            <div className="melvor-well" style={{ padding: '4px 9px', fontSize: 11, color: '#cbd5e1', display: 'flex', gap: 8 }}>
+            <div className="melvor-well" style={{ padding: '5px 10px', fontSize: 12.5, color: '#cbd5e1', display: 'flex', gap: 9 }}>
               <span>SPD <strong style={{ color: '#6ee7b7' }}>{(shipStats.actionSpeedMult * 100).toFixed(0)}%</strong></span>
               <span>2× <strong style={{ color: '#f0be4a' }}>{(shipStats.doubleOutputChance * 100).toFixed(0)}%</strong></span>
             </div>
@@ -224,8 +225,8 @@ export const SkillView: React.FC = () => {
       <section style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', paddingRight: 4 }}>
         {/* Filter & Mastery Header Row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span className="font-display" style={{ fontSize: 11.5, color: '#7dd3fc', fontWeight: 800, letterSpacing: '0.07em' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span className="font-display" style={{ fontSize: 13.5, color: '#7dd3fc', fontWeight: 800, letterSpacing: '0.07em' }}>
               OPERATIONS DECK:
             </span>
             {(['all', 'unlocked', 'locked'] as const).map((f) => (
@@ -233,8 +234,8 @@ export const SkillView: React.FC = () => {
                 key={f}
                 onClick={() => setFilter(f)}
                 style={{
-                  padding: '3px 11px',
-                  fontSize: 11,
+                  padding: '4px 12px',
+                  fontSize: 12.5,
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.04em',
@@ -249,7 +250,7 @@ export const SkillView: React.FC = () => {
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 11.5, color: '#c8d6ea', fontWeight: 600 }}>
+          <span style={{ fontSize: 13, color: '#d5e2f2', fontWeight: 600 }}>
             Mastery Reserve: <strong style={{ color: '#f0be4a' }}>{(sp?.masteryPoolXp ?? 0).toLocaleString()}</strong>
           </span>
         </div>
@@ -359,42 +360,42 @@ export const SkillView: React.FC = () => {
                 </div>
 
                 {/* Center: Tactical Contract Specs, Rewards & Material Inputs */}
-                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="font-display" style={{ fontSize: 13.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.02em' }}>
+                <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                    <span className="font-display" style={{ fontSize: 15.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.02em' }}>
                       {act.name}
                     </span>
                     <span
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 3,
-                        fontSize: 10.5,
+                        gap: 4,
+                        fontSize: 12.5,
                         fontWeight: 700,
                         color: actUnlocked ? '#6ee7b7' : '#fda4af',
                         background: 'rgba(6, 12, 24, 0.78)',
-                        padding: '1px 6px',
-                        borderRadius: 3,
+                        padding: '2px 7px',
+                        borderRadius: 4,
                         border: `1px solid ${actUnlocked ? 'rgba(52,211,153,0.32)' : 'rgba(244,63,94,0.38)'}`,
                       }}
                     >
-                      <Clock size={10} /> {effectiveTime.toFixed(2)}s • R{act.levelReq}
+                      <Clock size={12} /> {effectiveTime.toFixed(2)}s • R{act.levelReq}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, fontWeight: 700, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, fontSize: 13.5, fontWeight: 700, flexWrap: 'wrap' }}>
                     <span style={{ color: '#7dd3fc' }}>+{Math.round(act.xp * shipStats.xpMult)} XP</span>
                     <span style={{ color: '#f0be4a' }}>+{Math.round(act.creditsReward * shipStats.lootBonusMult)} CR</span>
                     {outItem && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: outItem.color }}>
-                        <ItemBakedIcon itemId={outItem.id} size={15} />
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: outItem.color }}>
+                        <ItemBakedIcon itemId={outItem.id} size={18} />
                         +{act.outputQty} {outItem.name}
                       </span>
                     )}
                   </div>
 
                   {act.inputs && act.inputs.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 1 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 1 }}>
                       {act.inputs.map((c) => {
                         const have = inventory[c.itemId] ?? 0;
                         const ok = have >= c.qty;
@@ -402,10 +403,10 @@ export const SkillView: React.FC = () => {
                           <span
                             key={c.itemId}
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 12.5,
                               fontWeight: 700,
-                              padding: '1px 6px',
-                              borderRadius: 3,
+                              padding: '2px 7px',
+                              borderRadius: 4,
                               background: ok ? 'rgba(16, 185, 129, 0.16)' : 'rgba(225, 29, 72, 0.20)',
                               border: `1px solid ${ok ? 'rgba(52,211,153,0.35)' : 'rgba(244,63,94,0.45)'}`,
                               color: ok ? '#86efac' : '#fda4af',

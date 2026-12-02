@@ -116,7 +116,7 @@ export const BottomTelemetryBar: React.FC = () => {
       {/* Crisp Readable Bottom Telemetry Ticker Bar */}
       <footer
         style={{
-          height: 40,
+          height: 44,
           background: 'linear-gradient(180deg, rgba(8, 15, 29, 0.90) 0%, rgba(5, 9, 20, 0.96) 100%)',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
@@ -125,7 +125,7 @@ export const BottomTelemetryBar: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0 14px',
-          fontSize: 12.5,
+          fontSize: 13.5,
           fontWeight: 600,
           color: '#e2e8f0',
           zIndex: 25,
