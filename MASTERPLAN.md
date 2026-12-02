@@ -1,7 +1,7 @@
-# HORIZON PROTOCOL — Masterplan
+# STARWRIGHT — Masterplan
 
 > **Genre Positioning (Steam & Mobile)**: Sci-Fi Ship-Building, Economy & Galactic Strategy RPG with Deep Automation & Offline Progression.  
-> **Official Title**: **`HORIZON PROTOCOL`** *(clean, unique on Steam — avoiding trademark/SEO collision with existing "Starforge" products while tying directly into the core story mystery)*.
+> **Official Product Title**: **`STARWRIGHT`** *(clean, iconic 1-word title — 100% unique on Steam & free of crypto/trademark collisions; "Horizon Protocol" is retained strictly in-universe as the Campaign / Story Protocol name)*.
 
 ---
 
@@ -69,7 +69,7 @@
 ## 6-Phase Execution Roadmap
 
 ### Phase 1 — Steam Presentation, Opening Experience, SFX & Foundation Polish *(CURRENT PRIORITY — polish until 100% approved before Phase 2)*
-1. **Rebrand to `HORIZON PROTOCOL`**: Update game title, splash branding, window title, Main Menu logo, About view, and headers to **`HORIZON PROTOCOL`** (removing "Starforge" and "Idle" from the player-facing commercial title to keep Steam branding clean and unique).
+1. **Rebrand to `STARWRIGHT`**: Update game title, splash branding, window title, Main Menu logo, About view, and headers to **`STARWRIGHT`** (clean 1-word product title; keep *"Horizon Protocol"* strictly in-universe as the Campaign / Story Protocol name, and remove "Starforge" and "Idle" from player-facing branding).
 2. **Global In-Universe Copy Cleanup**: Audit and remove all meta/developer text across every view, tooltip, Codex, About, and data file (no mentions of Blender, Three.js, Melvor, gacha/maysir, non-musical, etc.).
 3. **Battle UI & Enemy Progression Polish**:
    - Progressive enemy reveal (hide future locked sectors' rosters and show only unlocked hostiles + next classified teaser per zone).

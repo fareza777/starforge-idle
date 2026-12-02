@@ -165,27 +165,27 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
           <div
             className="font-display"
             style={{
-              fontSize: 42,
+              fontSize: 44,
               fontWeight: 800,
-              letterSpacing: '0.12em',
+              letterSpacing: '0.14em',
               color: '#ffffff',
               lineHeight: 1.0,
-              textShadow: '0 4px 24px rgba(56,189,248,0.42)',
+              textShadow: '0 4px 28px rgba(56,189,248,0.46)',
             }}
           >
-            HORIZON
+            STARWRIGHT
           </div>
           <div
             className="font-display"
             style={{
-              fontSize: 18,
+              fontSize: 13.5,
               fontWeight: 700,
-              letterSpacing: '0.42em',
+              letterSpacing: '0.30em',
               color: '#38bdf8',
-              marginTop: 5,
+              marginTop: 6,
             }}
           >
-            PROTOCOL
+            GALACTIC FLAGSHIP COMMAND
           </div>
         </div>
 
@@ -297,7 +297,7 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
 
         {/* Footer telemetry & audio quick toggle */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 11.5, color: '#8ea3c2' }}>
-          <span>v1.0.0 • Horizon Protocol Command Build</span>
+          <span>v1.0.0 • Starwright Command Build</span>
           <button
             onClick={() => setAudioConfig(sfxEnabled, !ambienceEnabled, volume)}
             title="Toggle Deep-Space Hull Reactor Ambience"
@@ -599,7 +599,7 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
                   <img src="assets/brand/f7_mark.svg" alt="F7 Developer" style={{ width: 32, height: 32, objectFit: 'contain' }} />
                   <div>
                     <div className="font-display" style={{ fontSize: 19, fontWeight: 800, color: '#f6c445' }}>
-                      HORIZON PROTOCOL
+                      STARWRIGHT
                     </div>
                     <div style={{ fontSize: 11.5, color: '#94a3b8' }}>Developed by F7 Developer • v1.0.0</div>
                   </div>

@@ -187,7 +187,7 @@ export const EXPEDITIONS: ExpeditionDef[] = [
   {
     id: 'exp_omega_vanguard',
     name: 'Omega Frontier Armada Raid',
-    subtitle: '4-hour capital fleet mission returning Starforge Ingots & Omega Alloys.',
+    subtitle: '4-hour capital fleet mission returning Starwright Ingots & Omega Alloys.',
     durationSec: 14400,
     minSectorCleared: 18,
     rewardCredits: 6200000,

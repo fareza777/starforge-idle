@@ -158,7 +158,7 @@ export const FlagshipSetupScreen: React.FC<FlagshipSetupScreenProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.14em' }}>
-                NEW CAMPAIGN • STARFORGE DRYDOCK
+                NEW CAMPAIGN • STARWRIGHT DRYDOCK
               </div>
               <div className="font-display" style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>
                 FLAGSHIP COMMISSIONING

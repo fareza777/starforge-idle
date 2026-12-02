@@ -13,7 +13,7 @@ function createWindow() {
     minWidth: 1180,
     minHeight: 720,
     backgroundColor: '#070b14',
-    title: 'HORIZON PROTOCOL',
+    title: 'STARWRIGHT',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

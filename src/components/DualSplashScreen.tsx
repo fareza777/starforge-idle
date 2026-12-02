@@ -130,7 +130,7 @@ export const DualSplashScreen: React.FC<DualSplashScreenProps> = ({ onComplete }
           <>
             <img
               src="assets/baked/ship/hull_t10.webp"
-              alt="Starforge Flagship"
+              alt="Starwright Flagship"
               style={{
                 width: 144,
                 height: 144,
@@ -149,19 +149,19 @@ export const DualSplashScreen: React.FC<DualSplashScreenProps> = ({ onComplete }
                 textShadow: '0 4px 24px rgba(56,189,248,0.38)',
               }}
             >
-              HORIZON
+              STARWRIGHT
             </div>
             <div
               className="font-display"
               style={{
-                fontSize: 20,
+                fontSize: 14,
                 fontWeight: 700,
-                letterSpacing: '0.42em',
+                letterSpacing: '0.32em',
                 color: '#f6c445',
-                marginTop: 4,
+                marginTop: 6,
               }}
             >
-              PROTOCOL
+              GALACTIC FLAGSHIP COMMAND
             </div>
             <div style={{ marginTop: 18, fontSize: 11.5, color: '#7dd3fc', letterSpacing: '0.14em' }}>
               50 GALACTIC DISCIPLINES • 25 FRONTIER SECTORS • MODULAR FLAGSHIPS

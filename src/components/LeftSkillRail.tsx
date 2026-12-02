@@ -14,7 +14,7 @@ const SHIP_DECKS: {
 }[] = [
   { id: 'combat', code: 'TAC', label: 'Tactical Bridge', color: '#f43f5e', Icon: Crosshair },
   { id: 'extraction', code: 'EXT', label: 'Extraction Bay', color: '#f59e0b', Icon: Pickaxe },
-  { id: 'fabrication', code: 'FAB', label: 'Starforge Foundry', color: '#38bdf8', Icon: Flame },
+  { id: 'fabrication', code: 'FAB', label: 'Starwright Foundry', color: '#38bdf8', Icon: Flame },
   { id: 'science', code: 'SCI', label: 'Science Deck', color: '#a855f7', Icon: Cpu },
   { id: 'operations', code: 'OPS', label: 'Fleet Operations', color: '#10b981', Icon: Shield },
 ];

@@ -135,7 +135,7 @@ export const FLEET_EMBLEMS: FleetEmblemDef[] = [
   },
   {
     id: 'starforge_ring',
-    name: 'Starforge Ring',
+    name: 'Starwright Ring',
     accent: '#f6c445',
     perkLabel: '+10% Double Output Yield',
     bonuses: { doubleOutputPct: 0.10 },

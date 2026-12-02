@@ -59,7 +59,7 @@ export const HULL_TIERS: HullTierDef[] = [
     alloyCost: 85,
     requiredSectorCleared: 8,
     bonuses: { maxHp: 3000, maxShield: 1400, attackBonus: 260, actionSpeedPct: 24, lootBonusPct: 34 },
-    lore: 'Houses your first central Starforge Reactor Ring for sustained high-energy volleys.',
+    lore: 'Houses your first central Starwright Reactor Ring for sustained high-energy volleys.',
   },
   {
     tier: 6,
@@ -119,7 +119,7 @@ export const HULL_TIERS: HullTierDef[] = [
     alloyCost: 160,
     requiredSectorCleared: 23,
     bonuses: { maxHp: 175000, maxShield: 105000, attackBonus: 17500, actionSpeedPct: 65, lootBonusPct: 150 },
-    lore: 'The pinnacle of the Horizon Protocol: an unstoppable obsidian-and-gold Starforge Sovereign built to challenge the Omega Emperor.',
+    lore: 'The pinnacle of the Horizon Protocol: an unstoppable obsidian-and-gold Starwright Sovereign built to challenge the Omega Emperor.',
   },
 ];
 
