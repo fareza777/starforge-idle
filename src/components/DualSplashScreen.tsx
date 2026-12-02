@@ -149,19 +149,19 @@ export const DualSplashScreen: React.FC<DualSplashScreenProps> = ({ onComplete }
                 textShadow: '0 4px 24px rgba(56,189,248,0.38)',
               }}
             >
-              STARFORGE
+              HORIZON
             </div>
             <div
               className="font-display"
               style={{
-                fontSize: 15.5,
+                fontSize: 20,
                 fontWeight: 700,
-                letterSpacing: '0.34em',
+                letterSpacing: '0.42em',
                 color: '#f6c445',
-                marginTop: 5,
+                marginTop: 4,
               }}
             >
-              HORIZON PROTOCOL
+              PROTOCOL
             </div>
             <div style={{ marginTop: 18, fontSize: 11.5, color: '#7dd3fc', letterSpacing: '0.14em' }}>
               50 GALACTIC DISCIPLINES • 25 FRONTIER SECTORS • MODULAR FLAGSHIPS

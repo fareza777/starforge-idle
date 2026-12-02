@@ -165,27 +165,27 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
           <div
             className="font-display"
             style={{
-              fontSize: 38,
+              fontSize: 42,
               fontWeight: 800,
-              letterSpacing: '0.10em',
+              letterSpacing: '0.12em',
               color: '#ffffff',
-              lineHeight: 1.05,
+              lineHeight: 1.0,
               textShadow: '0 4px 24px rgba(56,189,248,0.42)',
             }}
           >
-            STARFORGE
+            HORIZON
           </div>
           <div
             className="font-display"
             style={{
-              fontSize: 14,
+              fontSize: 18,
               fontWeight: 700,
-              letterSpacing: '0.32em',
+              letterSpacing: '0.42em',
               color: '#38bdf8',
               marginTop: 5,
             }}
           >
-            HORIZON PROTOCOL
+            PROTOCOL
           </div>
         </div>
 
@@ -483,7 +483,7 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
                 <textarea
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
-                  placeholder="Paste exported Starforge save JSON here..."
+                  placeholder="Paste exported campaign save JSON here..."
                   style={{ width: '100%', height: 74, background: 'rgba(4,9,18,0.85)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.22)', borderRadius: 5, padding: 8, fontSize: 11 }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -599,7 +599,7 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
                   <img src="assets/brand/f7_mark.svg" alt="F7 Developer" style={{ width: 32, height: 32, objectFit: 'contain' }} />
                   <div>
                     <div className="font-display" style={{ fontSize: 19, fontWeight: 800, color: '#f6c445' }}>
-                      STARFORGE: HORIZON PROTOCOL
+                      HORIZON PROTOCOL
                     </div>
                     <div style={{ fontSize: 11.5, color: '#94a3b8' }}>Developed by F7 Developer • v1.0.0</div>
                   </div>

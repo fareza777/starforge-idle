@@ -164,4 +164,4 @@
    - Maintain vitest progression simulations covering 1h, 10h, 50h, and 200h+ curves to prevent credit inflation, dead resources, or unintended progression walls.
 3. **Platform Build Separation (Steam PC vs Android)**
    - **Steam PC (Premium Paid, Zero Ads)**: Steam Cloud multi-slot sync, Steam Rich Presence (e.g. *"Commanding Mk-V Vanguard • Sector 08"*), Steam Achievements tied to Story Acts / Trials / Deep-Void, Low/Med/High graphics quality presets, and full keyboard hotkeys.
-   - **Android (F7 Developer Standard)**: Responsive touch layout, Android system-bar safe areas, policy-compliant AdMob integration, and **
+   - **Android (F7 Developer Standard)**: Responsive touch layout, Android system-bar safe areas, policy-compliant AdMob integration, and **Remove Ads IAP (\$4.99)** isolated cleanly behind platform build flags so the Steam build remains 100% ad-free.

@@ -601,7 +601,7 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.14)', fontSize: 12, color: '#94a3b8' }}>
-            <strong style={{ color: '#e5b94c' }}>ABOUT STARFORGE: HORIZON PROTOCOL</strong>
+            <strong style={{ color: '#e5b94c' }}>ABOUT HORIZON PROTOCOL</strong>
             <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: '#cbd5e1' }}>
               Developed by <strong>F7 Developer</strong>. Command an independent modular flagship across twenty-five frontier sectors, master fifty galactic disciplines, engineer ten evolving starship classes with fourteen customizable hardpoints, complete thirty story and faction operations, and continue fleet operations seamlessly while offline.
             </p>
