@@ -119,7 +119,13 @@ export type ShipModuleFamily =
   | 'armor'
   | 'engine'
   | 'radar'
-  | 'drone';
+  | 'drone'
+  | 'lance'
+  | 'capacitor'
+  | 'cargo_pod'
+  | 'point_def'
+  | 'reactor'
+  | 'cloaking';
 
 export interface HullTierDef {
   tier: number;

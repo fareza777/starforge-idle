@@ -139,10 +139,10 @@ export const ShipyardView: React.FC = () => {
           )}
         </div>
 
-        {/* 8 Modular Visible Hardpoints */}
+        {/* 14 Modular Visible Hardpoints */}
         <div className="baked-panel" style={{ padding: 12 }}>
           <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>
-            MODULAR HARDPOINT CUSTOMIZER (LIVE 3D MESH UPGRADES)
+            14 MODULAR HARDPOINT CUSTOMIZER (LIVE 3D MESH UPGRADES)
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {SHIP_MODULES.map((mod) => {

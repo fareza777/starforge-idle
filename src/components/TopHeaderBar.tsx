@@ -97,7 +97,7 @@ export const TopHeaderBar: React.FC = () => {
           flexShrink: 0,
         }}
       >
-        {id === 'starmap' ? <SkillIcon skillId="star_cartography" size={20} /> : <NavBakedIcon id={iconId} size={20} />}
+        <NavBakedIcon id={iconId} size={20} />
         <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
           <div className="top-nav-label" style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
             {label}
@@ -137,8 +137,8 @@ export const TopHeaderBar: React.FC = () => {
     >
       {/* Left Quick-Nav Bridge Controls — Star Map + Core Decks */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-        {navBtn('starmap', 'radar', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(12, highestSectorBossCleared + 1)}/12)`, '#22d3ee')}
-        {navBtn('combat', 'combat', 'Combat', '12 Zones', '#f45b69')}
+        {navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
+        {navBtn('combat', 'combat', 'Combat', '25 Zones', '#f45b69')}
         {navBtn('shipyard', 'shipyard', '3D Hangar', `Tier ${ship.hullTier}/10`, '#38bdf8')}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
         {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}

@@ -65,10 +65,10 @@ def wing_loop(x, y_lead, y_trail, z_mid, thick):
 
 
 def bake_enemy(filename, primary_rgb, accent_rgb, glow_rgb, style="drone", scale=1.0):
-    scene = reset_scene(res_x=768, res_y=768, ortho_scale=7.6, cam_pos=(0, 0.52, 11.0), cam_rot=(math.radians(-4.2), 0, 0))
+    scene = reset_scene(res_x=1024, res_y=1024, ortho_scale=7.6, cam_pos=(0, 0.52, 11.0), cam_rot=(math.radians(-4.2), 0, 0))
     if hasattr(scene.eevee, 'taa_render_samples'):
         scene.eevee.taa_render_samples = 48
-    ol = 0.052
+    ol = 0.048
 
     m_body = make_cel_material("EBody", srgb_lin(*primary_rgb), shadow_mult=0.40, highlight_boost=1.36)
     m_trim = make_cel_material("ETrim", srgb_lin(*accent_rgb), shadow_mult=0.44, highlight_boost=1.34)
@@ -289,6 +289,97 @@ def bake_enemy(filename, primary_rgb, accent_rgb, glow_rgb, style="drone", scale
         add_cylinder("CoreHousing", radius=0.88, depth=0.72, vertices=12, loc=(0, 0, 0.16), mat=m_dark, bevel=0.04, outline=ol * 0.82)
         add_cylinder("CoreSingularity", radius=0.60, depth=0.82, vertices=24, loc=(0, 0, 0.22), mat=m_glow, bevel=0.025)
 
+    elif style == "boss_carrier":
+        # Massive Twin-Flight-Deck Supercarrier Boss with flanking launch bays, raised dorsal command spine & quad turrets!
+        core_sec = [
+            (-2.55, oct_sec(0.45, 0.24, 0.18)),
+            (-1.20, oct_sec(1.15, 0.44, 0.34)),
+            (0.95, oct_sec(1.22, 0.46, 0.36)),
+            (2.45, oct_sec(0.86, 0.34, 0.26)),
+        ]
+        add_lofted_hull("CarHull", core_sec, mat=m_body, bevel=0.025, outline=ol)
+        add_box("CarBridge", (0.78, 1.45, 0.44), loc=(0, 0.92, 0.54), mat=m_dark, bevel=0.03, outline=ol * 0.8)
+        add_box("CarVisor", (0.58, 0.16, 0.14), loc=(0, 0.22, 0.66), mat=m_glow, bevel=0.012)
+        for sx in (-1, 1):
+            # Twin Armored Flight Decks flanking the central hull
+            deck_sec = [
+                (-2.45, oct_sec(0.28, 0.20, 0.16)),
+                (-1.65, oct_sec(0.58, 0.30, 0.24)),
+                (1.55, oct_sec(0.60, 0.32, 0.24)),
+                (2.35, oct_sec(0.36, 0.22, 0.18)),
+            ]
+            add_lofted_hull(f"FlightDeck_{sx}", deck_sec, loc=(sx * 1.85, 0, 0.06), mat=m_trim, bevel=0.02, outline=ol * 0.86)
+            add_box(f"Runway_{sx}", (0.14, 3.45, 0.08), loc=(sx * 1.85, -0.05, 0.38), mat=m_glow, bevel=0.01)
+            add_box(f"BridgeWing_{sx}", (1.15, 1.48, 0.28), loc=(sx * 1.05, 0.15, 0.02), mat=m_dark, bevel=0.02)
+            for ty in (-0.95, 0.65):
+                add_cylinder(f"DeckTur_{sx}_{ty}", 0.22, 0.24, 10, loc=(sx * 1.25, ty, 0.36), mat=m_dark, bevel=0.015, outline=ol * 0.7)
+                add_cylinder(f"DeckBar_{sx}_{ty}", 0.07, 0.82, 8, loc=(sx * 1.25, ty - 0.45, 0.40), rot=(math.radians(90), 0, 0), mat=m_glow, bevel=0.006)
+            add_cone(f"CarEng_{sx}", 0.36, 0.26, 0.78, 14, loc=(sx * 1.85, 2.45, 0.06), rot=(math.radians(-90), 0, 0), mat=m_dark, bevel=0.015, outline=ol * 0.75)
+            add_cylinder(f"CarEngG_{sx}", 0.24, 0.22, 14, loc=(sx * 1.85, 2.82, 0.06), rot=(math.radians(90), 0, 0), mat=m_glow, bevel=0.01)
+
+    elif style == "boss_leviathan":
+        # Predatory Quad-Mandible Bio-Mechanical Leviathan Boss with sweeping razor wings & glowing plasma spine!
+        body_sec = [
+            (-2.15, oct_sec(0.24, 0.18, 0.14)),
+            (-0.85, oct_sec(0.96, 0.42, 0.32)),
+            (0.85, oct_sec(1.12, 0.48, 0.36)),
+            (2.25, oct_sec(0.54, 0.26, 0.20)),
+        ]
+        add_lofted_hull("LevHull", body_sec, mat=m_body, bevel=0.025, outline=ol)
+        for i, sy in enumerate((-1.05, -0.35, 0.35, 1.05)):
+            add_cylinder(f"SpineOrb_{i}", 0.34 - abs(sy) * 0.08, 0.28, 12, loc=(0, sy, 0.46), mat=m_glow, bevel=0.02)
+        for sx in (-1, 1):
+            # Inner & Outer Forward Plasma Mandible Claws
+            for off, xmul, yext in [(0, 0.95, 2.85), (1, 1.92, 2.42)]:
+                m_sec = [
+                    (-yext, oct_sec(0.06, 0.06, 0.05)),
+                    (-1.25, oct_sec(0.26, 0.22, 0.18)),
+                    (0.65, oct_sec(0.32, 0.26, 0.20)),
+                    (1.75, oct_sec(0.20, 0.18, 0.15)),
+                ]
+                add_lofted_hull(f"Mand_{sx}_{off}", m_sec, loc=(sx * xmul, 0, 0.04), mat=m_trim if off == 0 else m_dark, bevel=0.015, outline=ol * 0.85)
+                add_box(f"MandGlow_{sx}_{off}", (0.07, 1.65, 0.07), loc=(sx * xmul, -0.78, 0.26), mat=m_glow, bevel=0.008)
+            wr = wing_loop(sx * 1.15, -0.35, 1.55, 0.04, 0.26)
+            wt = wing_loop(sx * 3.05, -1.55, 0.25, -0.10, 0.09)
+            if sx < 0:
+                wr, wt = list(reversed(wr)), list(reversed(wt))
+            add_tapered_wing(f"LevWing_{sx}", wr, wt, mat=m_body, bevel=0.012, outline=ol * 0.85)
+
+    elif style == "boss_omega":
+        # SECTOR 25 ULTIMATE BOSS: Omega Horizon Emperor — Triple-Wing Capital Dreadnought + Twin Star-Cleaver Prows + Dual Concentric Halos!
+        hull_sec = [
+            (-3.05, oct_sec(0.14, 0.12, 0.10)),
+            (-1.65, oct_sec(1.08, 0.46, 0.36)),
+            (0.35, oct_sec(1.42, 0.56, 0.42)),
+            (1.95, oct_sec(1.04, 0.42, 0.32)),
+            (2.68, oct_sec(0.46, 0.22, 0.18)),
+        ]
+        add_lofted_hull("OmegaHull", hull_sec, mat=m_body, bevel=0.025, outline=ol)
+        for r, mr, mat in [(2.65, 0.18, m_trim), (2.26, 0.08, m_glow)]:
+            bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=mr, major_segments=32, minor_segments=12, location=(0, 0.10, -0.12))
+            o = bpy.context.active_object
+            o.data.materials.append(mat)
+            if mat != m_glow:
+                add_toon_outline(o, ol * 0.78)
+        for sx in (-1, 1):
+            # Twin Golden Star-Cleaver Lances
+            l_sec = [
+                (-3.15, oct_sec(0.05, 0.06, 0.05)),
+                (-1.65, oct_sec(0.34, 0.28, 0.22)),
+                (0.75, oct_sec(0.42, 0.34, 0.26)),
+                (2.15, oct_sec(0.28, 0.24, 0.18)),
+            ]
+            add_lofted_hull(f"OmegaLance_{sx}", l_sec, loc=(sx * 1.48, 0, 0.10), mat=m_trim, bevel=0.018, outline=ol * 0.88)
+            add_box(f"OmegaGlow_{sx}", (0.09, 2.45, 0.09), loc=(sx * 1.48, -0.55, 0.42), mat=m_glow, bevel=0.01)
+            # Swept Capital Battle-Wings
+            wr = wing_loop(sx * 1.65, -0.65, 1.55, 0.02, 0.28)
+            wt = wing_loop(sx * 3.18, 0.65, 2.05, -0.12, 0.10)
+            if sx < 0:
+                wr, wt = list(reversed(wr)), list(reversed(wt))
+            add_tapered_wing(f"OmegaWing_{sx}", wr, wt, mat=m_body, bevel=0.014, outline=ol * 0.85)
+        add_cylinder("OmegaHeartRim", 0.82, 0.42, 12, loc=(0, -0.25, 0.48), mat=m_trim, bevel=0.03, outline=ol * 0.8)
+        add_cylinder("OmegaHeart", 0.56, 0.50, 24, loc=(0, -0.25, 0.54), mat=m_glow, bevel=0.02)
+
     if scale != 1.0:
         for obj in list(bpy.context.scene.objects):
             if obj.type == 'MESH':
@@ -437,20 +528,29 @@ def bake_prop(filename, kind="asteroid"):
 
 
 def bake_all_enemies_and_props():
-    print("=== BAKING NEXT-GEN 768px SCULPTED ENEMY WARSHIPS, BOSSES & CONTEXTUAL PROPS ===")
+    print("=== BAKING 1024px ULTRA-DETAIL ENEMIES (8 CLASSES), BOSSES (12 ARCHETYPES) & PROPS ===")
     bake_enemy("enemy_drone.png", (0.50, 0.44, 0.40), (0.90, 0.50, 0.18), (1.0, 0.48, 0.16), "drone", 0.96)
     bake_enemy("enemy_interceptor.png", (0.72, 0.18, 0.24), (0.96, 0.36, 0.26), (1.0, 0.28, 0.32), "interceptor", 0.98)
     bake_enemy("enemy_corvette.png", (0.44, 0.28, 0.70), (0.76, 0.46, 0.98), (0.78, 0.38, 1.0), "corvette", 1.00)
     bake_enemy("enemy_gunship.png", (0.44, 0.48, 0.56), (0.90, 0.66, 0.22), (1.0, 0.76, 0.22), "gunship", 0.98)
     bake_enemy("enemy_sentinel.png", (0.24, 0.54, 0.68), (0.48, 0.84, 0.96), (0.20, 0.94, 1.0), "sentinel", 1.00)
     bake_enemy("enemy_destroyer.png", (0.26, 0.24, 0.38), (0.94, 0.24, 0.36), (1.0, 0.24, 0.44), "gunship", 1.06)
+    bake_enemy("enemy_frigate.png", (0.18, 0.56, 0.46), (0.34, 0.90, 0.68), (0.24, 0.98, 0.76), "corvette", 1.04)
+    bake_enemy("enemy_cruiser.png", (0.48, 0.24, 0.46), (0.94, 0.56, 0.22), (1.0, 0.44, 0.84), "interceptor", 1.06)
 
+    # 12 Distinct Sculpted Sector Boss Archetypes covering all 25 Sectors!
     bake_enemy("boss_scrap_colossus.png", (0.58, 0.44, 0.34), (0.96, 0.58, 0.18), (1.0, 0.54, 0.14), "boss_colossus", 0.98)
     bake_enemy("boss_crimson_corsair.png", (0.66, 0.14, 0.20), (0.98, 0.34, 0.24), (1.0, 0.22, 0.28), "boss_colossus", 1.02)
     bake_enemy("boss_quantum_warden.png", (0.24, 0.46, 0.70), (0.38, 0.86, 0.98), (0.22, 0.96, 1.0), "boss_sovereign", 0.98)
-    bake_enemy("boss_cryo_leviathan.png", (0.26, 0.54, 0.76), (0.58, 0.90, 1.0), (0.34, 0.96, 1.0), "boss_colossus", 1.04)
+    bake_enemy("boss_cryo_leviathan.png", (0.24, 0.54, 0.78), (0.58, 0.90, 1.0), (0.34, 0.96, 1.0), "boss_leviathan", 1.00)
     bake_enemy("boss_nova_citadel.png", (0.50, 0.30, 0.18), (0.98, 0.74, 0.22), (1.0, 0.82, 0.24), "boss_sovereign", 1.02)
-    bake_enemy("boss_horizon_sovereign.png", (0.22, 0.20, 0.38), (0.98, 0.80, 0.24), (0.34, 0.96, 1.0), "boss_sovereign", 1.08)
+    bake_enemy("boss_horizon_sovereign.png", (0.22, 0.20, 0.38), (0.98, 0.80, 0.24), (0.34, 0.96, 1.0), "boss_sovereign", 1.06)
+    bake_enemy("boss_void_carrier.png", (0.28, 0.22, 0.46), (0.76, 0.38, 0.98), (0.82, 0.36, 1.0), "boss_carrier", 0.98)
+    bake_enemy("boss_solar_dreadnought.png", (0.52, 0.26, 0.16), (1.0, 0.74, 0.18), (1.0, 0.62, 0.12), "boss_colossus", 1.04)
+    bake_enemy("boss_abyssal_kraken.png", (0.16, 0.42, 0.46), (0.22, 0.86, 0.74), (0.20, 0.98, 0.82), "boss_leviathan", 1.02)
+    bake_enemy("boss_aether_bastion.png", (0.20, 0.34, 0.62), (0.28, 0.88, 0.98), (0.32, 0.98, 1.0), "boss_carrier", 1.02)
+    bake_enemy("boss_singularity_titan.png", (0.18, 0.14, 0.32), (0.94, 0.26, 0.54), (1.0, 0.24, 0.72), "boss_omega", 0.98)
+    bake_enemy("boss_omega_emperor.png", (0.14, 0.16, 0.30), (1.0, 0.82, 0.24), (0.24, 0.98, 1.0), "boss_omega", 1.04)
 
     bake_prop("prop_asteroid_ore.png", "asteroid_ore")
     bake_prop("prop_asteroid_crystal.png", "asteroid_crystal")

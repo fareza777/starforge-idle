@@ -101,16 +101,16 @@ bake_ships.render_to = noop_render
 
 
 def export_all_glb():
-    print("=== EXPORTING 34 CLEAN NATIVE PBR .GLB MODELS FOR 3D HANGAR ===")
+    print("=== EXPORTING 52 CLEAN NATIVE PBR .GLB MODELS FOR 3D HANGAR ===")
     for tier in range(1, 11):
         bake_ships.build_hull_tier(tier)
         export_current_meshes_to_glb(f"hull_t{tier}.glb")
 
-    for fam in ("turret", "missile", "shield", "mining", "armor", "engine", "radar", "drone"):
+    for fam in bake_ships.ALL_MODULE_FAMILIES:
         for lvl in (1, 2, 3):
             bake_ships.build_modular_attachment(fam, lvl)
             export_current_meshes_to_glb(f"mod_{fam}_{lvl}.glb")
-    print("=== ALL 34 CLEAN PBR .GLB MODELS EXPORTED ===")
+    print("=== ALL 52 CLEAN PBR .GLB MODELS EXPORTED ===")
 
 
 if __name__ == "__main__":

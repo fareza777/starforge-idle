@@ -25,42 +25,75 @@ export function levelFromXp(xp: number): number {
   return lo;
 }
 
-// Core Galactic Items (Ores, Gases, Refined Alloys, Components, Rations, Blueprints, Artifacts)
+// Core Galactic Items (56 Unique Items: Ores, Crystals, Gases, Alloys, Tech Components, Munitions, Bio-Rations, Blueprints & Relics)
 export const ITEMS: Record<string, ItemDef> = {
-  // Raw Extraction Resources
+  // Raw Ores & Crystals (13)
   ferrite_ore: { id: 'ferrite_ore', name: 'Ferrite Ore', category: 'ore', rarity: 'common', sellValue: 6, color: '#cbd5e1', description: 'Basic iron-rich asteroid rock used for starter refining.' },
-  titanium_ore: { id: 'titanium_ore', name: 'Titanium Ore', category: 'ore', rarity: 'uncommon', sellValue: 18, color: '#38bdf8', description: 'Lightweight structural ore mined from outer belt veins.' },
-  iridium_ore: { id: 'iridium_ore', name: 'Iridium Ore', category: 'ore', rarity: 'rare', sellValue: 48, color: '#818cf8', description: 'High-density refractory metal prized for cruiser hulls.' },
-  aetherium_crystal: { id: 'aetherium_crystal', name: 'Aetherium Crystal', category: 'ore', rarity: 'epic', sellValue: 135, color: '#22d3ee', description: 'Resonant crystalline lattice fueling capital-class reactors.' },
-  starforge_core_ore: { id: 'starforge_core_ore', name: 'Starforge Hyper-Ore', category: 'ore', rarity: 'legendary', sellValue: 420, color: '#fbbf24', description: 'Ultra-dense stellar matter forged near neutron stars.' },
+  copper_ferrite_ore: { id: 'copper_ferrite_ore', name: 'Copper-Ferrite Nugget', category: 'ore', rarity: 'common', sellValue: 10, color: '#fb923c', description: 'Conductive copper-bearing asteroid ore for early wiring & coils.' },
+  cobalt_ore: { id: 'cobalt_ore', name: 'Cobalt-Nickel Ore', category: 'ore', rarity: 'uncommon', sellValue: 16, color: '#60a5fa', description: 'Heat-resistant blue-grey metal prized for reinforced frames.' },
+  titanium_ore: { id: 'titanium_ore', name: 'Titanium Ore', category: 'ore', rarity: 'uncommon', sellValue: 22, color: '#38bdf8', description: 'Lightweight structural ore mined from mid-belt veins.' },
+  tungsten_ore: { id: 'tungsten_ore', name: 'Dense Tungsten Ore', category: 'ore', rarity: 'uncommon', sellValue: 34, color: '#94a3b8', description: 'Ultra-heavy refractory ore forged into kinetic armor plates.' },
+  iridium_ore: { id: 'iridium_ore', name: 'Iridium Ore', category: 'ore', rarity: 'rare', sellValue: 54, color: '#818cf8', description: 'High-density refractory metal prized for cruiser hulls.' },
+  platinum_ore: { id: 'platinum_ore', name: 'Orbital Platinum Ore', category: 'ore', rarity: 'rare', sellValue: 82, color: '#e2e8f0', description: 'Noble catalyst metal mined from ancient asteroid cores.' },
+  void_quartz: { id: 'void_quartz', name: 'Void Quartz Cluster', category: 'ore', rarity: 'rare', sellValue: 105, color: '#c084fc', description: 'Deep-space crystalline lattice resonating with sub-space fields.' },
+  solar_amber_crystal: { id: 'solar_amber_crystal', name: 'Solar Amber Crystal', category: 'ore', rarity: 'epic', sellValue: 145, color: '#f59e0b', description: 'Sun-baked crystalline prism radiating concentrated photonic heat.' },
+  aetherium_crystal: { id: 'aetherium_crystal', name: 'Aetherium Crystal', category: 'ore', rarity: 'epic', sellValue: 190, color: '#22d3ee', description: 'Resonant crystalline lattice fueling capital-class reactors.' },
+  neutronium_ore: { id: 'neutronium_ore', name: 'Neutronium Core Ore', category: 'ore', rarity: 'epic', sellValue: 280, color: '#f472b6', description: 'Hyper-compressed degenerate matter chipped from dead stars.' },
+  starforge_core_ore: { id: 'starforge_core_ore', name: 'Starforge Hyper-Ore', category: 'ore', rarity: 'legendary', sellValue: 460, color: '#fbbf24', description: 'Ultra-dense stellar matter forged near neutron stars.' },
+  omega_prism_ore: { id: 'omega_prism_ore', name: 'Omega Prism Crystal', category: 'ore', rarity: 'legendary', sellValue: 780, color: '#67e8f9', description: 'Pinnacle harmonic crystal harvested only in the Galactic Core.' },
 
+  // Gases, Cryo, Salvage & Exotic Harvests (12)
   helium3_gas: { id: 'helium3_gas', name: 'Helium-3 Canister', category: 'gas', rarity: 'common', sellValue: 12, color: '#60a5fa', description: 'Clean fusion fuel siphoned from upper gas giant layers.' },
-  plasma_isotope: { id: 'plasma_isotope', name: 'Plasma Isotope', category: 'gas', rarity: 'rare', sellValue: 65, color: '#f472b6', description: 'Ionized nebula gas for directed-energy weapons.' },
-  cryo_crystal: { id: 'cryo_crystal', name: 'Cryo-Ice Shard', category: 'gas', rarity: 'uncommon', sellValue: 22, color: '#67e8f9', description: 'Pure comet ice refined into reactor coolants.' },
+  deuterium_gas: { id: 'deuterium_gas', name: 'Deuterium Fuel Cell', category: 'gas', rarity: 'uncommon', sellValue: 26, color: '#22d3ee', description: 'Enriched heavy-hydrogen propellant for frigate drives.' },
+  xenon_ion_gas: { id: 'xenon_ion_gas', name: 'Xenon Ion Canister', category: 'gas', rarity: 'uncommon', sellValue: 44, color: '#818cf8', description: 'Inert propellant ionized for high-thrust warp nacelles.' },
+  plasma_isotope: { id: 'plasma_isotope', name: 'Plasma Isotope', category: 'gas', rarity: 'rare', sellValue: 72, color: '#f472b6', description: 'Ionized nebula gas for directed-energy weapons.' },
+  nebula_aether_gas: { id: 'nebula_aether_gas', name: 'Condensed Nebula Aether', category: 'gas', rarity: 'epic', sellValue: 155, color: '#c084fc', description: 'Hyper-compressed stellar dust rich in exotic catalysts.' },
+  cryo_crystal: { id: 'cryo_crystal', name: 'Cryo-Ice Shard', category: 'gas', rarity: 'uncommon', sellValue: 24, color: '#67e8f9', description: 'Pure comet ice refined into reactor coolants.' },
   salvage_scrap: { id: 'salvage_scrap', name: 'Derelict Hull Scrap', category: 'component', rarity: 'common', sellValue: 15, color: '#f59e0b', description: 'Recovered plates and wiring from abandoned freighters.' },
-  solar_cell_charge: { id: 'solar_cell_charge', name: 'Photonic Charge Cell', category: 'munition', rarity: 'uncommon', sellValue: 32, color: '#fde047', description: 'High-capacity energy cell used by Tactical Command directives.' },
+  solar_cell_charge: { id: 'solar_cell_charge', name: 'Photonic Charge Cell', category: 'munition', rarity: 'uncommon', sellValue: 34, color: '#fde047', description: 'High-capacity energy cell used by Tactical Command directives.' },
   bio_algae: { id: 'bio_algae', name: 'Hydroponic Bio-Algae', category: 'ration', rarity: 'common', sellValue: 10, color: '#4ade80', description: 'Nutrient-dense shipboard biomass for crew rations and hull paste.' },
-  dark_matter_shard: { id: 'dark_matter_shard', name: 'Graviton Shard', category: 'artifact', rarity: 'legendary', sellValue: 650, color: '#c084fc', description: 'Stabilized exotic particle captured in deep-space gravity wells.' },
+  antimatter_cell: { id: 'antimatter_cell', name: 'Contained Antimatter Cell', category: 'gas', rarity: 'epic', sellValue: 320, color: '#fb7185', description: 'Magnetically suspended antimatter powering capital lances.' },
+  dark_matter_shard: { id: 'dark_matter_shard', name: 'Graviton Shard', category: 'artifact', rarity: 'legendary', sellValue: 680, color: '#c084fc', description: 'Stabilized exotic particle captured in deep-space gravity wells.' },
+  singularity_essence: { id: 'singularity_essence', name: 'Singularity Core Essence', category: 'artifact', rarity: 'legendary', sellValue: 1150, color: '#f472b6', description: 'Crystallized Hawking-field resonance from Sector 20+ horizons.' },
 
-  // Refined Alloys & Engineered Parts
+  // Refined Alloys & Armor Bulkheads (10)
   ferrite_plate: { id: 'ferrite_plate', name: 'Refined Ferrite Alloy', category: 'component', rarity: 'common', sellValue: 24, color: '#e2e8f0', description: 'Smelted structural plating for starter ship upgrades.' },
-  titanium_alloy: { id: 'titanium_alloy', name: 'Titanium-Carbon Alloy', category: 'component', rarity: 'uncommon', sellValue: 75, color: '#38bdf8', description: 'Aerospace-grade composite used across mid-tier ship modules.' },
-  iridium_bulkhead: { id: 'iridium_bulkhead', name: 'Iridium Dreadnought Plate', category: 'component', rarity: 'rare', sellValue: 210, color: '#a78bfa', description: 'Heavy capital-grade hull armor forged under high pressure.' },
-  starforge_ingot: { id: 'starforge_ingot', name: 'Starforge Sovereign Ingot', category: 'component', rarity: 'legendary', sellValue: 920, color: '#facc15', description: 'Pinnacle galactic alloy required for Titan and Ark evolutions.' },
-  micro_processor: { id: 'micro_processor', name: 'Quantum Micro-Core', category: 'component', rarity: 'rare', sellValue: 140, color: '#2dd4bf', description: 'Precision targeting & telemetry chip for advanced modules.' },
-  plasma_warhead: { id: 'plasma_warhead', name: 'Guided Plasma Warhead', category: 'munition', rarity: 'rare', sellValue: 95, color: '#fb7185', description: 'High-yield ordnance warhead increasing volley damage.' },
-  drone_chassis: { id: 'drone_chassis', name: 'Autonomous Drone Frame', category: 'component', rarity: 'epic', sellValue: 260, color: '#34d399', description: 'Modular robotic escort chassis deployed during combat & mining.' },
+  cobalt_steel_bar: { id: 'cobalt_steel_bar', name: 'Cobalt-Steel Bar', category: 'component', rarity: 'uncommon', sellValue: 48, color: '#60a5fa', description: 'Reinforced alloy bar engineered for cargo pods & framing.' },
+  titanium_alloy: { id: 'titanium_alloy', name: 'Titanium-Carbon Alloy', category: 'component', rarity: 'uncommon', sellValue: 82, color: '#38bdf8', description: 'Aerospace-grade composite used across mid-tier ship modules.' },
+  tungsten_plate: { id: 'tungsten_plate', name: 'Tungsten Armor Plate', category: 'component', rarity: 'rare', sellValue: 135, color: '#cbd5e1', description: 'Kinetic-deflecting armor slab built for CIWS & hull reinforcement.' },
+  platinum_conduit: { id: 'platinum_conduit', name: 'Platinum Super-Conduit', category: 'component', rarity: 'rare', sellValue: 195, color: '#f8fafc', description: 'Zero-loss power busbar linking capital weapons and shields.' },
+  iridium_bulkhead: { id: 'iridium_bulkhead', name: 'Iridium Dreadnought Plate', category: 'component', rarity: 'rare', sellValue: 260, color: '#a78bfa', description: 'Heavy capital-grade hull armor forged under high pressure.' },
+  aether_composite: { id: 'aether_composite', name: 'Aetherium Hull Composite', category: 'component', rarity: 'epic', sellValue: 420, color: '#22d3ee', description: 'Harmonic-infused capital hull laminate resisting plasma beams.' },
+  neutronium_plate: { id: 'neutronium_plate', name: 'Neutronium Capital Plate', category: 'component', rarity: 'epic', sellValue: 640, color: '#f472b6', description: 'Impossibly dense armor forged from stellar-core matter.' },
+  starforge_ingot: { id: 'starforge_ingot', name: 'Starforge Sovereign Ingot', category: 'component', rarity: 'legendary', sellValue: 980, color: '#facc15', description: 'Pinnacle galactic alloy required for Titan and Ark evolutions.' },
+  omega_sovereign_alloy: { id: 'omega_sovereign_alloy', name: 'Omega Sovereign Alloy', category: 'component', rarity: 'legendary', sellValue: 1650, color: '#fde047', description: 'Ultimate meta-material forged in Sector 25 Omega Crucibles.' },
 
-  // Consumable Hull Repair / Crew Rations (Melvor Auto-Eat equivalent)
-  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 18, healAmount: 45, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 45 Hull HP.' },
-  nano_repair_kit: { id: 'nano_repair_kit', name: 'Nano-Repair Capsule', category: 'ration', rarity: 'uncommon', sellValue: 55, healAmount: 140, color: '#22d3ee', description: 'Swarming micro-bots that mend armor mid-battle. Restores 140 Hull HP.' },
-  cryo_med_pack: { id: 'cryo_med_pack', name: 'Cryo-Stabilizer Cell', category: 'ration', rarity: 'rare', sellValue: 150, healAmount: 360, color: '#38bdf8', description: 'Emergency thermal & hull regeneration pack. Restores 360 Hull HP.' },
-  sovereign_nanites: { id: 'sovereign_nanites', name: 'Sovereign Nanite Core', category: 'ration', rarity: 'epic', sellValue: 420, healAmount: 950, color: '#fbbf24', description: 'Capital-grade instant hull reconstruction swarm. Restores 950 Hull HP.' },
+  // High-Tech Components & Munitions (9)
+  optic_lens: { id: 'optic_lens', name: 'Laser Focusing Lens', category: 'component', rarity: 'uncommon', sellValue: 68, color: '#22d3ee', description: 'Precision crystal aperture required for Axial Plasma Lances.' },
+  micro_processor: { id: 'micro_processor', name: 'Quantum Micro-Core', category: 'component', rarity: 'rare', sellValue: 145, color: '#2dd4bf', description: 'Precision targeting & telemetry chip for advanced modules.' },
+  fusion_coil: { id: 'fusion_coil', name: 'Magnetic Fusion Coil', category: 'component', rarity: 'rare', sellValue: 185, color: '#f59e0b', description: 'High-amperage containment coil powering Flux Capacitors.' },
+  warp_regulator: { id: 'warp_regulator', name: 'FTL Warp Regulator', category: 'component', rarity: 'epic', sellValue: 310, color: '#818cf8', description: 'Spacetime stabilization manifold for Auxiliary Fusion Cores.' },
+  neural_matrix: { id: 'neural_matrix', name: 'Autonomous Neural Matrix', category: 'component', rarity: 'epic', sellValue: 390, color: '#c084fc', description: 'Tactical predictive logic core powering Phase-ECM shrouds.' },
+  railgun_slug_pack: { id: 'railgun_slug_pack', name: 'Hyper-Velocity Rail Slugs', category: 'munition', rarity: 'uncommon', sellValue: 52, color: '#fb923c', description: 'Mach-20 tungsten penetrators for kinetic broadsides.' },
+  plasma_warhead: { id: 'plasma_warhead', name: 'Guided Plasma Warhead', category: 'munition', rarity: 'rare', sellValue: 98, color: '#fb7185', description: 'High-yield ordnance warhead increasing volley damage.' },
+  antimatter_torpedo: { id: 'antimatter_torpedo', name: 'Antimatter Siege Torpedo', category: 'munition', rarity: 'epic', sellValue: 295, color: '#f43f5e', description: 'Capital-grade guided annihilation warhead for boss kills.' },
+  drone_chassis: { id: 'drone_chassis', name: 'Autonomous Drone Frame', category: 'component', rarity: 'epic', sellValue: 265, color: '#34d399', description: 'Modular robotic escort chassis deployed during combat & mining.' },
 
-  // Data Cores & Boss Blueprints
-  nav_data_core: { id: 'nav_data_core', name: 'Encrypted Nav-Data Core', category: 'artifact', rarity: 'uncommon', sellValue: 85, color: '#38bdf8', description: 'Telemetry log yielding Star Cartography & Research boosts.' },
-  xeno_relic: { id: 'xeno_relic', name: 'Ancient Machinery Relic', category: 'artifact', rarity: 'epic', sellValue: 540, color: '#f59e0b', description: 'Pre-federation mechanical artifact recovered from deep sectors.' },
-  boss_blueprint: { id: 'boss_blueprint', name: 'Flagship Evolution Blueprint', category: 'blueprint', rarity: 'legendary', sellValue: 1200, color: '#fde047', description: 'Drops from Sector Bosses. Unlocks higher Flagship Hull Chassis tiers.' },
+  // Consumable Hull Repair / Crew Rations (7)
+  emergency_sealant: { id: 'emergency_sealant', name: 'Quick-Foam Hull Sealant', category: 'ration', rarity: 'common', sellValue: 12, healAmount: 28, color: '#a3e635', description: 'Fast-curing starter polymer foam. Restores 28 Hull HP.' },
+  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 20, healAmount: 52, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 52 Hull HP.' },
+  nano_repair_kit: { id: 'nano_repair_kit', name: 'Nano-Repair Capsule', category: 'ration', rarity: 'uncommon', sellValue: 60, healAmount: 150, color: '#22d3ee', description: 'Swarming micro-bots that mend armor mid-battle. Restores 150 Hull HP.' },
+  cryo_med_pack: { id: 'cryo_med_pack', name: 'Cryo-Stabilizer Cell', category: 'ration', rarity: 'rare', sellValue: 155, healAmount: 380, color: '#38bdf8', description: 'Emergency thermal & hull regeneration pack. Restores 380 Hull HP.' },
+  aether_regen_pack: { id: 'aether_regen_pack', name: 'Aetherium Regen Injector', category: 'ration', rarity: 'epic', sellValue: 320, healAmount: 780, color: '#2dd4bf', description: 'Resonant field reconstructor for heavy cruiser hulls. Restores 780 Hull HP.' },
+  sovereign_nanites: { id: 'sovereign_nanites', name: 'Sovereign Nanite Core', category: 'ration', rarity: 'epic', sellValue: 560, healAmount: 1450, color: '#fbbf24', description: 'Capital-grade instant hull reconstruction swarm. Restores 1,450 Hull HP.' },
+  omega_repair_swarm: { id: 'omega_repair_swarm', name: 'Omega Reconstruction Swarm', category: 'ration', rarity: 'legendary', sellValue: 1100, healAmount: 3200, color: '#67e8f9', description: 'Endgame self-replicating molecular hull restoration. Restores 3,200 Hull HP.' },
+
+  // Data Cores, Relics & Boss Blueprints (5)
+  nav_data_core: { id: 'nav_data_core', name: 'Encrypted Nav-Data Core', category: 'artifact', rarity: 'uncommon', sellValue: 88, color: '#38bdf8', description: 'Telemetry log yielding Star Cartography & Research boosts.' },
+  precursor_cipher: { id: 'precursor_cipher', name: 'Precursor Star Cipher', category: 'artifact', rarity: 'rare', sellValue: 240, color: '#22d3ee', description: 'Encrypted navigational star-code from Mid-Rim ruins.' },
+  xeno_relic: { id: 'xeno_relic', name: 'Ancient Machinery Relic', category: 'artifact', rarity: 'epic', sellValue: 560, color: '#f59e0b', description: 'Pre-federation mechanical artifact recovered from deep sectors.' },
+  boss_blueprint: { id: 'boss_blueprint', name: 'Flagship Evolution Blueprint', category: 'blueprint', rarity: 'legendary', sellValue: 1250, color: '#fde047', description: 'Drops from Sector Bosses. Unlocks higher Flagship Hull Chassis tiers.' },
+  omega_blueprint: { id: 'omega_blueprint', name: 'Omega Sovereign Blueprint', category: 'blueprint', rarity: 'legendary', sellValue: 2600, color: '#67e8f9', description: 'Ultimate schematic dropped by Galactic Core Omega Bosses.' },
 };
 
 interface SkillBlueprint {
@@ -874,34 +907,86 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
   },
 ];
 
-const TIER_LEVELS = [1, 14, 28, 45, 65, 85];
+// 12 Progressive Operations per Skill (50 Skills × 12 = 600 Unique Operations spanning Rank 1 -> 100!)
+const TIER_LEVELS_12 = [1, 8, 16, 24, 33, 42, 51, 60, 70, 80, 90, 98];
+
+const MK_SUFFIXES = [
+  'Mk-I',
+  'Mk-II',
+  'Deep-Vein',
+  'Overclocked',
+  'Orbital',
+  'Apex',
+];
+
+// Rich 12-tier item output ladders per skill specialty so all 56 items are actively harvested, crafted & used!
+const CATEGORY_12_OUTPUTS: Record<string, string[]> = {
+  asteroid_mining: ['ferrite_ore', 'copper_ferrite_ore', 'cobalt_ore', 'titanium_ore', 'tungsten_ore', 'iridium_ore', 'platinum_ore', 'void_quartz', 'solar_amber_crystal', 'aetherium_crystal', 'neutronium_ore', 'omega_prism_ore'],
+  gas_siphoning: ['helium3_gas', 'helium3_gas', 'deuterium_gas', 'xenon_ion_gas', 'plasma_isotope', 'plasma_isotope', 'nebula_aether_gas', 'solar_amber_crystal', 'aetherium_crystal', 'antimatter_cell', 'dark_matter_shard', 'singularity_essence'],
+  ore_refining: ['ferrite_plate', 'cobalt_steel_bar', 'titanium_alloy', 'tungsten_plate', 'platinum_conduit', 'iridium_bulkhead', 'aether_composite', 'fusion_coil', 'neutronium_plate', 'starforge_ingot', 'omega_sovereign_alloy', 'omega_sovereign_alloy'],
+  hull_forging: ['ferrite_plate', 'cobalt_steel_bar', 'titanium_alloy', 'tungsten_plate', 'iridium_bulkhead', 'platinum_conduit', 'aether_composite', 'neutronium_plate', 'starforge_ingot', 'starforge_ingot', 'omega_sovereign_alloy', 'omega_blueprint'],
+  weaponry_assembly: ['railgun_slug_pack', 'optic_lens', 'titanium_alloy', 'plasma_warhead', 'fusion_coil', 'iridium_bulkhead', 'antimatter_torpedo', 'warp_regulator', 'neural_matrix', 'starforge_ingot', 'omega_sovereign_alloy', 'omega_blueprint'],
+  bio_ration_synthesis: ['emergency_sealant', 'patch_gel', 'patch_gel', 'nano_repair_kit', 'nano_repair_kit', 'cryo_med_pack', 'cryo_med_pack', 'aether_regen_pack', 'aether_regen_pack', 'sovereign_nanites', 'omega_repair_swarm', 'omega_repair_swarm'],
+  micro_circuitry: ['nav_data_core', 'optic_lens', 'micro_processor', 'micro_processor', 'fusion_coil', 'precursor_cipher', 'warp_regulator', 'neural_matrix', 'neural_matrix', 'xeno_relic', 'dark_matter_shard', 'singularity_essence'],
+  bounty_hunting: ['salvage_scrap', 'nav_data_core', 'cobalt_steel_bar', 'railgun_slug_pack', 'plasma_warhead', 'precursor_cipher', 'micro_processor', 'antimatter_torpedo', 'xeno_relic', 'boss_blueprint', 'omega_sovereign_alloy', 'omega_blueprint'],
+};
+
+const INTERMEDIATE_OUTPUT_BY_CAT: Record<SkillCategory, [string, string, string, string, string, string]> = {
+  combat: ['railgun_slug_pack', 'optic_lens', 'tungsten_plate', 'antimatter_torpedo', 'neural_matrix', 'omega_blueprint'],
+  extraction: ['copper_ferrite_ore', 'cobalt_ore', 'tungsten_ore', 'void_quartz', 'neutronium_ore', 'omega_prism_ore'],
+  fabrication: ['cobalt_steel_bar', 'optic_lens', 'platinum_conduit', 'fusion_coil', 'warp_regulator', 'omega_sovereign_alloy'],
+  science: ['deuterium_gas', 'xenon_ion_gas', 'precursor_cipher', 'nebula_aether_gas', 'antimatter_cell', 'singularity_essence'],
+  operations: ['emergency_sealant', 'cobalt_steel_bar', 'precursor_cipher', 'aether_regen_pack', 'omega_repair_swarm', 'omega_blueprint'],
+};
 
 function expandActions(bp: SkillBlueprint): SkillActionDef[] {
-  return bp.actionNames.map((name, idx) => {
-    const lvl = TIER_LEVELS[idx];
-    const mult = Math.pow(2.05, idx);
-    // Tight, authentic idle economy: extraction grants minimal direct CR (earn real wealth via
-    // refining/crafting, selling surplus in Market, Bounties, Quests, & Sector Combat!)
+  const customLadder = CATEGORY_12_OUTPUTS[bp.id];
+  const interOutputs = INTERMEDIATE_OUTPUT_BY_CAT[bp.category];
+  const actions: SkillActionDef[] = [];
+
+  for (let tier = 0; tier < 12; tier++) {
+    const baseIdx = Math.floor(tier / 2);
+    const isEnhanced = tier % 2 === 1;
+    const baseName = bp.actionNames[baseIdx];
+    const name = isEnhanced ? `${baseName} (${MK_SUFFIXES[baseIdx]})` : baseName;
+    const lvl = TIER_LEVELS_12[tier];
+    const mult = Math.pow(1.48, tier);
     const baseCr = bp.category === 'extraction' ? 1 : bp.category === 'operations' ? 6 : 3;
-    return {
-      id: `${bp.id}_act_${idx + 1}`,
+
+    const outputItemId = customLadder
+      ? customLadder[tier]
+      : isEnhanced
+      ? interOutputs[baseIdx]
+      : bp.outputs[baseIdx];
+
+    // Map optional inputs cleanly for refining/crafting skills
+    let inputs = bp.inputs ? bp.inputs[baseIdx] : undefined;
+    if (inputs && isEnhanced && bp.id === 'ore_refining') {
+      const altInputMap = ['copper_ferrite_ore', 'cobalt_ore', 'tungsten_ore', 'platinum_ore', 'neutronium_ore', 'omega_prism_ore'];
+      inputs = [{ itemId: altInputMap[baseIdx], qty: 2 }];
+    }
+
+    const bonusPool = ['salvage_scrap', 'copper_ferrite_ore', 'nav_data_core', 'optic_lens', 'precursor_cipher', 'xeno_relic'];
+    actions.push({
+      id: `${bp.id}_act_${tier + 1}`,
       skillId: bp.id,
       name,
       levelReq: lvl,
-      baseTime: Number((bp.baseSeconds + 0.55 + idx * 0.55).toFixed(2)),
+      baseTime: Number((bp.baseSeconds + 0.45 + tier * 0.32).toFixed(2)),
       xp: Math.round(10 * mult),
-      masteryXp: Math.round(8 * Math.pow(1.55, idx)),
-      creditsReward: Math.round(baseCr * Math.pow(2.1, idx)),
-      inputs: bp.inputs ? bp.inputs[idx] : undefined,
-      outputItemId: bp.outputs[idx],
+      masteryXp: Math.round(8 * Math.pow(1.28, tier)),
+      creditsReward: Math.round(baseCr * Math.pow(1.52, tier)),
+      inputs,
+      outputItemId,
       outputQty: 1,
-      bonusDropId: idx >= 3 ? 'nav_data_core' : 'salvage_scrap',
-      bonusDropChance: 0.08 + idx * 0.02,
+      bonusDropId: bonusPool[Math.min(5, Math.floor(tier / 2))],
+      bonusDropChance: Number(Math.min(0.28, 0.08 + tier * 0.015).toFixed(3)),
       propAsset: bp.propAsset,
       animKind: bp.animKind,
-      flavor: `Tier ${idx + 1} ${bp.name} operation — calibrated for Lv ${lvl}+ commanders.`,
-    };
-  });
+      flavor: `Tier ${tier + 1}/12 ${bp.name} operation — calibrated for Rank ${lvl}+ commanders.`,
+    });
+  }
+  return actions;
 }
 
 export const SKILLS: SkillDef[] = SKILL_BLUEPRINTS.map((bp) => ({

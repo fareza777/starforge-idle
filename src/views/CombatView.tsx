@@ -129,16 +129,16 @@ export const CombatView: React.FC = () => {
 
       {/* MIDDLE: LEFT SECTORS + CENTER KINETIC SPACE BATTLE ARENA + RIGHT LOADOUT */}
       <div className="combat-mid-grid">
-        {/* Left Panel: 12 Sectors + Sequential Enemy Progression */}
+        {/* Left Panel: 25 Sectors + Sequential Enemy Progression */}
         <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#38bdf8' }}>
-              12 GALACTIC SECTORS
+            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#38bdf8' }}>
+              25 GALACTIC SECTORS
             </span>
-            <span style={{ fontSize: 12, color: '#f6c445', fontWeight: 700 }}>Bosses: {highestSectorBossCleared}/12</span>
+            <span style={{ fontSize: 12, color: '#f6c445', fontWeight: 700 }}>Bosses: {highestSectorBossCleared}/25</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 3, maxHeight: 118, overflowY: 'auto', paddingRight: 2 }}>
             {SECTORS.map((s) => {
               const secUnlocked = s.id === 1 || highestSectorBossCleared >= s.id - 1;
               const active = s.id === sector.id;
@@ -147,9 +147,9 @@ export const CombatView: React.FC = () => {
                   key={s.id}
                   onClick={() => selectSector(s.id)}
                   style={{
-                    padding: '5px 0',
-                    borderRadius: 5,
-                    fontSize: 12,
+                    padding: '4px 0',
+                    borderRadius: 4,
+                    fontSize: 11,
                     fontWeight: 800,
                     cursor: 'pointer',
                     background: active ? 'rgba(56,189,248,0.34)' : secUnlocked ? 'rgba(22,33,54,0.9)' : 'rgba(12,18,30,0.75)',

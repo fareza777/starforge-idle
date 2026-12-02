@@ -39,7 +39,10 @@ def hex_to_rgb(hex_str):
 
 
 def icon_scene():
-    return reset_scene(res_x=224, res_y=224, ortho_scale=3.65, cam_pos=(0, -0.35, 8.2), cam_rot=(math.radians(4), 0, 0))
+    scene = reset_scene(res_x=256, res_y=256, ortho_scale=3.65, cam_pos=(0, -0.35, 8.2), cam_rot=(math.radians(4), 0, 0))
+    if hasattr(scene.eevee, 'taa_render_samples'):
+        scene.eevee.taa_render_samples = 36
+    return scene
 
 
 def build_melvor_icon(archetype: str, primary_hex: str, secondary_hex="#364156", seed=1):
@@ -124,9 +127,76 @@ def build_melvor_icon(archetype: str, primary_hex: str, secondary_hex="#364156",
         add_cylinder("ShGem", 0.36, 0.48, 6, loc=(0, 0.06, 0.14), mat=m_steel, bevel=0.02, outline=ol * 0.7)
 
     elif archetype == "hull_plate":
-        add_prism_polygon("Armor", [(-1.15, -0.95), (1.15, -0.95), (1.30, 0), (1.15, 0.95), (-1.15, 0.95), (-1.30, 0)], depth=0.40, loc=(0, 0, 0), mat=m_steel, bevel=0.04, outline=ol)
-        add_box("CrossH", (1.68, 0.32, 0.48), loc=(0, 0, 0.06), mat=m_main, bevel=0.025, outline=ol * 0.8)
-        add_box("CrossV", (0.32, 1.28, 0.48), loc=(0, 0, 0.06), mat=m_main, bevel=0.025, outline=ol * 0.8)
+        # Sleek beveled heavy sci-fi armor bulkhead with angled chevron ribs & glowing sensor rivets (no cross!)
+        add_prism_polygon("Armor", [(-1.18, -0.96), (1.18, -0.96), (1.32, 0), (1.18, 0.96), (-1.18, 0.96), (-1.32, 0)], depth=0.40, loc=(0, 0, 0), mat=m_steel, bevel=0.045, outline=ol)
+        for sx in (-1, 1):
+            add_box(f"Chev_{sx}", (0.98, 0.24, 0.48), loc=(sx * 0.42, 0.12, 0.06), rot=(0, 0, sx * math.radians(-28)), mat=m_main, bevel=0.025, outline=ol * 0.78)
+        add_box("LowerBar", (1.42, 0.20, 0.46), loc=(0, -0.52, 0.06), mat=m_gold, bevel=0.02, outline=ol * 0.72)
+
+    elif archetype == "lance":
+        # Precision dorsal axial plasma lance barrel with 3 accelerator coil rings!
+        add_box("LBase", (0.72, 0.78, 0.46), loc=(-0.55, -0.55, 0), rot=(0, 0, math.radians(-42)), mat=m_steel, bevel=0.035, outline=ol)
+        add_cylinder("LBar", 0.20, 2.05, 14, loc=(0.22, 0.22, 0.08), rot=(math.radians(90), 0, math.radians(-42)), mat=m_dark, bevel=0.015, outline=ol * 0.8)
+        for off in (-0.15, 0.25, 0.65):
+            add_cylinder(f"LCoil_{off}", 0.34, 0.16, 14, loc=(off, off, 0.10), rot=(math.radians(90), 0, math.radians(-42)), mat=m_main, bevel=0.015, outline=ol * 0.75)
+        add_cone("LTip", 0.22, 0.04, 0.45, 12, loc=(1.02, 1.02, 0.08), rot=(math.radians(-90), 0, math.radians(-42)), mat=m_gold, bevel=0.01, outline=ol * 0.75)
+
+    elif archetype == "capacitor":
+        # Twin glowing overdrive flux capacitor drums bridged by gold busbars!
+        for sx in (-0.56, 0.56):
+            add_cylinder(f"CapB_{sx}", 0.44, 1.78, 16, loc=(sx, 0, 0), rot=(math.radians(90), 0, 0), mat=m_steel, bevel=0.03, outline=ol)
+            for y in (-0.42, 0.0, 0.42):
+                add_cylinder(f"CapR_{sx}_{y}", 0.50, 0.18, 16, loc=(sx, y, 0.04), rot=(math.radians(90), 0, 0), mat=m_main, bevel=0.015, outline=ol * 0.75)
+        add_box("BusT", (1.32, 0.24, 0.32), loc=(0, 0.88, 0.06), mat=m_gold, bevel=0.02, outline=ol * 0.8)
+        add_box("BusB", (1.32, 0.24, 0.32), loc=(0, -0.88, 0.06), mat=m_gold, bevel=0.02, outline=ol * 0.8)
+
+    elif archetype == "reactor":
+        # Glowing magnetic containment fusion torus ring + 4 clamping pylons!
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.96, minor_radius=0.28, major_segments=28, minor_segments=12, location=(0, 0, 0.04))
+        tor = bpy.context.active_object
+        tor.data.materials.append(m_main)
+        add_toon_outline(tor, ol * 0.88)
+        for deg in (0, 90, 180, 270):
+            rad = math.radians(deg)
+            add_box(f"Clamp_{deg}", (0.48, 0.42, 0.62), loc=(math.cos(rad) * 0.96, math.sin(rad) * 0.96, 0.08), rot=(0, 0, rad), mat=m_gold, bevel=0.03, outline=ol * 0.78)
+        add_cylinder("RHeart", 0.38, 0.42, 16, loc=(0, 0, 0.08), mat=m_steel, bevel=0.02, outline=ol * 0.75)
+
+    elif archetype == "cloaking":
+        # Sleek angular stealth phase-shroud chevron wing + glowing ECM wave arcs!
+        add_prism_polygon("Stealth", [(0, 1.32), (1.28, -0.55), (0.65, -0.92), (0, -0.35), (-0.65, -0.92), (-1.28, -0.55)], depth=0.38, loc=(0, -0.10, 0.04), mat=m_dark, bevel=0.035, outline=ol)
+        add_prism_polygon("StealthCore", [(0, 0.82), (0.68, -0.35), (0, 0.05), (-0.68, -0.35)], depth=0.44, loc=(0, -0.08, 0.08), mat=m_main, bevel=0.02, outline=ol * 0.78)
+
+    elif archetype == "double_ingot":
+        # Precision stacked twin machined aerospace metal bars with stamped center ribs!
+        pts = [(-1.16, -0.48), (1.16, -0.48), (0.92, 0.48), (-0.92, 0.48)]
+        add_prism_polygon("BarBot", pts, depth=0.48, loc=(-0.16, -0.46, -0.08), rot=(0.24, 0.16, -0.18), mat=m_main, bevel=0.045, outline=ol)
+        add_prism_polygon("BarTop", pts, depth=0.48, loc=(0.18, 0.28, 0.24), rot=(0.24, 0.16, -0.18), mat=m_main, bevel=0.045, outline=ol)
+        add_box("BarStripe", (1.26, 0.20, 0.16), loc=(0.18, 0.30, 0.50), rot=(0.24, 0.16, -0.18), mat=m_gold, bevel=0.02, outline=ol * 0.7)
+
+    elif archetype == "lens":
+        # High-precision optical focusing crystal lens inside an octagonal gold gimbal frame!
+        add_cylinder("LensFrame", 1.18, 0.34, 8, loc=(0, 0, 0), mat=m_gold, bevel=0.035, outline=ol)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.86, location=(0, 0, 0.06))
+        sp = bpy.context.active_object
+        sp.scale = (1.0, 1.0, 0.42)
+        bpy.ops.object.transform_apply(scale=True)
+        sp.data.materials.append(m_main)
+        add_toon_outline(sp, ol * 0.75)
+
+    elif archetype == "capsule":
+        # High-tech pressurized medical/nanite repair capsule with glowing chamber & metallic endcaps!
+        add_cylinder("CapMid", 0.62, 1.18, 18, loc=(0, 0, 0.04), rot=(math.radians(90), 0, math.radians(-32)), mat=m_main, bevel=0.03, outline=ol)
+        add_cylinder("CapTop", 0.68, 0.44, 18, loc=(0.40, 0.64, 0.06), rot=(math.radians(90), 0, math.radians(-32)), mat=m_steel, bevel=0.035, outline=ol * 0.85)
+        add_cylinder("CapBot", 0.68, 0.44, 18, loc=(-0.40, -0.64, 0.06), rot=(math.radians(90), 0, math.radians(-32)), mat=m_gold, bevel=0.035, outline=ol * 0.85)
+
+    elif archetype == "prism":
+        # Radiant diamond octahedron exotic shard framed by floating ring!
+        add_cone("PrTop", 0.82, 0.04, 1.24, 6, loc=(0, 0.62, 0.06), rot=(math.radians(-90), 0, 0), mat=m_main, bevel=0.02, outline=ol)
+        add_cone("PrBot", 0.82, 0.04, 1.24, 6, loc=(0, -0.62, 0.06), rot=(math.radians(90), 0, 0), mat=m_main, bevel=0.02, outline=ol)
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.18, minor_radius=0.09, major_segments=28, minor_segments=10, location=(0, 0, 0.04), rotation=(math.radians(58), math.radians(24), 0))
+        tr = bpy.context.active_object
+        tr.data.materials.append(m_gold)
+        add_toon_outline(tr, ol * 0.75)
 
     elif archetype == "thruster":
         add_cone("Noz", 0.86, 0.50, 1.15, 12, loc=(0, 0.36, 0.1), rot=(math.radians(90), 0, 0), mat=m_steel, bevel=0.03, outline=ol)
@@ -323,40 +393,84 @@ NAV_SPECS = [
     ("slot_engine", "thruster", "#0ea5e9"),
     ("slot_radar", "radar", "#6366f1"),
     ("slot_drone", "drone", "#10b981"),
+    ("slot_lance", "lance", "#22d3ee"),
+    ("slot_capacitor", "capacitor", "#facc15"),
+    ("slot_cargo_pod", "crate", "#f59e0b"),
+    ("slot_point_def", "target", "#f43f5e"),
+    ("slot_reactor", "reactor", "#38bdf8"),
+    ("slot_cloaking", "cloaking", "#a855f7"),
+    ("starmap", "orbit", "#22d3ee"),
 ]
 
 ITEM_SPECS = [
+    # Raw Ores & Crystals (13)
     ("ferrite_ore", "asteroid", "#e88a28"),
+    ("copper_ferrite_ore", "asteroid", "#ea580c"),
+    ("cobalt_ore", "asteroid", "#3b82f6"),
     ("titanium_ore", "asteroid", "#29a8e8"),
+    ("tungsten_ore", "asteroid", "#94a3b8"),
     ("iridium_ore", "asteroid", "#8b5cf6"),
+    ("platinum_ore", "asteroid", "#e2e8f0"),
+    ("void_quartz", "crystal", "#a855f7"),
+    ("solar_amber_crystal", "crystal", "#f59e0b"),
     ("aetherium_crystal", "crystal", "#06b6d4"),
-    ("starforge_core_ore", "crystal", "#f59e0b"),
+    ("neutronium_ore", "asteroid", "#ec4899"),
+    ("starforge_core_ore", "prism", "#f59e0b"),
+    ("omega_prism_ore", "prism", "#22d3ee"),
+    # Gases, Cryo, Salvage & Exotic Harvests (12)
     ("helium3_gas", "gas_canister", "#3b82f6"),
+    ("deuterium_gas", "gas_canister", "#06b6d4"),
+    ("xenon_ion_gas", "gas_canister", "#818cf8"),
     ("plasma_isotope", "gas_canister", "#ec4899"),
+    ("nebula_aether_gas", "gas_canister", "#c084fc"),
     ("cryo_crystal", "crystal", "#38bdf8"),
     ("salvage_scrap", "wrench", "#f59e0b"),
-    ("solar_cell_charge", "laser", "#eab308"),
+    ("solar_cell_charge", "capacitor", "#eab308"),
     ("bio_algae", "vial", "#22c55e"),
-    ("dark_matter_shard", "orbit", "#a855f7"),
+    ("antimatter_cell", "reactor", "#f43f5e"),
+    ("dark_matter_shard", "prism", "#a855f7"),
+    ("singularity_essence", "orbit", "#ec4899"),
+    # Refined Alloys & Armor Bulkheads (10)
     ("ferrite_plate", "ingot", "#d97706"),
-    ("titanium_alloy", "ingot", "#0ea5e9"),
+    ("cobalt_steel_bar", "ingot", "#2563eb"),
+    ("titanium_alloy", "double_ingot", "#0ea5e9"),
+    ("tungsten_plate", "hull_plate", "#94a3b8"),
+    ("platinum_conduit", "double_ingot", "#e2e8f0"),
     ("iridium_bulkhead", "hull_plate", "#7c3aed"),
-    ("starforge_ingot", "ingot", "#eab308"),
+    ("aether_composite", "hull_plate", "#06b6d4"),
+    ("neutronium_plate", "hull_plate", "#ec4899"),
+    ("starforge_ingot", "double_ingot", "#eab308"),
+    ("omega_sovereign_alloy", "double_ingot", "#facc15"),
+    # High-Tech Components & Munitions (9)
+    ("optic_lens", "lens", "#22d3ee"),
     ("micro_processor", "chip", "#14b8a6"),
+    ("fusion_coil", "reactor", "#f59e0b"),
+    ("warp_regulator", "orbit", "#818cf8"),
+    ("neural_matrix", "chip", "#a855f7"),
+    ("railgun_slug_pack", "crate", "#f97316"),
     ("plasma_warhead", "missile", "#e11d48"),
+    ("antimatter_torpedo", "lance", "#f43f5e"),
     ("drone_chassis", "drone", "#10b981"),
-    ("patch_gel", "vial", "#22c55e"),
-    ("nano_repair_kit", "vial", "#06b6d4"),
+    # Bio-Repair Rations & Medical Swarms (7)
+    ("emergency_sealant", "capsule", "#84cc16"),
+    ("patch_gel", "capsule", "#22c55e"),
+    ("nano_repair_kit", "capsule", "#06b6d4"),
     ("cryo_med_pack", "vial", "#3b82f6"),
-    ("sovereign_nanites", "orbit", "#f59e0b"),
+    ("aether_regen_pack", "capsule", "#2dd4bf"),
+    ("sovereign_nanites", "reactor", "#f59e0b"),
+    ("omega_repair_swarm", "orbit", "#22d3ee"),
+    # Data Cores, Relics & Ship Blueprints (5)
     ("nav_data_core", "chip", "#3b82f6"),
+    ("precursor_cipher", "blueprint", "#22d3ee"),
     ("xeno_relic", "trophy", "#f59e0b"),
     ("boss_blueprint", "blueprint", "#eab308"),
+    ("omega_blueprint", "blueprint", "#22d3ee"),
 ]
 
 
 def bake_all_icons():
-    print(f"=== BAKING 94 VIVID MELVOR-2 CEL-SHADED + INK-OUTLINED 3D ICONS ===")
+    total = len(SKILL_SPECS) + len(NAV_SPECS) + len(ITEM_SPECS)
+    print(f"=== BAKING {total} ULTRA-SHARP 256px CEL-SHADED + INK-OUTLINED 3D ICONS ===")
     for idx, (sid, arch, col) in enumerate(SKILL_SPECS):
         build_melvor_icon(arch, col, seed=100 + idx)
         render_to(os.path.join(SKILL_DIR, f"{sid}.png"))
@@ -366,7 +480,7 @@ def bake_all_icons():
     for idx, (iid, arch, col) in enumerate(ITEM_SPECS):
         build_melvor_icon(arch, col, seed=500 + idx)
         render_to(os.path.join(ITEM_DIR, f"{iid}.png"))
-    print("=== ALL 94 MELVOR-2 CEL-SHADED 3D ICONS BAKED ===")
+    print(f"=== ALL {total} ULTRA-SHARP 256px 3D ICONS BAKED ===")
 
 
 if __name__ == "__main__":

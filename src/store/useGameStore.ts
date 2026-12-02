@@ -252,6 +252,12 @@ function createInitialModules(): Record<ShipModuleFamily, number> {
     engine: 0,
     radar: 0,
     drone: 0,
+    lance: 0,
+    capacitor: 0,
+    cargo_pod: 0,
+    point_def: 0,
+    reactor: 0,
+    cloaking: 0,
   };
 }
 
@@ -411,15 +417,32 @@ export const useGameStore = create<GameState>((set, get) => ({
     const starSpeed = st.starNodes.cygnus_speed ?? 0;
     const starXp = st.starNodes.kepler_xp ?? 0;
     const starLoot = st.starNodes.horizon_loot ?? 0;
-    const secBonus = SECTOR_BONUSES[st.selectedSectorId] ?? SECTOR_BONUSES[1];
+    const unlockedMaxSector = Math.min(25, st.highestSectorBossCleared + 1);
+    const effectiveSectorId = st.selectedSectorId <= unlockedMaxSector ? st.selectedSectorId : unlockedMaxSector;
+    const secBonus = SECTOR_BONUSES[effectiveSectorId] ?? SECTOR_BONUSES[1];
 
-    const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + m.armor * 0.07 + (secBonus.hpMult ?? 0)));
-    const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + m.shield * 0.08 + starShield * 0.05 + (secBonus.shieldMult ?? 0)));
-    const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.018 + m.shield * 0.0025 + (st.directives.aegisHarmonic ? 0.018 : 0))));
+    const mArmor = m.armor ?? 0;
+    const mShield = m.shield ?? 0;
+    const mTurret = m.turret ?? 0;
+    const mMissile = m.missile ?? 0;
+    const mDrone = m.drone ?? 0;
+    const mEngine = m.engine ?? 0;
+    const mMining = m.mining ?? 0;
+    const mRadar = m.radar ?? 0;
+    const mLance = m.lance ?? 0;
+    const mCapacitor = m.capacitor ?? 0;
+    const mCargoPod = m.cargo_pod ?? 0;
+    const mPointDef = m.point_def ?? 0;
+    const mReactor = m.reactor ?? 0;
+    const mCloaking = m.cloaking ?? 0;
+
+    const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + mArmor * 0.07 + mPointDef * 0.05 + (secBonus.hpMult ?? 0)));
+    const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + mShield * 0.08 + starShield * 0.05 + (secBonus.shieldMult ?? 0)));
+    const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.018 + mShield * 0.0025 + mReactor * 0.002 + (st.directives.aegisHarmonic ? 0.018 : 0))));
 
     let attackPower = Math.round(
-      (hull.bonuses.attackBonus + weaponSkill * 2.6 + m.drone * 2) *
-        (1 + m.turret * 0.06 + m.missile * 0.04 + starVega * 0.05 + (secBonus.atkMult ?? 0))
+      (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3) *
+        (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + starVega * 0.05 + (secBonus.atkMult ?? 0))
     );
     if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
     if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
@@ -427,31 +450,33 @@ export const useGameStore = create<GameState>((set, get) => ({
       attackPower = Math.round(attackPower * 1.15);
     }
 
-    let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + m.armor * 4);
+    let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6);
     if (st.combatStance === 'defensive') defense = Math.round(defense * 1.30);
     if (st.combatStance === 'overcharge') defense = Math.round(defense * 0.85);
 
-    const critChance = Math.min(0.50, 0.06 + m.missile * 0.015 + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
+    const critChance = Math.min(0.60, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
     const actionSpeedMult =
       1 +
       hull.bonuses.actionSpeedPct / 100 +
-      m.engine * 0.02 +
-      m.mining * 0.015 +
+      mEngine * 0.02 +
+      mMining * 0.015 +
+      mReactor * 0.025 +
       (propulsionSkill - 1) * 0.003 +
       (warpSkill - 1) * 0.004 +
       starSpeed * 0.03 +
       (secBonus.actionSpeedAdd ?? 0);
 
-    const attackInterval = Number(Math.max(1.05, 2.50 / (1 + m.engine * 0.018 + (pilotSkill - 1) * 0.004)).toFixed(2));
-    const xpMult = 1 + m.radar * 0.03 + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
+    const attackInterval = Number(Math.max(0.92, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + (pilotSkill - 1) * 0.004)).toFixed(2));
+    const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
     const lootBonusMult =
       1 +
       hull.bonuses.lootBonusPct / 100 +
-      m.radar * 0.03 +
+      mRadar * 0.03 +
+      mCargoPod * 0.035 +
       starLoot * 0.05 +
       (secBonus.lootAdd ?? 0) +
       (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
-    const doubleOutputChance = Math.min(0.55, m.drone * 0.03 + m.mining * 0.015 + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
+    const doubleOutputChance = Math.min(0.65, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
 
     const combatLevel = Math.max(
       1,
@@ -853,7 +878,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const st = get();
     const anom = st.sectorAnomalies.find((a) => a.id === anomalyId);
     if (!anom) return false;
-    const maxUnlocked = Math.min(12, st.highestSectorBossCleared + 1);
+    const maxUnlocked = Math.min(25, st.highestSectorBossCleared + 1);
     if (anom.sectorId > maxUnlocked) return false;
 
     const shipStats = st.getShipComputedStats();
@@ -929,7 +954,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       changed = true;
     }
     if (nowMs >= nextAnomalyAt && sectorAnomalies.length < 2) {
-      const highestUnlocked = Math.min(12, highestSectorBossCleared + 1);
+      const highestUnlocked = Math.min(25, highestSectorBossCleared + 1);
       const fresh = createRandomAnomaly(highestUnlocked, nowMs, sectorAnomalies.map((a) => a.sectorId));
       sectorAnomalies = [...sectorAnomalies, fresh];
       nextAnomalyAt = nowMs + 42000 + Math.floor(Math.random() * 24000);
@@ -1706,12 +1731,20 @@ export const useGameStore = create<GameState>((set, get) => ({
       const theme: ThemeMode = data.theme ?? 'deep-space';
       document.body.className = `theme-${theme}`;
 
+      const loadedShip = data.ship
+        ? {
+            ...get().ship,
+            ...data.ship,
+            modules: { ...createInitialModules(), ...(data.ship.modules ?? {}) },
+          }
+        : get().ship;
+
       set({
         credits,
         inventory,
         equippedRepairItemId: data.equippedRepairItemId ?? 'patch_gel',
         autoRepairThresholdPct: data.autoRepairThresholdPct ?? 45,
-        ship: data.ship ?? get().ship,
+        ship: loadedShip,
         combatStyle: data.combatStyle ?? 'kinetic',
         combatStance: data.combatStance ?? 'balanced',
         directives: data.directives ?? get().directives,

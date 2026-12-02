@@ -213,7 +213,7 @@ def bake_sector(sector_id: int):
         add_ring("AccretionOuter", 2.24, 0.28, (0, 0, 0), (math.radians(74), math.radians(-16), 0), m_disk, scale=(1, 1, 0.16))
         add_ring("AccretionInner", 1.68, 0.14, (0, 0, 0), (math.radians(74), math.radians(-16), 0), m_rim, scale=(1, 1, 0.22))
 
-    else:
+    elif sector_id == 12:
         # S12: Horizon Sovereign Apex — Pinnacle Golden-Obsidian Starforge Megastructure Citadel!
         m_obs = make_cel_material("S12Obs", srgb_lin(0.16, 0.18, 0.32), 0.42, 1.32)
         m_gold = make_cel_material("S12Gold", srgb_lin(1.0, 0.80, 0.26), 0.48, 1.38)
@@ -225,6 +225,63 @@ def bake_sector(sector_id: int):
         for deg in range(0, 360, 45):
             rad = math.radians(deg)
             add_cone(f"ApexSpire_{deg}", 0.18, 0.03, 0.92, 6, loc=(math.cos(rad) * 2.28, math.sin(rad) * 1.15, math.sin(rad) * 1.2), rot=(0, 0, rad - math.radians(90)), mat=m_gold, outline=ol * 0.65)
+
+    else:
+        # S13..S25: Procedural High-Detail Deep-Galaxy Star Systems (Binary Suns, Crystal Citadels, Nebula Giants, Omega Core!)
+        palettes_ext = {
+            13: ((0.76, 0.42, 0.18), (0.98, 0.72, 0.24), (1.0, 0.54, 0.16), "binary"),
+            14: ((0.18, 0.56, 0.74), (0.36, 0.92, 0.98), (0.24, 0.98, 1.0), "ringworld"),
+            15: ((0.44, 0.18, 0.58), (0.86, 0.34, 0.96), (0.92, 0.42, 1.0), "crystal"),
+            16: ((0.16, 0.62, 0.44), (0.32, 0.96, 0.66), (0.28, 0.98, 0.72), "dyson"),
+            17: ((0.72, 0.18, 0.26), (0.98, 0.44, 0.28), (1.0, 0.30, 0.34), "pulsar"),
+            18: ((0.22, 0.30, 0.66), (0.48, 0.74, 1.0), (0.30, 0.92, 1.0), "binary"),
+            19: ((0.62, 0.46, 0.18), (0.98, 0.80, 0.28), (1.0, 0.86, 0.32), "ringworld"),
+            20: ((0.24, 0.16, 0.42), (0.64, 0.34, 0.96), (0.36, 0.96, 1.0), "blackhole"),
+            21: ((0.18, 0.48, 0.58), (0.96, 0.72, 0.24), (0.22, 0.96, 0.96), "dyson"),
+            22: ((0.58, 0.16, 0.38), (0.98, 0.36, 0.68), (1.0, 0.32, 0.78), "crystal"),
+            23: ((0.16, 0.24, 0.44), (0.26, 0.90, 1.0), (0.38, 0.98, 1.0), "pulsar"),
+            24: ((0.20, 0.14, 0.34), (0.98, 0.68, 0.22), (0.86, 0.34, 1.0), "blackhole"),
+            25: ((0.14, 0.16, 0.32), (1.0, 0.84, 0.28), (0.32, 0.98, 1.0), "omega"),
+        }
+        p_rgb, a_rgb, g_rgb, kind = palettes_ext[sector_id]
+        m_p = make_cel_material("ExtP", srgb_lin(*p_rgb), 0.42, 1.36)
+        m_a = make_cel_material("ExtA", srgb_lin(*a_rgb), 0.46, 1.38)
+        m_g = make_pbr_material("ExtG", (*srgb_lin(*g_rgb), 1.0), emission=(*srgb_lin(*g_rgb), 1.0), emission_strength=4.5)
+
+        if kind == "binary":
+            add_sphere("StarA", 0.92, (-0.78, 0.18, 0.15), m_g, outline=0.0)
+            add_sphere("StarB", 0.68, (0.92, -0.22, -0.10), m_a, outline=ol * 0.75)
+            add_ring("BinOrbit", 2.15, 0.12, (0, 0, 0), (math.radians(66), math.radians(18), 0), m_p, scale=(1, 1, 0.35), outline=ol * 0.65)
+        elif kind == "ringworld":
+            add_sphere("RWCore", 1.12, (0, 0, 0), m_p, outline=ol)
+            add_ring("RWHab", 2.18, 0.24, (0, 0, 0), (math.radians(62), math.radians(-18), 0), m_a, major_seg=24, scale=(1, 1, 0.45), outline=ol * 0.75)
+            add_ring("RWGlow", 1.98, 0.07, (0, 0, 0), (math.radians(62), math.radians(-18), 0), m_g, scale=(1, 1, 0.45))
+        elif kind == "crystal":
+            add_ico("CBase", 1.04, (0, 0, 0), m_p, subdiv=1, outline=ol)
+            for i, (rx, ry, rz, h) in enumerate([(0, 0, 0, 2.2), (0.65, 0.4, 0.2, 1.85), (-0.65, 0.35, -0.25, 1.88), (0.4, -0.68, 0.35, 1.72), (-0.48, -0.58, -0.35, 1.78)]):
+                add_cone(f"CSh_{i}", 0.42, 0.06, h, 6, loc=(0, 0, 0.12), rot=(rx, ry, rz), mat=m_a if i % 2 == 0 else m_g, bevel=0.014, outline=ol * 0.7)
+        elif kind == "dyson":
+            add_sphere("DStar", 1.08, (0, 0, 0), m_g, outline=0.0)
+            add_ring("DR1", 2.05, 0.18, (0, 0, 0), (math.radians(56), math.radians(22), 0), m_p, major_seg=12, scale=(1, 1, 0.55), outline=ol * 0.78)
+            add_ring("DR2", 1.68, 0.12, (0, 0, 0), (math.radians(-52), math.radians(-26), 0), m_a, major_seg=14, scale=(1, 1, 0.55), outline=ol * 0.72)
+        elif kind == "pulsar":
+            add_sphere("PCore", 0.92, (0, 0, 0), m_g, outline=0.0)
+            add_ring("PDisk", 2.12, 0.22, (0, 0, 0), (math.radians(72), math.radians(-20), 0), m_a, scale=(1, 1, 0.22), outline=ol * 0.65)
+            add_cone("PJet1", 0.36, 0.04, 2.30, 14, loc=(0.40, 0, 1.32), rot=(0, math.radians(20), 0), mat=m_g)
+            add_cone("PJet2", 0.36, 0.04, 2.30, 14, loc=(-0.40, 0, -1.32), rot=(math.radians(180), math.radians(-20), 0), mat=m_g)
+        elif kind == "blackhole":
+            m_void = make_pbr_material("BHVoid", (0.008, 0.008, 0.015, 1.0), metallic=0.0, roughness=1.0)
+            add_sphere("BHEye", 1.08, (0, 0, 0), m_void, outline=0.0)
+            add_ring("BHPhot", 1.24, 0.10, (0, 0, 0), (math.radians(14), 0, 0), m_g, scale=(1, 1, 0.85))
+            add_ring("BHDisk", 2.24, 0.28, (0, 0, 0), (math.radians(74), math.radians(-16), 0), m_a, scale=(1, 1, 0.16))
+        else:  # omega Sector 25 Citadel
+            add_sphere("OmCore", 0.94, (0, 0, 0), m_g, outline=0.0)
+            add_ring("OmR1", 2.36, 0.18, (0, 0, 0), (math.radians(60), math.radians(18), 0), m_a, major_seg=18, scale=(1, 1, 0.55), outline=ol * 0.8)
+            add_ring("OmR2", 1.92, 0.15, (0, 0, 0), (math.radians(-60), math.radians(28), 0), m_p, major_seg=14, scale=(1, 1, 0.55), outline=ol * 0.78)
+            add_ring("OmR3", 1.48, 0.09, (0, 0, 0), (math.radians(20), math.radians(-40), 0), m_g, scale=(1, 1, 0.55))
+            for deg in range(0, 360, 45):
+                rad = math.radians(deg)
+                add_cone(f"OmSp_{deg}", 0.20, 0.03, 0.98, 6, loc=(math.cos(rad) * 2.38, math.sin(rad) * 1.18, math.sin(rad) * 1.25), rot=(0, 0, rad - math.radians(90)), mat=m_a, outline=ol * 0.65)
 
     render_to(os.path.join(OUT_DIR, f"sector_{sector_id:02d}.png"))
 
@@ -261,11 +318,11 @@ def bake_anomalies():
 
 
 def bake_all_starmap():
-    print("=== BAKING 12 SCULPTED 3D STAR SYSTEMS + 3 SPACE ANOMALIES ===")
-    for sid in range(1, 13):
+    print("=== BAKING 25 SCULPTED 3D STAR SYSTEMS + 3 SPACE ANOMALIES ===")
+    for sid in range(1, 26):
         bake_sector(sid)
     bake_anomalies()
-    print("=== STAR-MAP 3D BAKE COMPLETE ===")
+    print("=== 25-SECTOR STAR-MAP 3D BAKE COMPLETE ===")
 
 
 if __name__ == "__main__":
