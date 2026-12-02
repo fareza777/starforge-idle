@@ -14,6 +14,7 @@ import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from
 import { ALL_ENEMIES, ENEMY_MAP, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
+import { createRandomAnomaly, SECTOR_BONUSES, SectorAnomaly } from '../data/starmapData';
 import { sfxEngine } from '../audio/sfxEngine';
 
 export interface ActiveSkillTask {
@@ -156,6 +157,8 @@ export interface GameState {
   stageLootDrops: StageLootDrop[];
   rareDropBanner: RareDropNotification | null;
   vfxQueue: CombatEventVfx[];
+  sectorAnomalies: SectorAnomaly[];
+  nextAnomalyAt: number;
   stats: {
     totalActionsCompleted: number;
     totalEnemiesDefeated: number;
@@ -214,6 +217,7 @@ export interface GameState {
   evolveHull: () => boolean;
   upgradeModule: (family: ShipModuleFamily) => boolean;
   upgradeStarNode: (nodeId: string) => boolean;
+  scanAnomaly: (anomalyId: string) => boolean;
 
   sellItem: (itemId: string, qty: number) => void;
   buyMarketItem: (itemId: string, qty: number) => void;
@@ -332,6 +336,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   stageLootDrops: [],
   rareDropBanner: null,
   vfxQueue: [],
+  sectorAnomalies: [createRandomAnomaly(1, Date.now())],
+  nextAnomalyAt: Date.now() + 48000,
   stats: {
     totalActionsCompleted: 0,
     totalEnemiesDefeated: 0,
@@ -405,14 +411,15 @@ export const useGameStore = create<GameState>((set, get) => ({
     const starSpeed = st.starNodes.cygnus_speed ?? 0;
     const starXp = st.starNodes.kepler_xp ?? 0;
     const starLoot = st.starNodes.horizon_loot ?? 0;
+    const secBonus = SECTOR_BONUSES[st.selectedSectorId] ?? SECTOR_BONUSES[1];
 
-    const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + m.armor * 0.07));
-    const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + m.shield * 0.08 + starShield * 0.05));
+    const maxHp = Math.round((hull.bonuses.maxHp + hullSkill * 12) * (1 + m.armor * 0.07 + (secBonus.hpMult ?? 0)));
+    const maxShield = Math.round((hull.bonuses.maxShield + shieldSkill * 7) * (1 + m.shield * 0.08 + starShield * 0.05 + (secBonus.shieldMult ?? 0)));
     const shieldRegenPerSec = Math.max(1, Math.round(maxShield * (0.018 + m.shield * 0.0025 + (st.directives.aegisHarmonic ? 0.018 : 0))));
 
     let attackPower = Math.round(
       (hull.bonuses.attackBonus + weaponSkill * 2.6 + m.drone * 2) *
-        (1 + m.turret * 0.06 + m.missile * 0.04 + starVega * 0.05)
+        (1 + m.turret * 0.06 + m.missile * 0.04 + starVega * 0.05 + (secBonus.atkMult ?? 0))
     );
     if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
     if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
@@ -432,17 +439,19 @@ export const useGameStore = create<GameState>((set, get) => ({
       m.mining * 0.015 +
       (propulsionSkill - 1) * 0.003 +
       (warpSkill - 1) * 0.004 +
-      starSpeed * 0.03;
+      starSpeed * 0.03 +
+      (secBonus.actionSpeedAdd ?? 0);
 
     const attackInterval = Number(Math.max(1.05, 2.50 / (1 + m.engine * 0.018 + (pilotSkill - 1) * 0.004)).toFixed(2));
-    const xpMult = 1 + m.radar * 0.03 + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04;
+    const xpMult = 1 + m.radar * 0.03 + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
     const lootBonusMult =
       1 +
       hull.bonuses.lootBonusPct / 100 +
       m.radar * 0.03 +
       starLoot * 0.05 +
+      (secBonus.lootAdd ?? 0) +
       (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
-    const doubleOutputChance = Math.min(0.55, m.drone * 0.03 + m.mining * 0.015 + (st.starNodes.orion_yield ?? 0) * 0.04);
+    const doubleOutputChance = Math.min(0.55, m.drone * 0.03 + m.mining * 0.015 + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
 
     const combatLevel = Math.max(
       1,
@@ -840,6 +849,55 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().saveGame();
   },
 
+  scanAnomaly: (anomalyId: string) => {
+    const st = get();
+    const anom = st.sectorAnomalies.find((a) => a.id === anomalyId);
+    if (!anom) return false;
+    const maxUnlocked = Math.min(12, st.highestSectorBossCleared + 1);
+    if (anom.sectorId > maxUnlocked) return false;
+
+    const shipStats = st.getShipComputedStats();
+    const gainedCr = Math.round(anom.rewardCredits * shipStats.lootBonusMult);
+    const gainedXp = Math.round(anom.rewardXp * shipStats.xpMult);
+    const itemDef = ITEMS[anom.rewardItemId];
+
+    // Award Cartography XP (or Mining XP if Cartography not unlocked yet)
+    const xpTargetId = st.isSkillUnlocked('star_cartography') ? 'star_cartography' : 'asteroid_mining';
+    const prevSp = st.skills[xpTargetId];
+    const nextXp = (prevSp?.xp ?? 0) + gainedXp;
+    const nextLvl = levelFromXp(nextXp);
+
+    sfxEngine.playRareDrop();
+    set({
+      selectedSectorId: anom.sectorId,
+      credits: st.credits + gainedCr,
+      inventory: {
+        ...st.inventory,
+        [anom.rewardItemId]: (st.inventory[anom.rewardItemId] ?? 0) + anom.rewardItemQty,
+      },
+      skills: {
+        ...st.skills,
+        [xpTargetId]: { ...prevSp, xp: nextXp, level: nextLvl },
+      },
+      sectorAnomalies: st.sectorAnomalies.filter((a) => a.id !== anomalyId),
+      nextAnomalyAt: Date.now() + 38000 + Math.floor(Math.random() * 24000),
+      stats: {
+        ...st.stats,
+        totalCreditsEarned: st.stats.totalCreditsEarned + gainedCr,
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ANOMALY SCANNED: +${gainedCr} CR & +${anom.rewardItemQty} ${itemDef?.name ?? anom.rewardItemId}!`,
+          color: anom.color,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    return true;
+  },
+
   tick: (dtSec, nowMs) => {
     const st = get();
     const shipStats = st.getShipComputedStats();
@@ -861,6 +919,22 @@ export const useGameStore = create<GameState>((set, get) => ({
     let vfxQueue = st.vfxQueue;
     let telemetry = st.telemetry;
     let unlockedAchievements = st.unlockedAchievements;
+    let sectorAnomalies = st.sectorAnomalies;
+    let nextAnomalyAt = st.nextAnomalyAt;
+
+    // Live Random Sector Anomaly Lifecycle (expire old ones & spawn fresh ones every 40-65s!)
+    const filteredAnoms = sectorAnomalies.filter((a) => a.expiresAt > nowMs);
+    if (filteredAnoms.length !== sectorAnomalies.length) {
+      sectorAnomalies = filteredAnoms;
+      changed = true;
+    }
+    if (nowMs >= nextAnomalyAt && sectorAnomalies.length < 2) {
+      const highestUnlocked = Math.min(12, highestSectorBossCleared + 1);
+      const fresh = createRandomAnomaly(highestUnlocked, nowMs, sectorAnomalies.map((a) => a.sectorId));
+      sectorAnomalies = [...sectorAnomalies, fresh];
+      nextAnomalyAt = nowMs + 42000 + Math.floor(Math.random() * 24000);
+      changed = true;
+    }
 
     // Prune expired loot popups, stage drops & old telemetry (>10 min)
     if (lootPopups.some((p) => nowMs - p.createdAt > 3600)) {
@@ -1534,6 +1608,8 @@ export const useGameStore = create<GameState>((set, get) => ({
         vfxQueue,
         telemetry,
         unlockedAchievements,
+        sectorAnomalies,
+        nextAnomalyAt,
       });
     }
   },

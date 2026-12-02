@@ -16,6 +16,7 @@ export const TopHeaderBar: React.FC = () => {
   const ship = useGameStore((s) => s.ship);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
   const activeCombat = useGameStore((s) => s.activeCombat);
+  const sectorAnomalies = useGameStore((s) => s.sectorAnomalies);
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
   const setShowMasteryModal = useGameStore((s) => s.setShowMasteryModal);
@@ -103,9 +104,16 @@ export const TopHeaderBar: React.FC = () => {
             {id === 'combat' && activeCombat && activeView !== 'combat' && (
               <span className="live-combat-dot" title="Active Battle Running" />
             )}
+            {id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap' && (
+              <span className="live-skill-dot" style={{ background: '#f6c445' }} title={`${sectorAnomalies.length} Active Sector Anomaly!`} />
+            )}
           </div>
-          <div className="top-nav-sub" style={{ fontSize: 10.5, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : active ? '#f8fafc' : '#9fb4d1' }}>
-            {id === 'combat' && activeCombat && activeView !== 'combat' ? 'LIVE BATTLE' : sub}
+          <div className="top-nav-sub" style={{ fontSize: 10.5, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#9fb4d1' }}>
+            {id === 'combat' && activeCombat && activeView !== 'combat'
+              ? 'LIVE BATTLE'
+              : id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap'
+              ? `${sectorAnomalies.length} ANOMALY!`
+              : sub}
           </div>
         </div>
       </button>

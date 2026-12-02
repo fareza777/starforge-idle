@@ -37,11 +37,16 @@ export const ActiveCombatMiniHud: React.FC = () => {
 
   if (!showCombatHud && !showSkillHud) return null;
 
-  // Smart non-blocking anchor: on Skill views float cleanly over open top-right space sky!
+  // Smart non-blocking anchor:
+  // - On Skill views: float cleanly at top-right over open space sky
+  // - On Star-Map: float cleanly at bottom-left over open map margin so right-side Sector Dossier is 100% clear!
+  // - Elsewhere: float cleanly at bottom-right above telemetry bar
   const positionStyle: React.CSSProperties =
     activeView === 'skill'
-      ? { top: 76, bottom: 'auto', right: 16 }
-      : { bottom: 48, top: 'auto', right: 16 };
+      ? { top: 76, bottom: 'auto', right: 16, left: 'auto' }
+      : activeView === 'starmap'
+      ? { bottom: 48, top: 'auto', left: 174, right: 'auto' }
+      : { bottom: 48, top: 'auto', right: 16, left: 'auto' };
 
   // ==================== MODE A: LIVE COMBAT MINI-HUD ====================
   if (showCombatHud && activeCombat) {
@@ -321,13 +326,13 @@ export const ActiveCombatMiniHud: React.FC = () => {
             gap: 8,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span className="live-skill-dot" />
-            <span className="font-display" style={{ fontSize: 11.5, fontWeight: 800, color: '#6ee7b7', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
-              ACTIVE SKILL
+            <span className="font-display" style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+              SKILL
             </span>
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#f6c445', whiteSpace: 'nowrap' }}>
-              • RANK {lvl}
+            <span style={{ fontSize: 10.5, fontWeight: 800, color: '#f6c445', whiteSpace: 'nowrap' }}>
+              • R{lvl}
             </span>
           </div>
 
