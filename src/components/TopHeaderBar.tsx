@@ -103,7 +103,7 @@ export const TopHeaderBar: React.FC = () => {
       >
         <NavBakedIcon id={iconId} size={20} />
         <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
-          <div className="top-nav-label" style={{ fontSize: 13.5, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div className="top-nav-label" style={{ fontSize: 13.5, fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
             {label}
             {id === 'combat' && activeCombat && activeView !== 'combat' && (
               <span className="live-combat-dot" title="Active Battle Running" />
@@ -112,7 +112,7 @@ export const TopHeaderBar: React.FC = () => {
               <span className="live-skill-dot" style={{ background: '#f6c445' }} title={`${sectorAnomalies.length} Active Sector Anomaly!`} />
             )}
           </div>
-          <div className="top-nav-sub" style={{ fontSize: 12, fontWeight: 600, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#b4c6df' }}>
+          <div className="top-nav-sub" style={{ fontSize: 11.5, fontWeight: 400, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#b4c6df' }}>
             {id === 'combat' && activeCombat && activeView !== 'combat'
               ? 'LIVE BATTLE'
               : id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap'

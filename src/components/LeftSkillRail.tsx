@@ -221,8 +221,8 @@ export const LeftSkillRail: React.FC = () => {
                   style={{
                     fontSize: 13.5,
                     lineHeight: 1.2,
-                    fontWeight: isSelected || isRunning ? 800 : 600,
-                    color: isRunning ? '#6ee7b7' : isSelected ? '#ffffff' : '#e2ebf8',
+                    fontWeight: isSelected || isRunning ? 600 : 400,
+                    color: isRunning ? '#6ee7b7' : isSelected ? '#ffffff' : '#d8e4f5',
                     whiteSpace: 'normal',
                     wordBreak: 'break-word',
                   }}

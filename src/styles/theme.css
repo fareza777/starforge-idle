@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
 
 :root {
   --bg-void: #050912;
@@ -74,6 +74,8 @@ html, body, #root {
   color: var(--text-primary);
   font-family: var(--font-ui);
   font-size: 14.5px;
+  font-weight: 400;
+  font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -212,8 +214,8 @@ html, body, #root {
   cursor: pointer;
   color: #ffffff;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 13.5px;
+  font-weight: 600;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
