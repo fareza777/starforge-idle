@@ -850,7 +850,7 @@ export const StarMapView: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div data-tour="starmap-regions" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {GALAXY_REGIONS.map((r) => {
               const active = regionIdx === r.id;
               const hasAnom = sectorAnomalies.some((a) => a.sectorId >= r.minId && a.sectorId <= r.maxId);
@@ -903,6 +903,7 @@ export const StarMapView: React.FC = () => {
         </div>
 
         <div
+          data-tour="starmap-canvas"
           style={{
             position: 'relative',
             flex: 1,
@@ -1058,7 +1059,7 @@ export const StarMapView: React.FC = () => {
           );
         }
         return (
-      <div className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
+      <div data-tour="starmap-dossier" className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <div
             className="melvor-well"

@@ -31,8 +31,6 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
   const mountRef = useRef<HTMLDivElement>(null);
   const shipRootRef = useRef<THREE.Group | null>(null);
   const assemblyRef = useRef<THREE.Group | null>(null);
-  const shieldDomeRef = useRef<THREE.Group | null>(null);
-  const haloMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
   const pulseRef = useRef(0);
   const offsetRef = useRef(offsetX);
@@ -88,53 +86,15 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
     const fill = new THREE.DirectionalLight(0x7dd3fc, 1.15);
     fill.position.set(-7, 3, -3);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.6);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.75);
     rim.position.set(2, 3, -7);
     scene.add(rim);
     rimLightRef.current = rim;
-
-    // Orbital holographic ring beneath flagship
-    const haloMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.30 });
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.018, 8, 72), haloMat);
-    haloRing.rotation.x = Math.PI / 2;
-    haloRing.position.set(offsetRef.current, -1.18, 0);
-    scene.add(haloRing);
-    haloMatRef.current = haloMat;
 
     const shipRoot = new THREE.Group();
     shipRoot.position.set(offsetRef.current, 0.08, 0);
     scene.add(shipRoot);
     shipRootRef.current = shipRoot;
-
-    // Optional translucent deflector shield field (activated when shield modules are mounted)
-    const shieldGroup = new THREE.Group();
-    shieldGroup.visible = false;
-    const domeGeo = new THREE.IcosahedronGeometry(1.95, 3);
-    const domeShellMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.35,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.06,
-      depthWrite: false,
-    });
-    const domeShell = new THREE.Mesh(domeGeo, domeShellMat);
-    domeShell.scale.set(1.1, 0.65, 1.25);
-    shieldGroup.add(domeShell);
-    const domeEdgesGeo = new THREE.EdgesGeometry(domeGeo, 1);
-    const domeWireMat = new THREE.LineBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.12,
-      blending: THREE.AdditiveBlending,
-    });
-    const domeWire = new THREE.LineSegments(domeEdgesGeo, domeWireMat);
-    domeWire.scale.set(1.11, 0.66, 1.26);
-    shieldGroup.add(domeWire);
-    shieldGroup.position.set(offsetRef.current, 0.08, 0);
-    scene.add(shieldGroup);
-    shieldDomeRef.current = shieldGroup;
 
     // 3D Starfield
     const starCount = 460;
@@ -197,19 +157,11 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
         pulseRef.current = Math.max(0, pulseRef.current - dt * 2.4);
         const p = pulseRef.current;
         shipRoot.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.045);
-        rim.intensity = 1.6 + p * 2.4;
-        haloMat.opacity = 0.3 + p * 0.45;
+        rim.intensity = 1.75 + p * 2.2;
       } else {
         shipRoot.scale.setScalar(1);
-        rim.intensity = 1.6;
-        haloMat.opacity = 0.3;
+        rim.intensity = 1.75;
       }
-
-      shieldGroup.position.set(responsiveOffset, bobY, 0);
-      shieldGroup.rotation.y = -t * 0.25;
-
-      haloRing.position.x = responsiveOffset;
-      haloRing.rotation.z = t * 0.18;
 
       camera.position.x = Math.sin(t * 0.22) * 0.35;
       camera.position.y = 2.25 + Math.cos(t * 0.28) * 0.18;
@@ -252,20 +204,12 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
       shipRoot.clear();
       shipRootRef.current = null;
       assemblyRef.current = null;
-      shieldDomeRef.current = null;
-      haloMatRef.current = null;
       rimLightRef.current = null;
 
-      domeGeo.dispose();
-      domeShellMat.dispose();
-      domeEdgesGeo.dispose();
-      domeWireMat.dispose();
       starGeo.dispose();
       starMat.dispose();
       moteGeo.dispose();
       moteMat.dispose();
-      haloRing.geometry.dispose();
-      haloMat.dispose();
       envRT.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -283,7 +227,6 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
     const activeAccent = accentColor ?? paintDef?.accentSwatch ?? '#38bdf8';
 
     if (rimLightRef.current) rimLightRef.current.color.set(activeAccent);
-    if (haloMatRef.current) haloMatRef.current.color.set(activeAccent);
 
     const activeFamilies = visualTiers
       ? SHIP_MODULES.filter((m) => (visualTiers[m.family] ?? 0) > 0).map((m) => ({
@@ -343,11 +286,6 @@ export const MainMenu3DBackdrop: React.FC<MainMenu3DBackdropProps> = ({
       root.add(assembly);
       assemblyRef.current = assembly;
       pulseRef.current = 1;
-
-      if (shieldDomeRef.current) {
-        const hasShield = (visualTiers?.shield ?? 0) > 0;
-        shieldDomeRef.current.visible = hasShield;
-      }
     });
 
     return () => {

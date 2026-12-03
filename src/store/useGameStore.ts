@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   ActiveExpedition,
+  ActiveView,
   ArmadaFormationId,
   ArmadaRole,
   ArmadaState,
@@ -329,6 +330,10 @@ export interface GameState {
   dailyStreak: number;
   lastDailyClaimDate: string | null;
 
+  // Per-Page Interactive Spotlight Onboarding Tours
+  completedPageTours: Record<string, boolean>;
+  replayingPageTour: ActiveView | null;
+
   // Star Cartography Permanent Nodes (0..5 per constellation)
   starNodes: Record<string, number>;
 
@@ -507,6 +512,9 @@ export interface GameState {
   toggleChallengeProtocol: (protocolId: ChallengeProtocolId) => boolean;
   generateBlueprintShareCode: () => string;
   inspectBlueprintShareCode: (code: string) => SharedBlueprintCard | null;
+  completePageTour: (viewId: ActiveView) => void;
+  startPageTour: (viewId: ActiveView) => void;
+  resetAllPageTours: () => void;
   claimFactionStep: (stepId: string) => boolean;
   decodeBlackBox: (boxId: string) => boolean;
   engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
@@ -741,6 +749,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   showTelemetryModal: false,
   stronghold: createInitialStrongholdState(),
   endgame: createInitialPhase6State(1),
+  completedPageTours: {},
+  replayingPageTour: null,
 
   telemetry: [],
   lootPopups: [],
@@ -863,6 +873,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   setView: (view) => {
     sfxEngine.playClick();
     set({ activeView: view });
+    const go = get().guidedOnboarding;
+    if (go.active && go.storyOpeningDone) {
+      if (view === 'starmap' && !go.starmapDone) get().completeGuidedStep('starmap');
+      else if (view === 'missions' && !go.missionsDone) get().completeGuidedStep('missions');
+      else if ((view === 'market' || view === 'cargo') && !go.marketDone) get().completeGuidedStep('market');
+    }
   },
 
   selectSkill: (skillId) => {
@@ -1001,6 +1017,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         ],
       },
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.combatDone) {
+      get().completeGuidedStep('combat');
+    }
   },
 
   stopCombat: () => {
@@ -1391,6 +1410,11 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('pop'), text: `ESCORT DRONE #${slotIndex + 1} DEPLOYED: ${sk.shortName} · ${act.name}`, color: '#34d399', createdAt: Date.now() },
       ],
     });
+    if (skillId === 'asteroid_mining' && st.guidedOnboarding.active && !st.guidedOnboarding.miningDone) {
+      get().completeGuidedStep('mining');
+    } else if (skillId === 'ore_refining' && st.guidedOnboarding.active && !st.guidedOnboarding.refiningDone) {
+      get().completeGuidedStep('refining');
+    }
   },
 
   stopDroneTask: (slotIndex) => {
@@ -3632,6 +3656,24 @@ export const useGameStore = create<GameState>((set, get) => ({
     return decodeBlueprintShareCode(code);
   },
 
+  completePageTour: (viewId) => {
+    const st = get();
+    set({
+      completedPageTours: { ...st.completedPageTours, [viewId]: true },
+      replayingPageTour: st.replayingPageTour === viewId ? null : st.replayingPageTour,
+    });
+    get().saveGame();
+  },
+
+  startPageTour: (viewId) => {
+    set({ replayingPageTour: viewId });
+  },
+
+  resetAllPageTours: () => {
+    set({ completedPageTours: {}, replayingPageTour: get().activeView });
+    get().saveGame();
+  },
+
   startNewCampaign: (slotId, config) => {
     const doc = DOCTRINE_MAP[config.doctrine] ?? DOCTRINE_MAP.prospector;
     const now = Date.now();
@@ -3792,6 +3834,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       showTelemetryModal: false,
   stronghold: createInitialStrongholdState(),
   endgame: createInitialPhase6State(1),
+  completedPageTours: {},
+  replayingPageTour: null,
       telemetry: [],
       lootPopups: [],
       stageLootDrops: [],
@@ -3879,6 +3923,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       autopilot: st.autopilot,
       stronghold: st.stronghold,
       endgame: st.endgame,
+      completedPageTours: st.completedPageTours,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -4094,6 +4139,11 @@ export const useGameStore = create<GameState>((set, get) => ({
               : [],
           };
         })(),
+        completedPageTours:
+          data.completedPageTours && typeof data.completedPageTours === 'object'
+            ? { ...data.completedPageTours }
+            : {},
+        replayingPageTour: null,
         offlineReport: null,
         catchUp: null,
       });

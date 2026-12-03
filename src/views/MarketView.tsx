@@ -207,6 +207,7 @@ export const MarketView: React.FC = () => {
     <div style={{ padding: 11, height: '100%', display: 'flex', flexDirection: 'column', gap: 9, overflow: 'hidden' }}>
       {/* ==================== LIVE GALACTIC TRADE BULLETIN BANNER ==================== */}
       <div
+        data-tour="market-bulletin"
         className="baked-panel-gold"
         style={{
           padding: '8px 13px',
@@ -267,7 +268,7 @@ export const MarketView: React.FC = () => {
       </div>
 
       {/* ==================== 4-MODE GALACTIC ECONOMY NAVIGATION BAR ==================== */}
-      <div className="baked-panel" style={{ padding: '7px 9px', display: 'flex', flexWrap: 'wrap', gap: 6, flexShrink: 0 }}>
+      <div data-tour="market-tabs" className="baked-panel" style={{ padding: '7px 9px', display: 'flex', flexWrap: 'wrap', gap: 6, flexShrink: 0 }}>
         {(
           [
             {

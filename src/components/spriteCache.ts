@@ -129,11 +129,13 @@ export function getCrispShipComposite(params: {
   modules: Array<{ family: string; tier: number; img: HTMLImageElement }>;
   displayPx: number;
 }): HTMLCanvasElement {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const ss = dpr < 1.5 ? 2 : 1.25;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // Keep a crisp high-resolution composite (at least 384px, up to 1024px) so rotated 2D canvas
+  // draws NEVER suffer double-resampling blur on hull panel lines or mounted 3D weapons!
+  const ss = dpr < 1.5 ? 2.5 : 1.75;
   const target = Math.min(
     1024,
-    Math.max(64, Math.ceil((params.displayPx * dpr * ss) / SIZE_BUCKET) * SIZE_BUCKET)
+    Math.max(384, Math.ceil((params.displayPx * dpr * ss) / SIZE_BUCKET) * SIZE_BUCKET)
   );
   const modKey = params.modules.map((m) => `${m.family}:${m.tier}`).join(',');
   const key = `ship|t${params.hullTier}|${params.paintId}|${modKey}|${target}`;
@@ -194,8 +196,8 @@ export function getCrispShipComposite(params: {
     og.imageSmoothingEnabled = true;
     og.imageSmoothingQuality = 'high';
     og.drawImage(src, 0, 0, target, target);
-    if (target < fullSize * 0.85) {
-      sharpenAlphaSafe(out, 0.30);
+    if (target < fullSize * 0.92) {
+      sharpenAlphaSafe(out, 0.42);
     }
   }
 

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Home } from 'lucide-react';
+import { HelpCircle, Home } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { SKILL_MAP } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { getStoryOpsReadyBreakdown } from '../data/storyPhase2';
 import { MASTERY_WEB_NODE_MAP } from '../data/phase6Endgame';
+import { PAGE_TOUR_GUIDES } from '../data/pageTourGuides';
 import { NavBakedIcon, SkillIcon } from './SkillIcon';
 
 interface TopHeaderBarProps {
@@ -41,6 +42,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
   const setShowMasteryModal = useGameStore((s) => s.setShowMasteryModal);
+  const startPageTour = useGameStore((s) => s.startPageTour);
+  const hasPageTour = Boolean(PAGE_TOUR_GUIDES[activeView]);
   const story = useGameStore((s) => s.story);
   const stats = useGameStore((s) => s.stats);
   const equippedParts = useGameStore((s) => s.equippedParts);
@@ -139,7 +142,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          padding: '5px 9px',
+          padding: '5px 7px',
           background: active
             ? `linear-gradient(155deg, ${accent}38, rgba(10, 18, 34, 0.92))`
             : 'linear-gradient(155deg, rgba(16, 28, 50, 0.80), rgba(8, 14, 28, 0.88))',
@@ -282,7 +285,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
       </div>
 
       {/* Right Utility Controls — always visible, never clipped */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
         <button
           className="top-util-btn"
           onClick={() => setView('ascension')}
@@ -342,6 +345,16 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         <button className="top-util-btn" onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
           <NavBakedIcon id="settings" size={20} />
         </button>
+        {hasPageTour && (
+          <button
+            className="top-util-btn"
+            onClick={() => startPageTour(activeView)}
+            title="Replay Interactive Page Briefing for this Deck"
+            style={{ ...utilBtnStyle, borderColor: 'rgba(56, 189, 248, 0.40)', color: '#7dd3fc' }}
+          >
+            <HelpCircle size={16} />
+          </button>
+        )}
         {onOpenMainMenu && (
           <button
             className="top-util-btn"
@@ -375,13 +388,13 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
 const utilBtnStyle: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 5,
-  padding: '6px 9px',
-  borderRadius: 6,
-  background: 'rgba(22, 33, 54, 0.85)',
-  border: '1.5px solid rgba(148, 178, 214, 0.28)',
+  gap: 4,
+  padding: '5px 7px',
+  borderRadius: 5,
+  background: 'rgba(18, 28, 48, 0.88)',
+  border: '1px solid rgba(148, 197, 255, 0.22)',
   color: '#f8fafc',
-  fontSize: 13,
+  fontSize: 12.5,
   fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',

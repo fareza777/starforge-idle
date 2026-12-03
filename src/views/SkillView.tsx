@@ -186,7 +186,7 @@ export const SkillView: React.FC = () => {
       {/* ==================== TOP PANORAMIC HERO VIEWPORT (WIDESCREEN SPACE BRIDGE!) ==================== */}
       <section className="command-viewport-section">
         {/* Live Unboxed Widescreen Space Canvas */}
-        <div data-loot-source="skill-stage" style={{ position: 'relative', flex: 1, minHeight: 165, width: '100%' }}>
+        <div data-tour="skill-stage" data-loot-source="skill-stage" style={{ position: 'relative', flex: 1, minHeight: 165, width: '100%' }}>
           <SkillAnimationStage skillId={skill.id} />
 
           {/* Top-Left Subtle System Mission Briefing Badge */}
@@ -221,6 +221,7 @@ export const SkillView: React.FC = () => {
 
         {/* Sleek Bottom-Docked Bridge Telemetry Strip (100% Sync Cycle + Rank XP + Live Yields + Trigger) */}
         <div
+          data-tour="skill-telemetry"
           className="baked-panel"
           style={{
             padding: '8px 11px',
@@ -305,7 +306,7 @@ export const SkillView: React.FC = () => {
       </section>
 
       {/* ==================== BOTTOM TACTICAL OPERATIONS DECK (HORIZONTAL FLIGHT-DECK CONTRACTS!) ==================== */}
-      <section style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', paddingRight: 4 }}>
+      <section data-tour="skill-operations" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', paddingRight: 4 }}>
         {/* Filter & Mastery Header Row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -401,7 +402,7 @@ export const SkillView: React.FC = () => {
         )}
 
         {/* Parallel Automated Escort Drone Hangar & Fabrication Strip */}
-        <div className="baked-panel" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div data-tour="skill-drones" className="baked-panel" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#34d399', letterSpacing: '0.06em' }}>
               ESCORT DRONES ({escortDrones.length}/{ownedDroneCount} ACTIVE • {maxDroneSlots}/3 BAYS):

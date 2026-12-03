@@ -1,36 +1,37 @@
-@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
   --bg-void: #050912;
-  --hud-glass: linear-gradient(162deg, rgba(14, 24, 42, 0.78) 0%, rgba(7, 12, 23, 0.88) 100%);
-  --hud-glass-card: linear-gradient(165deg, rgba(16, 27, 48, 0.74) 0%, rgba(8, 14, 26, 0.88) 100%);
-  --hud-glass-gold: linear-gradient(162deg, rgba(32, 26, 18, 0.82) 0%, rgba(12, 11, 18, 0.90) 100%);
-  --hud-glass-danger: linear-gradient(162deg, rgba(38, 16, 24, 0.82) 0%, rgba(14, 9, 16, 0.90) 100%);
+  --hud-glass: linear-gradient(168deg, rgba(13, 22, 38, 0.86) 0%, rgba(7, 12, 22, 0.94) 100%);
+  --hud-glass-card: linear-gradient(168deg, rgba(16, 26, 44, 0.82) 0%, rgba(9, 15, 27, 0.92) 100%);
+  --hud-glass-gold: linear-gradient(168deg, rgba(28, 23, 15, 0.88) 0%, rgba(12, 11, 17, 0.95) 100%);
+  --hud-glass-danger: linear-gradient(168deg, rgba(34, 14, 21, 0.88) 0%, rgba(14, 9, 15, 0.95) 100%);
   --hud-carbon: repeating-linear-gradient(
     -45deg,
-    rgba(120, 195, 255, 0.018) 0px,
-    rgba(120, 195, 255, 0.018) 2px,
-    transparent 2px,
-    transparent 7px
+    rgba(148, 197, 255, 0.014) 0px,
+    rgba(148, 197, 255, 0.014) 1px,
+    transparent 1px,
+    transparent 8px
   );
-  --melvor-shell: rgba(8, 14, 26, 0.86);
-  --melvor-panel: rgba(11, 19, 34, 0.82);
-  --melvor-well: rgba(5, 10, 20, 0.74);
-  --melvor-border: rgba(56, 189, 248, 0.24);
-  --melvor-gold: #f0be4a;
+  --melvor-shell: rgba(8, 14, 26, 0.90);
+  --melvor-panel: rgba(11, 19, 34, 0.86);
+  --melvor-well: rgba(5, 10, 19, 0.78);
+  --melvor-border: rgba(148, 197, 255, 0.17);
+  --melvor-gold: #e8b84b;
   --melvor-emerald: #22b872;
   --melvor-crimson: #e03c4a;
   --melvor-teal: #1d7a8c;
-  --melvor-cyan: #32d2f2;
+  --melvor-cyan: #38bdf8;
   --melvor-amber: #f59e0b;
-  --text-primary: #f3f7ff;
-  --text-secondary: #cdd9ec;
-  --text-muted: #8ea3c2;
+  --text-primary: #f1f5fb;
+  --text-secondary: #c4d3e6;
+  --text-muted: #849bb8;
   --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Exo 2', 'Plus Jakarta Sans', sans-serif;
-  --chamfer-lg: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-  --chamfer-md: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
-  --chamfer-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --chamfer-lg: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  --chamfer-md: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --chamfer-sm: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
 }
 
 body.theme-light-command {
@@ -94,132 +95,126 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ==================== 2026 AAA SCI-FI AEROSPACE GLASS-CARBON + BLENDER 3D HUD ==================== */
+/* ==================== PRECISION AAA AEROSPACE ARCHITECTURE ==================== */
+.tabular-nums,
+.bottom-telemetry-bar,
+.combat-stat-chip,
+.top-nav-sub,
+.top-clock-pill {
+  font-variant-numeric: tabular-nums;
+}
+
 .baked-panel {
   position: relative;
   background-image: var(--hud-carbon), var(--hud-glass);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 7px solid transparent;
-  border-image-source: var(--gui-panel);
-  border-image-slice: 42;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-lg);
+  backdrop-filter: blur(14px) saturate(128%);
+  -webkit-backdrop-filter: blur(14px) saturate(128%);
+  border: 1px solid rgba(148, 197, 255, 0.18);
+  border-radius: 6px;
   box-shadow:
-    inset 0 1px 0 rgba(125, 228, 255, 0.24),
-    inset 0 -1px 0 rgba(56, 189, 248, 0.12);
-  filter: drop-shadow(0 12px 26px rgba(2, 6, 18, 0.62));
+    inset 0 1px 0 rgba(214, 236, 255, 0.13),
+    inset 0 -1px 0 rgba(4, 10, 22, 0.55),
+    0 10px 28px rgba(2, 6, 16, 0.52);
 }
 
 .baked-panel-gold {
   position: relative;
   background-image: var(--hud-carbon), var(--hud-glass-gold);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-  border: 7px solid transparent;
-  border-image-source: var(--gui-panel-gold);
-  border-image-slice: 42;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-lg);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(232, 184, 75, 0.34);
+  border-radius: 6px;
   box-shadow:
-    inset 0 1px 0 rgba(252, 211, 77, 0.34),
-    inset 0 -1px 0 rgba(245, 158, 11, 0.14);
-  filter: drop-shadow(0 12px 28px rgba(4, 4, 14, 0.68));
+    inset 0 1px 0 rgba(252, 220, 128, 0.22),
+    inset 0 -1px 0 rgba(10, 8, 4, 0.65),
+    0 10px 28px rgba(4, 4, 14, 0.56);
 }
 
 .baked-panel-danger {
   position: relative;
   background-image: var(--hud-carbon), var(--hud-glass-danger);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-  border: 7px solid transparent;
-  border-image-source: var(--gui-panel-danger);
-  border-image-slice: 42;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-lg);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(244, 63, 94, 0.36);
+  border-radius: 6px;
   box-shadow:
-    inset 0 1px 0 rgba(251, 113, 133, 0.36),
-    inset 0 -1px 0 rgba(225, 29, 72, 0.16);
-  filter: drop-shadow(0 12px 28px rgba(10, 2, 8, 0.68));
+    inset 0 1px 0 rgba(253, 164, 175, 0.22),
+    inset 0 -1px 0 rgba(12, 4, 8, 0.65),
+    0 10px 28px rgba(10, 2, 8, 0.56);
 }
 
 .baked-card {
   position: relative;
   background-image: var(--hud-carbon), var(--hud-glass-card);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  border: 6px solid transparent;
-  border-image-source: var(--gui-card);
-  border-image-slice: 36;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-md);
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid rgba(148, 197, 255, 0.15);
+  border-radius: 5px;
   box-shadow:
-    inset 0 1px 0 rgba(125, 224, 255, 0.18),
-    inset 0 0 24px rgba(14, 165, 233, 0.04);
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease;
+    inset 0 1px 0 rgba(214, 236, 255, 0.10),
+    0 4px 14px rgba(2, 6, 16, 0.34);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .baked-card::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 14%;
-  right: 14%;
+  left: 10%;
+  right: 10%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(56, 211, 248, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(148, 214, 255, 0.28), transparent);
   pointer-events: none;
 }
 
 .baked-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.38);
   box-shadow:
-    inset 0 1px 0 rgba(125, 234, 255, 0.42),
-    inset 0 0 28px rgba(56, 189, 248, 0.12);
-  filter: brightness(1.07) drop-shadow(0 10px 22px rgba(2, 12, 28, 0.65));
+    inset 0 1px 0 rgba(186, 230, 253, 0.20),
+    0 8px 20px rgba(2, 10, 24, 0.48);
 }
 
 .baked-card-active {
   background-image:
     var(--hud-carbon),
-    linear-gradient(162deg, rgba(12, 46, 42, 0.80) 0%, rgba(7, 19, 28, 0.90) 100%);
+    linear-gradient(166deg, rgba(11, 42, 39, 0.86) 0%, rgba(7, 19, 27, 0.94) 100%);
+  border-color: rgba(52, 211, 153, 0.62);
   box-shadow:
-    inset 0 0 0 1.5px rgba(52, 211, 153, 0.72),
-    inset 0 0 28px rgba(16, 185, 129, 0.16);
-  filter: drop-shadow(0 0 14px rgba(34, 211, 153, 0.28));
+    inset 0 1px 0 rgba(110, 231, 183, 0.28),
+    0 6px 20px rgba(6, 78, 59, 0.26);
 }
 
 .baked-card-active::before {
-  background: linear-gradient(90deg, transparent, rgba(74, 222, 128, 0.95), transparent);
-  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.78), transparent);
+  height: 1px;
 }
 
 .baked-header {
   position: relative;
-  background: linear-gradient(180deg, rgba(11, 20, 36, 0.92) 0%, rgba(6, 11, 22, 0.95) 100%);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  background: linear-gradient(180deg, rgba(9, 16, 30, 0.95) 0%, rgba(5, 10, 20, 0.97) 100%);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
   border-top: 2px solid var(--melvor-gold);
-  border-bottom: 1px solid rgba(56, 189, 248, 0.28);
-  box-shadow: 0 8px 24px rgba(2, 6, 16, 0.62);
+  border-bottom: 1px solid rgba(148, 197, 255, 0.16);
+  box-shadow: 0 6px 22px rgba(2, 6, 16, 0.56);
 }
 
 .baked-slot {
-  background: rgba(6, 12, 24, 0.78);
-  border: 5px solid transparent;
-  border-image-source: var(--gui-slot);
-  border-image-slice: 28;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-sm);
+  background: rgba(6, 12, 22, 0.84);
+  border: 1px solid rgba(148, 197, 255, 0.20);
+  border-radius: 5px;
+  box-shadow: inset 0 2px 6px rgba(2, 6, 16, 0.55);
 }
 
 .melvor-well {
   background: var(--melvor-well);
-  border: 1px solid rgba(56, 189, 248, 0.20);
-  border-radius: 5px;
-  box-shadow: inset 0 2px 8px rgba(2, 6, 16, 0.55);
+  border: 1px solid rgba(148, 197, 255, 0.14);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 6px rgba(2, 6, 16, 0.45);
 }
 
-/* Tactile Chamfered Aerospace Buttons with Blender-Baked 3D Bevels + Energy Sweep */
+/* Precision Machined Tactical Buttons (Restrained AAA Studio Finish) */
 .baked-btn {
   position: relative;
   display: inline-flex;
@@ -227,30 +222,30 @@ html, body, #root {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  color: #ffffff;
+  color: #f4f8ff;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  padding: 6px 13px;
-  background: transparent;
-  border: 5px solid transparent;
-  border-image-slice: 18 32 fill;
-  border-image-repeat: stretch;
-  clip-path: var(--chamfer-sm);
+  padding: 7px 13px;
+  background: linear-gradient(180deg, rgba(24, 38, 64, 0.94) 0%, rgba(13, 23, 42, 0.96) 100%);
+  border: 1px solid rgba(148, 197, 255, 0.24);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(214, 236, 255, 0.14),
+    0 2px 6px rgba(2, 6, 16, 0.35);
   overflow: hidden;
-  transition: transform 0.12s ease, filter 0.15s ease;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
 }
 
 .baked-btn::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.10) 50%, transparent 70%);
   transform: translateX(-130%);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 
@@ -259,30 +254,180 @@ html, body, #root {
 }
 
 .baked-btn-primary {
-  border-image-source: var(--gui-btn-primary);
+  background: linear-gradient(180deg, rgba(16, 74, 112, 0.92) 0%, rgba(10, 42, 72, 0.96) 100%);
+  border-color: rgba(56, 189, 248, 0.46);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.22),
+    0 2px 8px rgba(2, 14, 30, 0.40);
 }
 
 .baked-btn-danger {
-  border-image-source: var(--gui-btn-danger);
+  background: linear-gradient(180deg, rgba(136, 24, 48, 0.92) 0%, rgba(76, 14, 28, 0.96) 100%);
+  border-color: rgba(251, 113, 133, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 205, 211, 0.20),
+    0 2px 8px rgba(28, 4, 12, 0.42);
 }
 
 .baked-btn-gold {
-  border-image-source: var(--gui-btn-gold);
+  background: linear-gradient(180deg, rgba(168, 116, 24, 0.94) 0%, rgba(108, 70, 14, 0.97) 100%);
+  border-color: rgba(246, 196, 69, 0.56);
+  color: #fffbeb;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.28),
+    0 2px 10px rgba(42, 24, 4, 0.44);
 }
 
 .baked-btn:hover:not(:disabled) {
-  filter: brightness(1.16) drop-shadow(0 4px 12px rgba(34, 211, 238, 0.24));
+  border-color: rgba(186, 230, 253, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(2, 12, 28, 0.50);
   transform: translateY(-1px);
 }
 
+.baked-btn-gold:hover:not(:disabled) {
+  border-color: #fde047;
+}
+
+.baked-btn-danger:hover:not(:disabled) {
+  border-color: #fda4af;
+}
+
 .baked-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
 }
 
 .baked-btn:disabled {
-  opacity: 0.44;
+  opacity: 0.40;
   cursor: not-allowed;
-  filter: grayscale(0.75);
+  filter: grayscale(0.55);
+}
+
+/* ==================== AAA STEAM MAIN MENU RAIL ==================== */
+.aaa-menu-primary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer;
+  background: linear-gradient(155deg, rgba(36, 28, 15, 0.90) 0%, rgba(12, 16, 28, 0.94) 100%);
+  border: 1px solid rgba(232, 184, 75, 0.44);
+  border-left: 3px solid #e8b84b;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.16),
+    0 8px 24px rgba(2, 6, 16, 0.55);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.aaa-menu-primary:hover {
+  transform: translateX(4px);
+  border-color: rgba(246, 196, 69, 0.82);
+  background: linear-gradient(155deg, rgba(52, 39, 18, 0.94) 0%, rgba(16, 22, 38, 0.96) 100%);
+}
+
+.aaa-menu-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(148, 197, 255, 0.10);
+  color: #dbe7f5;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: padding-left 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.aaa-menu-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  background: #38bdf8;
+  transform: scaleY(0);
+  transition: transform 0.16s ease;
+}
+
+.aaa-menu-item:hover {
+  padding-left: 20px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, transparent 100%);
+  color: #ffffff;
+}
+
+.aaa-menu-item:hover::before {
+  transform: scaleY(1);
+}
+
+.aaa-menu-item.aaa-menu-danger {
+  color: #fda4af;
+}
+
+.aaa-menu-item.aaa-menu-danger::before {
+  background: #f43f5e;
+}
+
+.aaa-menu-item.aaa-menu-danger:hover {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.14) 0%, transparent 100%);
+  color: #ffe4e6;
+}
+
+.aaa-menu-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.aaa-menu-meta {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #6c84a6;
+}
+
+.aaa-menu-item:hover .aaa-menu-meta {
+  color: #93c5fd;
+}
+
+/* ==================== PER-PAGE INTERACTIVE SPOTLIGHT TOUR ==================== */
+@keyframes spotlightReticlePulse {
+  0%, 100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.page-spotlight-card {
+  background: linear-gradient(166deg, rgba(13, 22, 39, 0.97) 0%, rgba(6, 11, 22, 0.99) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-top: 2px solid #38bdf8;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.18),
+    0 22px 54px rgba(2, 6, 16, 0.84);
+  color: #f1f5fb;
+}
+
+body.theme-light-command .page-spotlight-card {
+  background: linear-gradient(168deg, #ffffff 0%, #f1f6fc 100%) !important;
+  border: 1px solid rgba(14, 116, 144, 0.38) !important;
+  border-top: 2px solid #0284c7 !important;
+  color: #0c1829 !important;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28) !important;
 }
 
 /* Blender-baked Sci-Fi Progress Bar Bezel */

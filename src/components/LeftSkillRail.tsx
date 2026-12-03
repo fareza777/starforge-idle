@@ -56,6 +56,7 @@ export const LeftSkillRail: React.FC = () => {
 
   return (
     <aside
+      data-tour="skill-deck-rail"
       className="ship-deck-rail"
       style={{
         width: 238,

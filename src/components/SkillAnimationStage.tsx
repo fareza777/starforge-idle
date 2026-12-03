@@ -307,7 +307,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     let cssW = 1;
     let cssH = 1;
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       const rect = canvas.getBoundingClientRect();
       cssW = Math.max(1, rect.width);
       cssH = Math.max(1, rect.height);
@@ -435,9 +435,9 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       bountyWarpIn = Math.max(0, bountyWarpIn - dt);
 
       const hullMetrics = HULL_SPRITE_METRICS[st.ship.hullTier] ?? HULL_SPRITE_METRICS[1];
-      // Balanced sleek ship length (~84–96px at T1, growing smoothly up to ~115–128px at T10)
-      const targetShipLen = Math.min(h * 0.44, w * 0.145, 128) * (0.76 + (Math.min(10, st.ship.hullTier) - 1) * 0.027);
-      const shipSize = targetShipLen / hullMetrics.spanY;
+      // Heroic razor-sharp ship presence (~102–118px at T1, growing smoothly up to ~138–154px at T10)
+      const targetShipLen = Math.min(h * 0.66, w * 0.21, 154) * (0.84 + (Math.min(10, st.ship.hullTier) - 1) * 0.018);
+      const shipSize = Math.round(targetShipLen / hullMetrics.spanY);
       const noseX = shipBaseX + shipSize * (hullMetrics.nose - 0.015);
       const noseY = shipBaseY;
 
@@ -1117,7 +1117,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         const hullImg = loadImg(hullDef.asset);
 
         ctx.save();
-        ctx.translate(shipBaseX, shipBaseY);
+        ctx.translate(Math.round(shipBaseX), Math.round(shipBaseY));
         ctx.rotate(Math.PI / 2 + shipPitch);
 
         // Sleek nozzle-aligned ion afterburner thruster plumes

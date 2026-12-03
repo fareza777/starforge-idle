@@ -138,7 +138,7 @@ export const ShipyardView: React.FC = () => {
         </div>
 
         {/* Live Interactive Three.js 3D Flagship Drydock */}
-        <div style={{ flex: 1, minHeight: 220, borderRadius: 8, background: 'radial-gradient(circle at 50% 45%, rgba(17, 32, 54, 0.78), rgba(5, 8, 15, 0.94))', border: '1px solid rgba(56,189,248,0.22)' }}>
+        <div data-tour="shipyard-viewport" style={{ flex: 1, minHeight: 220, borderRadius: 6, background: 'radial-gradient(circle at 50% 45%, rgba(17, 32, 54, 0.78), rgba(5, 8, 15, 0.94))', border: '1px solid rgba(148,197,255,0.20)' }}>
           <Hangar3DViewer
             hullTier={ship.hullTier}
             visualTiers={visualTiers}
@@ -149,7 +149,7 @@ export const ShipyardView: React.FC = () => {
         </div>
 
         {/* 3 Loadout Presets Bar */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        <div data-tour="shipyard-presets" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
           {loadoutPresets.map((pr, idx) => (
             <div key={pr.id} className="melvor-well" style={{ padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800, color: '#ffffff' }}>
@@ -178,7 +178,7 @@ export const ShipyardView: React.FC = () => {
         </div>
 
         {/* Active Modular Set Synergies Strip */}
-        <div className="melvor-well" style={{ padding: '7px 10px' }}>
+        <div data-tour="shipyard-synergies" className="melvor-well" style={{ padding: '7px 10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
             <span className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#7dd3fc', display: 'flex', alignItems: 'center', gap: 5 }}>
               <Zap size={13} color="#f6c445" /> MODULAR SET SYNERGIES ({activeSynergies.length}/{MODULAR_SYNERGIES.length} ACTIVE)
@@ -214,7 +214,7 @@ export const ShipyardView: React.FC = () => {
       {/* ==================== RIGHT: 4-TAB RPG SHIP BUILDER, FORGE, HULLS & TUNING ==================== */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, minHeight: 0, overflow: 'hidden' }}>
         {/* Builder Mode Tabs (Responsive Wrap for all 8 Deep Ship Engineering Bays) */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, flexShrink: 0 }}>
+        <div data-tour="shipyard-tabs" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, flexShrink: 0 }}>
           {(
             [
               ['armory', `Equip (${Object.keys(equippedParts).length}/14)`, Layers],

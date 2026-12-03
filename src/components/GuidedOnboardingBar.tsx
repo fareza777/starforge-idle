@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -7,10 +7,9 @@ import {
   ChevronUp,
   Coins,
   Compass,
-  Eye,
-  EyeOff,
   Flame,
   Hammer,
+  HelpCircle,
   Map,
   Pickaxe,
   Rocket,
@@ -19,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
+import { SKILL_MAP } from '../data/skills';
 import { sfxEngine } from '../audio/sfxEngine';
 import { GuidedOnboardingStepId } from '../types/game';
 
@@ -51,14 +51,88 @@ interface OnboardingStageMeta {
 export const GuidedOnboardingBar: React.FC = () => {
   const guided = useGameStore((s) => s.guidedOnboarding);
   const dismiss = useGameStore((s) => s.dismissGuidedOnboarding);
-  const toggleSpotlight = useGameStore((s) => s.toggleOnboardingSpotlight);
+  const startPageTour = useGameStore((s) => s.startPageTour);
   const completeGuidedStep = useGameStore((s) => s.completeGuidedStep);
   const selectSkill = useGameStore((s) => s.selectSkill);
+  const startSkillAction = useGameStore((s) => s.startSkillAction);
+  const startCombat = useGameStore((s) => s.startCombat);
   const setView = useGameStore((s) => s.setView);
   const activeView = useGameStore((s) => s.activeView);
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeStoryId = useGameStore((s) => s.story.activeStoryId);
+  const activeSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
+  const hasActiveCombat = useGameStore((s) => Boolean(s.activeCombat));
+  const miningXp = useGameStore((s) => s.skills.asteroid_mining?.xp ?? 0);
+  const miningLv = useGameStore((s) => s.skills.asteroid_mining?.level ?? 1);
+  const refiningXp = useGameStore((s) => s.skills.ore_refining?.xp ?? 0);
+  const refiningLv = useGameStore((s) => s.skills.ore_refining?.level ?? 1);
+  const hasMiningDrone = useGameStore((s) => s.escortDrones.some((d) => d.skillId === 'asteroid_mining'));
+  const hasRefiningDrone = useGameStore((s) => s.escortDrones.some((d) => d.skillId === 'ore_refining'));
+  const equippedCount = useGameStore((s) => Object.keys(s.equippedParts).length);
+  const hasEnhancedOrMod = useGameStore(
+    (s) =>
+      s.ownedParts.some((p) => (p.enhanceLevel ?? 0) > 0) ||
+      Object.values(s.ship.modules).some((lv) => lv > 0) ||
+      s.ownedParts.length > 4 ||
+      s.ship.hullTier > 1
+  );
+  const totalEnemiesDefeated = useGameStore(
+    (s) => s.stats.totalEnemiesDefeated + Object.values(s.enemyKillCounts).reduce((a, b) => a + b, 0)
+  );
   const [manualOpen, setManualOpen] = useState(false);
+
+  // Auto-sync Academy checklist with real player actions & state so stages 1–8 NEVER get stuck!
+  useEffect(() => {
+    if (!guided.active || !guided.storyOpeningDone) return;
+    if (!guided.miningDone && (activeSkillId === 'asteroid_mining' || miningXp > 0 || miningLv > 1 || hasMiningDrone)) {
+      completeGuidedStep('mining');
+    }
+    if (!guided.refiningDone && (activeSkillId === 'ore_refining' || refiningXp > 0 || refiningLv > 1 || hasRefiningDrone)) {
+      completeGuidedStep('refining');
+    }
+    if (!guided.equipDone && (equippedCount >= 1 && (activeView === 'shipyard' || equippedCount >= 3 || hasEnhancedOrMod))) {
+      completeGuidedStep('equip');
+    }
+    if (!guided.forgeDone && (hasEnhancedOrMod || (activeView === 'shipyard' && guided.equipDone))) {
+      completeGuidedStep('forge');
+    }
+    if (!guided.combatDone && (totalEnemiesDefeated > 0 || hasActiveCombat || activeView === 'combat')) {
+      completeGuidedStep('combat');
+    }
+    if (!guided.marketDone && (activeView === 'market' || activeView === 'cargo')) {
+      completeGuidedStep('market');
+    }
+    if (!guided.starmapDone && activeView === 'starmap') {
+      completeGuidedStep('starmap');
+    }
+    if (!guided.missionsDone && activeView === 'missions') {
+      completeGuidedStep('missions');
+    }
+  }, [
+    guided.active,
+    guided.storyOpeningDone,
+    guided.miningDone,
+    guided.refiningDone,
+    guided.equipDone,
+    guided.forgeDone,
+    guided.combatDone,
+    guided.marketDone,
+    guided.starmapDone,
+    guided.missionsDone,
+    activeSkillId,
+    miningXp,
+    miningLv,
+    refiningXp,
+    refiningLv,
+    hasMiningDrone,
+    hasRefiningDrone,
+    equippedCount,
+    hasEnhancedOrMod,
+    totalEnemiesDefeated,
+    hasActiveCombat,
+    activeView,
+    completeGuidedStep,
+  ]);
 
   if (!guided.active || !guided.storyOpeningDone || activeStoryId) return null;
 
@@ -71,12 +145,17 @@ export const GuidedOnboardingBar: React.FC = () => {
       instruction: 'Start any Asteroid Mining operation on the Extraction Bay deck to harvest raw Ferrite Ore and begin gaining Discipline XP & Mastery.',
       deepTip: 'All 50 ship disciplines are grouped into 5 Decks (TAC / EXT / FAB / SCI / OPS) on the left rail. Operations run continuously—even while offline!',
       reward: '+30 CR & +8 Ore',
-      ctaLabel: activeView === 'skill' && selectedSkillId === 'asteroid_mining' ? 'Mining Active' : 'Open Mining',
+      ctaLabel: activeView === 'skill' && selectedSkillId === 'asteroid_mining' ? 'Start Mining' : 'Open Mining',
       icon: Pickaxe,
       done: guided.miningDone,
       onGo: () => {
         sfxEngine.playClick();
-        selectSkill('asteroid_mining');
+        if (activeView === 'skill' && selectedSkillId === 'asteroid_mining' && !guided.miningDone) {
+          const firstAct = SKILL_MAP.asteroid_mining?.actions[0];
+          if (firstAct) startSkillAction('asteroid_mining', firstAct.id);
+        } else {
+          selectSkill('asteroid_mining');
+        }
       },
     },
     {
@@ -87,12 +166,17 @@ export const GuidedOnboardingBar: React.FC = () => {
       instruction: 'Switch to Ore Refining (FAB Deck) and smelt raw Ferrite Ore into refined Ferrite Plates used for ship construction and upgrades.',
       deepTip: 'Extraction feeds Fabrication! Refined alloys unlock blueprint crafting, part enhancement (+1 to +10), and Hull Tier evolutions (T1 → T10).',
       reward: '+40 CR & +4 Plates',
-      ctaLabel: activeView === 'skill' && selectedSkillId === 'ore_refining' ? 'Refining Active' : 'Open Ore Refining',
+      ctaLabel: activeView === 'skill' && selectedSkillId === 'ore_refining' ? 'Start Refining' : 'Open Ore Refining',
       icon: Flame,
       done: guided.refiningDone,
       onGo: () => {
         sfxEngine.playClick();
-        selectSkill('ore_refining');
+        if (activeView === 'skill' && selectedSkillId === 'ore_refining' && !guided.refiningDone) {
+          const firstAct = SKILL_MAP.ore_refining?.actions[0];
+          if (firstAct) startSkillAction('ore_refining', firstAct.id);
+        } else {
+          selectSkill('ore_refining');
+        }
       },
     },
     {
@@ -135,12 +219,16 @@ export const GuidedOnboardingBar: React.FC = () => {
       instruction: 'Deploy to Sector 01 Combat and click Fight on the first hostile patrol. Match weapon styles to enemy weaknesses and use Overdrive / Shield Surge!',
       deepTip: 'Auto-Repair triggers automatically when hull HP dips below your threshold. Watch for orange Boss Siege telegraphs—switch to Defensive Stance or Shield Surge to parry!',
       reward: '+55 CR & +8 Patch Gel',
-      ctaLabel: activeView === 'combat' ? 'In Combat' : 'Open Combat',
+      ctaLabel: activeView === 'combat' ? 'Engage S01 Hostile' : 'Open Combat',
       icon: Swords,
       done: guided.combatDone,
       onGo: () => {
         sfxEngine.playClick();
-        setView('combat');
+        if (activeView === 'combat' && !guided.combatDone) {
+          startCombat('s1_e1');
+        } else {
+          setView('combat');
+        }
       },
     },
     {
@@ -248,16 +336,16 @@ export const GuidedOnboardingBar: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-          {!allDone && (
-            <button
-              onClick={toggleSpotlight}
-              className="guided-ctrl-btn"
-              title={guided.spotlightMinimized ? 'Show Spotlight Highlight' : 'Minimize Spotlight Overlay'}
-            >
-              {guided.spotlightMinimized ? <Eye size={12} /> : <EyeOff size={12} />}
-              {guided.spotlightMinimized ? 'Show Spotlight' : 'Hide Spotlight'}
-            </button>
-          )}
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              startPageTour(activeView);
+            }}
+            className="guided-ctrl-btn"
+            title="Open Interactive Page Spotlight Briefing for current deck"
+          >
+            <HelpCircle size={12} /> Page Briefing
+          </button>
           <button
             onClick={() => {
               sfxEngine.playClick();

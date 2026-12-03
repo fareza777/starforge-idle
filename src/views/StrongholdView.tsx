@@ -89,6 +89,7 @@ export const StrongholdView: React.FC = () => {
     >
       {/* ==================== TOP PLANETARY WORLD SELECTOR BAR ==================== */}
       <div
+        data-tour="stronghold-worlds"
         className="baked-panel stronghold-world-bar"
         style={{
           padding: '7px 10px',
@@ -160,6 +161,7 @@ export const StrongholdView: React.FC = () => {
       {!colony.landed ? (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
           <div
+            data-tour="stronghold-drop"
             className="baked-panel stronghold-drop-card"
             style={{
               maxWidth: 660,
@@ -304,6 +306,7 @@ export const StrongholdView: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
             {/* Compact Colony KPI Strip */}
             <div
+              data-tour="stronghold-kpi"
               className="baked-panel stronghold-kpi-bar"
               style={{
                 padding: '6px 10px',
@@ -343,6 +346,7 @@ export const StrongholdView: React.FC = () => {
 
             {/* Interactive 3D Isometric Blender Hex Canvas */}
             <div
+              data-tour="stronghold-hex"
               className="baked-panel"
               style={{
                 flex: 1,
@@ -486,6 +490,7 @@ export const StrongholdView: React.FC = () => {
 
           {/* ==================== RIGHT: SELECTED HEX INSPECTOR & 3D ARCHITECTURAL BUILDER ==================== */}
           <div
+            data-tour="stronghold-inspector"
             className="baked-panel stronghold-inspector"
             style={{
               padding: 12,

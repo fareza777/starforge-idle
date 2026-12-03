@@ -1,5 +1,19 @@
 export type SkillCategory = 'combat' | 'extraction' | 'fabrication' | 'science' | 'operations';
 
+export type ActiveView =
+  | 'starmap'
+  | 'skill'
+  | 'combat'
+  | 'shipyard'
+  | 'stronghold'
+  | 'cargo'
+  | 'market'
+  | 'missions'
+  | 'achievements'
+  | 'codex'
+  | 'ascension'
+  | 'settings';
+
 export type SceneAnimKind =
   | 'combat_fire'
   | 'mining_laser'

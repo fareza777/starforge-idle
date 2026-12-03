@@ -37,7 +37,7 @@ export const CodexView: React.FC = () => {
 
   return (
     <div style={{ padding: 14, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="baked-panel-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+      <div data-tour="codex-header" className="baked-panel-gold" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <div className="font-display" style={{ fontSize: 20, fontWeight: 800, color: '#f6c445', display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookOpen size={20} /> GALACTIC 3D CODEX &amp; MUSEUM
@@ -53,7 +53,7 @@ export const CodexView: React.FC = () => {
       </div>
 
       {/* Category Switcher */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div data-tour="codex-tabs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {(
           [
             ['bosses', `25 Sector Bosses (${bossesDefeated}/25)`],

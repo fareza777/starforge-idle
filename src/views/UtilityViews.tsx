@@ -70,7 +70,7 @@ export const CargoView: React.FC = () => {
   return (
     <div style={{ padding: 12, height: '100%', display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}>
       {/* Compact Top Summary & Filter Bar */}
-      <div className="baked-panel" style={{ padding: '9px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', flexShrink: 0 }}>
+      <div data-tour="cargo-header" className="baked-panel" style={{ padding: '9px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <span className="font-display" style={{ fontSize: 17, fontWeight: 600, color: '#34d399', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
             <Package size={17} /> CARGO HOLD
@@ -134,7 +134,7 @@ export const CargoView: React.FC = () => {
       {/* Main Split: Compact Visual Tile Grid + Focused Item Action Dock */}
       <div className="cargo-split-grid">
         {/* LEFT: Compact Scannable Item Grid */}
-        <div className="baked-panel" style={{ padding: 11, overflowY: 'auto', minHeight: 0 }}>
+        <div data-tour="cargo-grid" className="baked-panel" style={{ padding: 11, overflowY: 'auto', minHeight: 0 }}>
           {filtered.length === 0 ? (
             <div style={{ padding: 36, color: '#94a3b8', textAlign: 'center', fontSize: 13.5 }}>
               No resources in this category yet. Mine asteroids, refine alloys, or defeat sector hostiles!
@@ -550,6 +550,7 @@ export const SettingsView: React.FC = () => {
   const importSave = useGameStore((s) => s.importSave);
   const resetSave = useGameStore((s) => s.resetSave);
   const replayGuidedOnboarding = useGameStore((s) => s.replayGuidedOnboarding);
+  const resetAllPageTours = useGameStore((s) => s.resetAllPageTours);
   const [importText, setImportText] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -607,25 +608,28 @@ export const SettingsView: React.FC = () => {
           <div className="melvor-well" style={{ padding: 12, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div>
               <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: 'var(--melvor-gold)' }}>
-                STARWRIGHT ACADEMY (8-STAGE GUIDE)
+                INTERACTIVE PAGE BRIEFINGS (ALL 10 DECKS)
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Replay the full interactive spotlight tour covering Mining, Refining, 3D Ship Builder, Forge, Combat, Market, Star-Map &amp; Story.
+                Reset all per-page spotlight walkthroughs so every deck opens with its full detailed interactive briefing again.
               </div>
             </div>
             <button
               className="baked-btn baked-btn-gold"
               style={{ padding: '6px 12px', fontSize: 11.5, flexShrink: 0 }}
-              onClick={replayGuidedOnboarding}
+              onClick={() => {
+                replayGuidedOnboarding();
+                resetAllPageTours();
+              }}
             >
-              Replay Guide
+              Reset Briefings
             </button>
           </div>
 
           <div className="melvor-well" style={{ padding: 12, borderRadius: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
             <strong style={{ color: 'var(--melvor-gold)' }}>ABOUT STARWRIGHT</strong>
             <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-              Developed by <strong>F7 Developer</strong>. Command an independent modular flagship across twenty-five frontier sectors, master fifty galactic disciplines, engineer ten evolving starship classes with fourteen customizable hardpoints, complete thirty story and faction operations, and continue fleet operations seamlessly while offline.
+              Command an independent modular flagship across twenty-five frontier sectors and the infinite Deep-Void. Master fifty galactic disciplines, engineer ten evolving starship classes with fourteen customizable hardpoints, build planetary strongholds and orbital megastructures, and continue fleet operations seamlessly while offline.
             </p>
           </div>
         </div>

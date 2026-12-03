@@ -132,7 +132,7 @@ export const CombatView: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 10, gap: 9, overflow: 'hidden' }}>
       {/* ==================== TOP DUAL MIRRORED COMBATANT TELEMETRY CARDS ==================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, flexShrink: 0 }}>
+      <div data-tour="combat-telemetry" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, flexShrink: 0 }}>
         {/* Left: Flagship Telemetry */}
         <div className="baked-panel" style={{ padding: '9px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
@@ -364,7 +364,7 @@ export const CombatView: React.FC = () => {
       {/* ==================== MIDDLE: LEFT SECTOR ROSTER + CENTER ARENA + RIGHT TACTICAL CONSOLE ==================== */}
       <div className="combat-mid-grid">
         {/* Left Panel: Unlocked Sectors & Progressive Hostile Roster / Boss Gauntlet */}
-        <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
+        <div data-tour="combat-roster" className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
           <div style={{ display: 'flex', gap: 4 }}>
             <button
               className={`combat-toggle-btn ${rosterTab === 'sectors' ? 'active-cyan' : ''}`}
@@ -607,7 +607,7 @@ export const CombatView: React.FC = () => {
         </div>
 
         {/* Center: Unboxed Kinetic 60FPS Space Battle Arena + Clamped Tactical Alert Overlays */}
-        <div className="combat-arena-cell">
+        <div data-tour="combat-arena" className="combat-arena-cell">
           <CombatArenaCanvas />
 
           {/* Top-Center Non-Overflowing Overlay Stack (Respawn / Siege Strike Parry / Stunned) */}
@@ -766,7 +766,7 @@ export const CombatView: React.FC = () => {
                   <div style={{ fontSize: 11.5, color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 420 }}>
                     {activeEnemy.isRival && activeEnemy.rivalTaunt
                       ? `“${activeEnemy.rivalTaunt}”`
-                      : `Weakness: ${weakness?.toUpperCase()} — Match weapon style for +25% damage!`}
+                      : `Weakness: ${weakness?.toUpperCase()} — Match weapon style for +30% damage (mismatch deflected -16%)!`}
                   </div>
                 </div>
               </div>
@@ -939,14 +939,14 @@ export const CombatView: React.FC = () => {
         </div>
 
         {/* Right Panel: Tactical Loadout, Directives, Bounty Contract & Target Intel */}
-        <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 9, overflowY: 'auto' }}>
+        <div data-tour="combat-tactics" className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 9, overflowY: 'auto' }}>
           {/* Weapon Style & Stance */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="combat-section-label">
               <span>WEAPON STYLE</span>
               {weakness && (
                 <span style={{ color: combatStyle === weakness ? '#4ade80' : '#fdba74', fontSize: 10.5 }}>
-                  {combatStyle === weakness ? '✓ +25% MATCH' : `WEAK: ${weakness.toUpperCase()}`}
+                  {combatStyle === weakness ? 'MATCH +30%' : `WEAK: ${weakness.toUpperCase()}`}
                 </span>
               )}
             </div>
@@ -1225,6 +1225,7 @@ export const CombatView: React.FC = () => {
 
       {/* ==================== BOTTOM COMBAT COMMAND DECK ==================== */}
       <div
+        data-tour="combat-controls"
         className="baked-panel"
         style={{
           padding: '7px 12px',

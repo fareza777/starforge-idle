@@ -442,6 +442,7 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
     <div className="endgame-hub" style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '10px 12px', gap: 10, overflow: 'hidden' }}>
       {/* ==================== TOP COMMAND IDENTITY & RESOURCE STRIP ==================== */}
       <div
+        data-tour="endgame-identity"
         className="baked-panel"
         style={{
           padding: '8px 12px',
@@ -504,7 +505,7 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
       </div>
 
       {/* ==================== 6-TAB ENDGAME NAVIGATION BAR ==================== */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flexShrink: 0 }}>
+      <div data-tour="endgame-tabs" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flexShrink: 0 }}>
         {tabs.map((t) => {
           const active = tab === t.id;
           return (
@@ -554,12 +555,12 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
       </div>
 
       {/* ==================== ACTIVE TAB CONTENT ==================== */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: 2, paddingBottom: 46 }}>
+      <div data-tour="endgame-stage" style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: 2, paddingBottom: 46 }}>
         {/* ---------- TAB 1: 3D ORBITAL MEGASTRUCTURES ---------- */}
         {tab === 'megastructures' && (
           <div style={{ display: 'grid', gridTemplateColumns: '1.08fr 1fr', gap: 12, alignItems: 'start' }}>
             {/* Left: 3D Animated Orbital Stage + Fleet Aggregate Bonuses */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div data-tour="endgame-stage-hero" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <MegastructureStageCanvas
                 asset={selectedMega.asset}
                 title={selectedMega.name.toUpperCase()}
