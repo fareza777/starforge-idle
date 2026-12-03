@@ -1532,3 +1532,15 @@ body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-b
 body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(248, 113, 113)"] {
   color: #be123c !important;
 }
+
+/* Phase 5 Stronghold Light Command polish */
+body.theme-light-command .stronghold-world-bar button:not(.baked-btn) {
+  background: rgba(241, 246, 253, 0.96) !important;
+  color: #0c1829 !important;
+}
+body.theme-light-command .stronghold-world-bar button:not(.baked-btn) span {
+  color: #0c1829 !important;
+}
+body.theme-light-command .stronghold-inspector .melvor-well {
+  background: rgba(235, 243, 253, 0.92) !important;
+}

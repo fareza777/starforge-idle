@@ -100,7 +100,7 @@ export const BottomTelemetryBar: React.FC = () => {
         style={{
           position: 'fixed',
           left: '50%',
-          bottom: hasRareBanner ? 156 : activeView === 'combat' ? 116 : 54,
+          bottom: hasRareBanner ? 156 : activeView === 'combat' ? 116 : activeView === 'stronghold' ? 136 : 54,
           transform: 'translateX(-50%)',
           display: 'flex',
           flexDirection: 'column',

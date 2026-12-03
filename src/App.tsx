@@ -21,6 +21,7 @@ import { SkillView } from './views/SkillView';
 import { StarMapView } from './views/StarMapView';
 import { CombatView } from './views/CombatView';
 import { ShipyardView } from './views/ShipyardView';
+import { StrongholdView } from './views/StrongholdView';
 import { QuestsView } from './views/QuestsView';
 import { MarketView } from './views/MarketView';
 import { AscensionView, CodexView } from './views/CodexAndAscensionViews';
@@ -200,6 +201,7 @@ export function App() {
           {activeView === 'skill' && <SkillView />}
           {activeView === 'combat' && <CombatView />}
           {activeView === 'shipyard' && <ShipyardView />}
+          {activeView === 'stronghold' && <StrongholdView />}
           {activeView === 'missions' && <QuestsView />}
           {activeView === 'cargo' && <CargoView />}
           {activeView === 'market' && <MarketView />}

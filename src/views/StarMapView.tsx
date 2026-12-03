@@ -7,6 +7,7 @@ import { useGameStore } from '../store/useGameStore';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { PART_BLUEPRINT_MAP, RARITY_META } from '../data/shipParts';
+import { STRONGHOLD_PLANETS } from '../data/phase5Stronghold';
 import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
 
 // 3 Spacious Galactic Regions spanning ALL 25 Sectors (S01 -> S25) so every 3D Blender planet shines big & clear!
@@ -1184,6 +1185,23 @@ export const StarMapView: React.FC = () => {
                   <Pickaxe size={13} /> Extract
                 </button>
               </div>
+              {(() => {
+                const shPlanet = STRONGHOLD_PLANETS.find((p) => p.sectorId === inspectedSector.id);
+                if (!shPlanet) return null;
+                const landed = Boolean(useGameStore.getState().stronghold.colonies[shPlanet.id]?.landed);
+                return (
+                  <button
+                    className="baked-btn baked-btn-gold"
+                    style={{ width: '100%', padding: '7px 10px', fontSize: 12.5 }}
+                    onClick={() => {
+                      useGameStore.getState().selectStrongholdPlanet(shPlanet.id);
+                      setView('stronghold');
+                    }}
+                  >
+                    <Sparkles size={13} /> {landed ? `Open Stronghold: ${shPlanet.name.split(' ')[0]}` : `Orbital Drop: ${shPlanet.name.split(' ')[0]}`}
+                  </button>
+                );
+              })()}
             </>
           ) : (
             <div

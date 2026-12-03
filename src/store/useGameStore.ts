@@ -31,10 +31,24 @@ import {
   StartingDoctrineId,
   StasisVaultChoice,
   StoryState,
+  StrongholdBuildingKind,
+  StrongholdSystemState,
   SubComponentSelection,
   TelemetryEntry,
   ThemeMode,
 } from '../types/game';
+import {
+  canScoutTile,
+  computeStrongholdStats,
+  createInitialPlanetStronghold,
+  createInitialStrongholdState,
+  getStrongholdBuildingCost,
+  isPlanetUnlockedForLanding,
+  STRONGHOLD_BUILDING_MAP,
+  STRONGHOLD_PLANET_MAP,
+  STRONGHOLD_PLANETS,
+} from '../data/phase5Stronghold';
+import { createSiegeWave } from './sim/strongholdStep';
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
@@ -320,6 +334,9 @@ export interface GameState {
   autopilot: AutopilotRules;
   showTelemetryModal: boolean;
 
+  // Phase 5: Planetary Landing & 3D Hex-Grid Stronghold Builder
+  stronghold: StrongholdSystemState;
+
   // Telemetry & Live FX
   telemetry: TelemetryEntry[];
   lootPopups: LootPopup[];
@@ -446,6 +463,18 @@ export interface GameState {
   clearAutoChainQueue: () => void;
   toggleAutopilotRule: (key: keyof AutopilotRules) => void;
   setShowTelemetryModal: (v: boolean) => void;
+
+  // Phase 5 Stronghold Actions
+  selectStrongholdPlanet: (planetId: string) => void;
+  landOnPlanet: (planetId: string) => boolean;
+  buildStrongholdStructure: (planetId: string, hexKey: string, kind: StrongholdBuildingKind) => boolean;
+  upgradeStrongholdStructure: (planetId: string, hexKey: string) => boolean;
+  demolishStrongholdStructure: (planetId: string, hexKey: string) => boolean;
+  dispatchRover: (planetId: string, hexKey: string) => boolean;
+  autoScoutStronghold: (planetId: string) => boolean;
+  collectStrongholdBuffer: (planetId: string) => boolean;
+  triggerStrongholdSiege: (planetId: string) => boolean;
+  fireStrongholdOrbitalStrike: (planetId: string) => boolean;
   claimFactionStep: (stepId: string) => boolean;
   decodeBlackBox: (boxId: string) => boolean;
   engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
@@ -678,6 +707,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     autoAdvanceQueue: true,
   },
   showTelemetryModal: false,
+  stronghold: createInitialStrongholdState(),
 
   telemetry: [],
   lootPopups: [],
@@ -2891,6 +2921,346 @@ export const useGameStore = create<GameState>((set, get) => ({
     return true;
   },
 
+  // ==================== PHASE 5: PLANETARY LANDING & 3D HEX-GRID STRONGHOLD ACTIONS ====================
+
+  selectStrongholdPlanet: (planetId) => {
+    if (!STRONGHOLD_PLANET_MAP[planetId]) return;
+    sfxEngine.playClick();
+    set((s) => ({ stronghold: { ...s.stronghold, selectedPlanetId: planetId } }));
+  },
+
+  landOnPlanet: (planetId) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    if (!planet) return false;
+    const prevCol = st.stronghold.colonies[planetId] ?? createInitialPlanetStronghold(planetId);
+    if (prevCol.landed) return false;
+    if (!isPlanetUnlockedForLanding(planet, st.highestSectorBossCleared, st.skills)) return false;
+    if (st.credits < planet.landingCost.credits) return false;
+    for (const m of planet.landingCost.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const m of planet.landingCost.materials) {
+      nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    }
+    const now = Date.now();
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - planet.landingCost.credits,
+      inventory: nextInv,
+      stronghold: {
+        ...st.stronghold,
+        selectedPlanetId: planetId,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: { ...prevCol, landed: true, landedAt: now },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ORBITAL DROP COMPLETE: ${planet.name} Stronghold Established!`,
+          color: planet.accent,
+          createdAt: now,
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  buildStrongholdStructure: (planetId, key, kind) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    const col = st.stronghold.colonies[planetId];
+    const def = STRONGHOLD_BUILDING_MAP[kind];
+    if (!planet || !col || !col.landed || !def || !def.buildable) return false;
+    const tile = col.tiles[key];
+    if (!tile || !tile.revealed || tile.building || tile.feature === 'ancient_vault') return false;
+
+    const cost = getStrongholdBuildingCost(planet, kind, 1);
+    if (st.credits < cost.credits) return false;
+    for (const m of cost.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const m of cost.materials) {
+      nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    }
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - cost.credits,
+      inventory: nextInv,
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: {
+            ...col,
+            tiles: {
+              ...col.tiles,
+              [key]: { ...tile, building: { kind, level: 1 } },
+            },
+          },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `BUILT: ${def.name} on ${planet.name.split(' ')[0]}!`, color: def.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  upgradeStrongholdStructure: (planetId, key) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    const col = st.stronghold.colonies[planetId];
+    if (!planet || !col || !col.landed) return false;
+    const tile = col.tiles[key];
+    if (!tile?.building) return false;
+    const def = STRONGHOLD_BUILDING_MAP[tile.building.kind];
+    if (!def || tile.building.level >= def.maxLevel) return false;
+
+    const nextLvl = tile.building.level + 1;
+    const cost = getStrongholdBuildingCost(planet, tile.building.kind, nextLvl);
+    if (st.credits < cost.credits) return false;
+    for (const m of cost.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const m of cost.materials) {
+      nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    }
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - cost.credits,
+      inventory: nextInv,
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: {
+            ...col,
+            tiles: {
+              ...col.tiles,
+              [key]: { ...tile, building: { ...tile.building, level: nextLvl } },
+            },
+          },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `UPGRADED: ${def.name} Lv ${nextLvl}!`, color: def.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  demolishStrongholdStructure: (planetId, key) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    const col = st.stronghold.colonies[planetId];
+    if (!planet || !col || !col.landed) return false;
+    const tile = col.tiles[key];
+    if (!tile?.building || tile.building.kind === 'command_hub') return false;
+
+    const cost = getStrongholdBuildingCost(planet, tile.building.kind, tile.building.level);
+    const refundCr = Math.round(cost.credits * 0.5);
+    const nextInv = { ...st.inventory };
+    for (const m of cost.materials) {
+      const rq = Math.max(1, Math.floor(m.qty * 0.5));
+      nextInv[m.itemId] = (nextInv[m.itemId] ?? 0) + rq;
+    }
+    const nextTile = { ...tile };
+    delete nextTile.building;
+    sfxEngine.playClick();
+    set({
+      credits: st.credits + refundCr,
+      inventory: nextInv,
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: {
+            ...col,
+            tiles: { ...col.tiles, [key]: nextTile },
+          },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `DISMANTLED STRUCTURE (+${refundCr.toLocaleString()} CR & 50% Materials)`, color: '#94a3b8', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  dispatchRover: (planetId, key) => {
+    const st = get();
+    const col = st.stronghold.colonies[planetId];
+    if (!col || !col.landed || col.rover.mission) return false;
+    const tile = col.tiles[key];
+    if (!tile) return false;
+
+    const stats = computeStrongholdStats(col, Date.now(), st.getShipComputedStats().actionSpeedMult);
+    let mode: 'scout' | 'excavate' | null = null;
+    if (!tile.revealed && canScoutTile(col, key)) mode = 'scout';
+    else if (tile.revealed && tile.feature === 'ancient_vault' && !tile.vaultClaimed) mode = 'excavate';
+    if (!mode) return false;
+
+    const duration = mode === 'excavate' ? Number((stats.roverScanSec * 1.45).toFixed(2)) : stats.roverScanSec;
+    sfxEngine.playClick();
+    set({
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: {
+            ...col,
+            rover: {
+              ...col.rover,
+              mission: { targetKey: key, mode, elapsed: 0, duration },
+            },
+          },
+        },
+      },
+    });
+    return true;
+  },
+
+  autoScoutStronghold: (planetId) => {
+    const st = get();
+    const col = st.stronghold.colonies[planetId];
+    if (!col || !col.landed || col.rover.mission) return false;
+    // Prioritize unexcavated revealed Ancient Vaults first, else closest scoutable Fog-of-War hex!
+    const vault = Object.values(col.tiles).find((t) => t.revealed && t.feature === 'ancient_vault' && !t.vaultClaimed);
+    if (vault) return get().dispatchRover(planetId, vault.key);
+    const target = Object.values(col.tiles).find((t) => canScoutTile(col, t.key));
+    if (!target) return false;
+    return get().dispatchRover(planetId, target.key);
+  },
+
+  collectStrongholdBuffer: (planetId) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    const col = st.stronghold.colonies[planetId];
+    if (!planet || !col || !col.landed) return false;
+    const rawQty = Math.floor(col.exportBufferRaw);
+    const refQty = Math.floor(col.exportBufferRefined);
+    if (rawQty <= 0 && refQty <= 0) return false;
+
+    const nextInv = { ...st.inventory };
+    if (rawQty > 0) nextInv[planet.rawOreId] = (nextInv[planet.rawOreId] ?? 0) + rawQty;
+    if (refQty > 0) nextInv[planet.refinedAlloyId] = (nextInv[planet.refinedAlloyId] ?? 0) + refQty;
+    sfxEngine.playClick();
+    set({
+      inventory: nextInv,
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: {
+            ...col,
+            exportBufferRaw: col.exportBufferRaw - rawQty,
+            exportBufferRefined: col.exportBufferRefined - refQty,
+            totalItemsExported: col.totalItemsExported + rawQty + refQty,
+          },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `COLLECTED SURFACE SILO: ${rawQty > 0 ? `+${rawQty} ${ITEMS[planet.rawOreId]?.name ?? ''}` : ''}${rawQty > 0 && refQty > 0 ? ', ' : ''}${refQty > 0 ? `+${refQty} ${ITEMS[planet.refinedAlloyId]?.name ?? ''}` : ''}`,
+          color: '#34d399',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    return true;
+  },
+
+  triggerStrongholdSiege: (planetId) => {
+    const st = get();
+    const planet = STRONGHOLD_PLANET_MAP[planetId];
+    const col = st.stronghold.colonies[planetId];
+    const now = Date.now();
+    if (!planet || !col || !col.landed || col.activeSiege || col.repairUntil > now) return false;
+    const stats = computeStrongholdStats(col, now, st.getShipComputedStats().actionSpeedMult);
+    const waveNum = col.siegeWavesCleared + 1;
+    const siege = createSiegeWave(planetId, waveNum, stats.maxShield, now);
+    sfxEngine.playWeaponFire(true);
+    set({
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: { ...col, activeSiege: siege, siegeThreat: 100 },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `SIEGE WAVE #${waveNum} INBOUND: ${planet.raiderName}!`, color: '#f45b69', createdAt: now },
+      ],
+    });
+    return true;
+  },
+
+  fireStrongholdOrbitalStrike: (planetId) => {
+    const st = get();
+    const col = st.stronghold.colonies[planetId];
+    const now = Date.now();
+    if (!col?.activeSiege || col.activeSiege.orbitalStrikeReadyAt > now) return false;
+    const s = { ...col.activeSiege };
+    const shipStats = st.getShipComputedStats();
+    const blastDmg = Math.max(s.raiderMaxHp * 1.15, Math.round(shipStats.attackPower * 4.5));
+    let remDmg = blastDmg;
+    let kills = 0;
+    while (remDmg > 0 && s.raidersRemaining > 0) {
+      if (remDmg >= s.raiderHp) {
+        remDmg -= s.raiderHp;
+        s.raidersRemaining -= 1;
+        kills += 1;
+        s.raiderHp = s.raidersRemaining > 0 ? s.raiderMaxHp : 0;
+      } else {
+        s.raiderHp -= remDmg;
+        remDmg = 0;
+      }
+    }
+    s.orbitalStrikeReadyAt = now + 8000;
+    s.lastFireAt = now;
+    sfxEngine.playExplosion();
+    set({
+      screenShakeUntil: now + 240,
+      stronghold: {
+        ...st.stronghold,
+        colonies: {
+          ...st.stronghold.colonies,
+          [planetId]: { ...col, activeSiege: s },
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `ORBITAL BOMBARDMENT: ${Math.round(blastDmg).toLocaleString()} DMG (${kills} Raider${kills === 1 ? '' : 's'} Vaporized!)`,
+          color: '#f6c445',
+          createdAt: now,
+        },
+      ],
+    });
+    return true;
+  },
+
   startNewCampaign: (slotId, config) => {
     const doc = DOCTRINE_MAP[config.doctrine] ?? DOCTRINE_MAP.prospector;
     const now = Date.now();
@@ -3049,6 +3419,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         autoAdvanceQueue: true,
       },
       showTelemetryModal: false,
+  stronghold: createInitialStrongholdState(),
       telemetry: [],
       lootPopups: [],
       stageLootDrops: [],
@@ -3134,6 +3505,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       clearedGauntletIds: st.clearedGauntletIds,
       autoChainQueue: st.autoChainQueue,
       autopilot: st.autopilot,
+      stronghold: st.stronghold,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -3310,6 +3682,32 @@ export const useGameStore = create<GameState>((set, get) => ({
           ...(data.autopilot ?? {}),
         },
         showTelemetryModal: false,
+        stronghold: (() => {
+          const base = createInitialStrongholdState();
+          if (!data.stronghold) return base;
+          const mergedCols = { ...base.colonies };
+          for (const p of STRONGHOLD_PLANETS) {
+            const savedCol = data.stronghold.colonies?.[p.id];
+            if (savedCol) {
+              mergedCols[p.id] = {
+                ...base.colonies[p.id],
+                ...savedCol,
+                tiles: { ...base.colonies[p.id].tiles, ...(savedCol.tiles ?? {}) },
+                rover: { ...base.colonies[p.id].rover, ...(savedCol.rover ?? {}) },
+                activeSiege: null,
+              };
+            }
+          }
+          return {
+            selectedPlanetId: STRONGHOLD_PLANET_MAP[data.stronghold.selectedPlanetId]
+              ? data.stronghold.selectedPlanetId
+              : base.selectedPlanetId,
+            colonies: mergedCols,
+            discoveredSurfaceLore: Array.isArray(data.stronghold.discoveredSurfaceLore)
+              ? data.stronghold.discoveredSurfaceLore
+              : [],
+          };
+        })(),
         offlineReport: null,
         catchUp: null,
       });

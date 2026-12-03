@@ -22,6 +22,12 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const hullTier = useGameStore((s) => s.ship.hullTier);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
   const inCombat = useGameStore((s) => Boolean(s.activeCombat));
+  const strongholdLandedCount = useGameStore((s) =>
+    Object.values(s.stronghold.colonies).filter((c) => c.landed).length
+  );
+  const strongholdSiegeActive = useGameStore((s) =>
+    Object.values(s.stronghold.colonies).some((c) => Boolean(c.activeSiege))
+  );
   const sectorAnomalies = useGameStore((s) => s.sectorAnomalies);
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
@@ -90,6 +96,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
       ? 'Sector Combat'
       : activeView === 'shipyard'
       ? '3D Ship Builder'
+      : activeView === 'stronghold'
+      ? 'Planetary Stronghold'
       : activeView === 'codex'
       ? 'Galactic 3D Codex'
       : activeView === 'ascension'
@@ -201,6 +209,13 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         {navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
         {navBtn('combat', 'combat', 'Combat', '25 Zones', '#f45b69')}
         {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${hullTier} • 3D`, '#38bdf8')}
+        {navBtn(
+          'stronghold',
+          'starmap',
+          'Stronghold',
+          strongholdSiegeActive ? 'SIEGE!' : `${strongholdLandedCount}/5 Worlds`,
+          strongholdSiegeActive ? '#f45b69' : '#34d399'
+        )}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
         {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
         {navBtn('missions', 'missions', 'Story & Ops', '5-Act + Ops', '#c084fc')}

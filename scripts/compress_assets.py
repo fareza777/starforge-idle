@@ -15,7 +15,7 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'public', 'assets'))
 DEFAULT_DIRS = [
-    os.path.join(ROOT, 'baked', d) for d in ('enemies', 'gui', 'icons', 'props', 'ship', 'starmap')
+    os.path.join(ROOT, 'baked', d) for d in ('enemies', 'gui', 'icons', 'props', 'ship', 'starmap', 'stronghold')
 ] + [os.path.join(ROOT, 'backgrounds')]
 
 PNG_QUALITY = 90  # alpha sprites: high quality keeps rim-light gradients clean

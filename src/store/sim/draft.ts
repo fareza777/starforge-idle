@@ -38,6 +38,7 @@ export const DRAFT_KEYS = [
   'autoChainQueue',
   'bossGauntlet',
   'clearedGauntletIds',
+  'stronghold',
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

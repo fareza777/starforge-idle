@@ -4,6 +4,7 @@ import { createDraft, diffDraft, SimContext, SimDraft } from './draft';
 import { stepActiveSkill, StepEnv } from './skillStep';
 import { stepCombat } from './combatStep';
 import { checkAchievements, pruneTransient, stepAnomalies, stepDrones, stepEconomy, stepLogistics, stepPassiveRegen } from './backgroundStep';
+import { stepStrongholds } from './strongholdStep';
 import { getLogisticsSlotCount } from './modifiers';
 
 /**
@@ -47,6 +48,7 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
   stepCombat(d, ctx, env, st);
   stepDrones(d, ctx, env);
   stepEconomy(d, ctx, env);
+  stepStrongholds(d, ctx, env);
   if (d.logisticsRoutes.length > 0) {
     stepLogistics(d, ctx, env, getLogisticsSlotCount({ skills: d.skills, highestSectorBossCleared: d.highestSectorBossCleared, ship: d.ship, researchNodes: st.researchNodes }));
   }

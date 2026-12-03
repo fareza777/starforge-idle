@@ -238,6 +238,7 @@ export type MainViewMode =
   | 'skill'
   | 'combat'
   | 'shipyard'
+  | 'stronghold'
   | 'cargo'
   | 'market'
   | 'missions'
@@ -522,4 +523,83 @@ export interface BossGauntletState {
   waveIndex: number; // 0..4 (5 bosses back-to-back)
   bossIds: string[];
   startedAt: number;
+}
+
+// ==================== PHASE 5: PLANETARY LANDING & 3D HEX-GRID STRONGHOLD BUILDER ====================
+
+export type StrongholdBiomeId = 'frontier' | 'cryo' | 'solar' | 'emerald' | 'void';
+
+export type HexFeatureKind = 'plain' | 'ore_vein' | 'thermal_vent' | 'ancient_vault';
+
+export type StrongholdBuildingKind =
+  | 'command_hub'
+  | 'extractor'
+  | 'reactor'
+  | 'refinery'
+  | 'shield_pylon'
+  | 'railgun_turret'
+  | 'orbital_elevator'
+  | 'rover_depot';
+
+export interface StrongholdHexTile {
+  key: string; // `${q},${r}`
+  q: number;
+  r: number;
+  revealed: boolean;
+  feature: HexFeatureKind;
+  vaultClaimed?: boolean;
+  building?: {
+    kind: StrongholdBuildingKind;
+    level: number; // 1..5
+  };
+}
+
+export interface RoverMissionState {
+  targetKey: string;
+  mode: 'scout' | 'excavate';
+  elapsed: number;
+  duration: number;
+}
+
+export interface StrongholdSiegeState {
+  waveNumber: number;
+  totalRaiders: number;
+  raidersRemaining: number;
+  raiderHp: number;
+  raiderMaxHp: number;
+  raiderDps: number;
+  strongholdShield: number;
+  strongholdMaxShield: number;
+  elapsed: number;
+  orbitalStrikeReadyAt: number;
+  lastFireAt: number;
+}
+
+export interface PlanetStrongholdState {
+  planetId: string;
+  landed: boolean;
+  landedAt: number;
+  tiles: Record<string, StrongholdHexTile>;
+  rover: {
+    hexKey: string;
+    mission: RoverMissionState | null;
+    totalTilesRevealed: number;
+    vaultsExcavated: number;
+  };
+  exportBufferRaw: number;
+  exportBufferRefined: number;
+  exportCycleElapsed: number;
+  siegeThreat: number; // 0..100
+  siegeWavesCleared: number;
+  activeSiege: StrongholdSiegeState | null;
+  overdriveUntil: number; // +25% orbital export overdrive after repelling siege!
+  repairUntil: number; // brief 30s auto-repair cooldown if shields fall
+  totalExportCredits: number;
+  totalItemsExported: number;
+}
+
+export interface StrongholdSystemState {
+  selectedPlanetId: string;
+  colonies: Record<string, PlanetStrongholdState>;
+  discoveredSurfaceLore: string[];
 }
