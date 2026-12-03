@@ -2728,8 +2728,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('pop'), text: `CUSTOM FORGED & MOUNTED: ${prev.name}!`, color: RARITY_META[prev.rarity].color, createdAt: Date.now() },
       ],
     });
-    if (st.guidedOnboarding.active && !st.guidedOnboarding.forgeDone) {
-      get().completeGuidedStep('forge');
+    if (st.guidedOnboarding.active) {
+      if (!st.guidedOnboarding.equipDone) get().completeGuidedStep('equip');
+      if (!st.guidedOnboarding.forgeDone) get().completeGuidedStep('forge');
     }
     get().saveGame();
     return true;

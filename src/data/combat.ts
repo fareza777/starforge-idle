@@ -463,7 +463,7 @@ export function getRivalEnemyId(rivalId: string, tier: number): string {
 const RIVAL_ASSETS: Record<string, string> = {
   rival_kestrel: 'assets/baked/enemies/boss_crimson_corsair.webp',
   rival_ironclad: 'assets/baked/enemies/boss_aether_bastion.webp',
-  rival_virex: 'assets/baked/enemies/boss_sovereign_dreadnought.webp',
+  rival_virex: 'assets/baked/enemies/boss_horizon_sovereign.webp',
 };
 
 const RIVAL_WEAKNESS: Record<string, CombatStyle> = {

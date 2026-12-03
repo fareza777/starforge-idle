@@ -22,6 +22,7 @@ export const BottomTelemetryBar: React.FC = () => {
   const hasRareBanner = useGameStore((s) => Boolean(s.rareDropBanner));
   const autoChainQueue = useGameStore((s) => s.autoChainQueue);
   const setShowTelemetryModal = useGameStore((s) => s.setShowTelemetryModal);
+  const activeView = useGameStore((s) => s.activeView);
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
 
@@ -90,7 +91,7 @@ export const BottomTelemetryBar: React.FC = () => {
         style={{
           position: 'fixed',
           left: '50%',
-          bottom: hasRareBanner ? 148 : 54,
+          bottom: hasRareBanner ? 156 : activeView === 'combat' ? 116 : 54,
           transform: 'translateX(-50%)',
           display: 'flex',
           flexDirection: 'column',

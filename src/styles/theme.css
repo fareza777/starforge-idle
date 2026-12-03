@@ -630,11 +630,13 @@ html, body, #root {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .top-header-center {
     display: none !important;
   }
+}
 
+@media (max-width: 980px) {
   .cargo-split-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(220px, 1fr) auto;
@@ -1193,6 +1195,14 @@ body.theme-light-command .baked-btn {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
+body.theme-light-command .baked-btn:disabled {
+  background: linear-gradient(155deg, #cbd5e1, #94a3b8) !important;
+  border-color: rgba(15, 23, 42, 0.25) !important;
+  color: #1e293b !important;
+  text-shadow: none !important;
+  opacity: 0.92 !important;
+}
+
 body.theme-light-command .top-nav-btn,
 body.theme-light-command .top-util-btn,
 body.theme-light-command .top-clock-pill {
@@ -1429,9 +1439,51 @@ body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-b
 body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(4, 9, 18"],
 body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(9, 17, 32"],
 body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(10, 22, 36"],
-body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(12, 22, 42"] {
-  background: rgba(235, 243, 252, 0.92) !important;
-  border-color: rgba(15, 52, 96, 0.18) !important;
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(12, 22, 42"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(8, 14, 28"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(8, 12, 22"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(10, 17, 32"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(12, 22, 38"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(15, 23, 42"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(10, 16, 28"] {
+  background: rgba(235, 243, 252, 0.94) !important;
+  border-color: rgba(15, 52, 96, 0.22) !important;
+}
+
+/* Light Command — crisp Ship Builder tab pills & Telemetry footer button */
+body.theme-light-command .bottom-telemetry-bar button[style*="color: rgb(224, 242, 254)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(224, 242, 254)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(236, 253, 245)"] {
+  color: #0c1829 !important;
+}
+
+body.theme-light-command :is(.baked-panel, .baked-panel-gold) [style*="color: rgb(100, 116, 139)"] {
+  color: #475569 !important;
+}
+
+/* Light Command — ensure Ship Builder active tabs and active Gauntlet tab stay crisp white-on-deep-blue */
+body.theme-light-command .shipyard-builder-grid button[style*="rgba(56, 189, 248, 0.34)"] {
+  background: linear-gradient(145deg, #0284c7, #0369a1) !important;
+  border-color: #0369a1 !important;
+  color: #ffffff !important;
+}
+body.theme-light-command .shipyard-builder-grid button[style*="rgba(56, 189, 248, 0.34)"] span,
+body.theme-light-command .shipyard-builder-grid button[style*="rgba(56, 189, 248, 0.34)"] svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+body.theme-light-command .shipyard-builder-grid button[style*="rgba(10, 18, 34, 0.84)"] {
+  background: #eaf2fb !important;
+  border-color: rgba(15, 52, 96, 0.24) !important;
+  color: #0f172a !important;
+}
+body.theme-light-command .combat-toggle-btn.active-gold,
+body.theme-light-command .combat-toggle-btn.active-gold * {
+  color: #ffffff !important;
+}
+body.theme-light-command .combat-toggle-btn.active-cyan,
+body.theme-light-command .combat-toggle-btn.active-cyan * {
+  color: #ffffff !important;
 }
 
 /* Convert hardcoded white / pale-gray inline text to crisp high-contrast dark ink on Light surfaces */

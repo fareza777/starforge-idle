@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Activity, BarChart3, Check, Cpu, Crosshair, GitBranch, X } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { ENEMY_MAP, getEffectiveWeakness, SECTORS } from '../data/combat';
@@ -24,6 +24,15 @@ export const TelemetryDashboardModal: React.FC = () => {
   const inventory = useGameStore((s) => s.inventory);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
   const getActiveSynergies = useGameStore((s) => s.getActiveSynergies);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, setOpen]);
 
   if (!open) return null;
 
@@ -94,7 +103,13 @@ export const TelemetryDashboardModal: React.FC = () => {
           <div className="font-display" style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 8 }}>
             <BarChart3 size={18} /> COMMAND TELEMETRY, BOSS TTK &amp; AUTOMATION
           </div>
-          <button className="baked-btn baked-btn-danger" style={{ padding: '4px 9px', fontSize: 12 }} onClick={() => setOpen(false)}>
+          <button
+            className="baked-btn baked-btn-danger"
+            aria-label="Close Telemetry Dashboard"
+            title="Close (Esc)"
+            style={{ padding: '4px 9px', fontSize: 12 }}
+            onClick={() => setOpen(false)}
+          >
             <X size={14} />
           </button>
         </div>

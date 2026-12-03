@@ -36,6 +36,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
   const togglePauseCombat = useGameStore((s) => s.togglePauseCombat);
   const stopCombat = useGameStore((s) => s.stopCombat);
   const stopSkillAction = useGameStore((s) => s.stopSkillAction);
+  const guidedActive = useGameStore((s) => s.guidedOnboarding.active && s.guidedOnboarding.storyOpeningDone);
 
   const showCombatHud = Boolean(activeCombat && activeView !== 'combat');
   const showSkillHud = Boolean(
@@ -47,15 +48,15 @@ export const ActiveCombatMiniHud: React.FC = () => {
   if (!showCombatHud && !showSkillHud) return null;
 
   // Smart non-blocking anchor:
-  // - On Skill views: float cleanly at top-right over open space sky
+  // - On Skill views: stay cleanly below Guided Onboarding bar if active, or top-right over open sky
   // - On Star-Map: float cleanly at bottom-left over open map margin so right-side Sector Dossier is 100% clear!
   // - Elsewhere: float cleanly at bottom-right above telemetry bar
   const positionStyle: React.CSSProperties =
     activeView === 'skill'
-      ? { top: 76, bottom: 'auto', right: 16, left: 'auto' }
+      ? { top: guidedActive ? 174 : 76, bottom: 'auto', right: 16, left: 'auto' }
       : activeView === 'starmap'
-      ? { bottom: 48, top: 'auto', right: 16, left: 'auto' }
-      : { bottom: 48, top: 'auto', right: 16, left: 'auto' };
+      ? { bottom: 50, top: 'auto', left: 222, right: 'auto' }
+      : { bottom: 50, top: 'auto', right: 16, left: 'auto' };
 
   // ==================== MODE A: LIVE COMBAT MINI-HUD ====================
   if (showCombatHud && activeCombat) {
