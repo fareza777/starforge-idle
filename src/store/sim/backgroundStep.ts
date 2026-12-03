@@ -1,7 +1,8 @@
-import { EscortDroneSlot } from '../../types/game';
+import { BarterOutpostId, EscortDroneSlot, TradeConvoySlot } from '../../types/game';
 import { ITEMS, SKILL_MAP, SKILLS } from '../../data/skills';
 import { ACHIEVEMENTS } from '../../data/questsAndAchievements';
 import { createRandomAnomaly } from '../../data/starmapData';
+import { computeConvoyEconomics, pickNextTradeEvent, TRADE_EVENT_MAP } from '../../data/economyPhase3';
 import {
   LOGISTICS_XP_PER_UNIT,
   logisticsPremium,
@@ -147,4 +148,128 @@ export function checkAchievements(d: SimDraft, ctx: SimContext, nowMs: number): 
     const desk = (window as unknown as { starforgeDesktop?: { unlockAchievement: (id: string) => void } }).starforgeDesktop;
     desk?.unlockAchievement(ach.steamId);
   }
+}
+
+
+/**
+ * Phase 3 Economy Simulation (runs live at 60fps AND during offline catch-up!):
+ *  1. Rotates timed Galactic Trade Bulletin economic events cleanly.
+ *  2. Advances Automated Trade Convoys (retired Hulls T1..T9 flying sector-to-sector arbitrage),
+ *     depositing Credits, Brokerage/Logistics XP, and Outpost Standing on every docking cycle.
+ */
+export function stepEconomy(d: SimDraft, ctx: SimContext, env: StepEnv): void {
+  const econ = d.economy;
+  if (!econ) return;
+  let nextEcon = econ;
+  let changed = false;
+
+  // 1. Timed Galactic Trade Bulletin Rotation
+  if (env.nowMs >= econ.eventExpiresAt) {
+    const nextEv = pickNextTradeEvent(econ.activeEventId);
+    nextEcon = {
+      ...nextEcon,
+      activeEventId: nextEv.id,
+      eventExpiresAt: env.nowMs + nextEv.durationSec * 1000,
+    };
+    changed = true;
+    pushPopup(d, ctx, `TRADE BULLETIN: ${nextEv.title}`, nextEv.accent, env.nowMs, 4);
+  }
+
+  // 2. Automated Trade Convoys
+  if (nextEcon.convoys.length > 0) {
+    const brokerageLvl = d.skills.trade_brokerage?.level ?? 1;
+    const logisticsLvl = d.skills.cargo_logistics?.level ?? 1;
+    const nextConvoys: TradeConvoySlot[] = [];
+    let convoyEarnedCr = 0;
+    let convoyRuns = 0;
+    let standingUpdated = false;
+    const standingCopy = { ...nextEcon.outpostStanding };
+
+    for (const cv of nextEcon.convoys) {
+      const calc = computeConvoyEconomics({
+        hullTier: cv.hullTier,
+        fromSectorId: cv.fromSectorId,
+        toSectorId: cv.toSectorId,
+        itemId: cv.itemId,
+        escorted: cv.escorted,
+        activeEventId: nextEcon.activeEventId,
+        brokerageLevel: brokerageLvl,
+        logisticsLevel: logisticsLvl,
+      });
+      const dur = Math.max(8, calc.durationSec);
+      const nextProg = cv.progress + env.dtSec / dur;
+      if (nextProg < 1) {
+        nextConvoys.push({ ...cv, progress: nextProg, durationSec: dur });
+        continue;
+      }
+
+      const completedCycles = Math.floor(nextProg);
+      const remProg = nextProg - completedCycles;
+
+      // Supply-Linked Convoy: consumes real Cargo Hold units for full arbitrage profit; falls back to modest Light Charter if out of stock!
+      const stockHave = d.inventory[cv.itemId] ?? 0;
+      const neededUnits = calc.batchUnits * completedCycles;
+      const shippedUnits = Math.min(stockHave, neededUnits);
+      let runCr = 0;
+      if (shippedUnits > 0) {
+        d.inventory = { ...d.inventory, [cv.itemId]: stockHave - shippedUnits };
+        const fullFrac = shippedUnits / Math.max(1, neededUnits);
+        runCr = Math.round(
+          calc.cargoHaulCredits * completedCycles * fullFrac +
+            calc.charterCredits * completedCycles * (1 - fullFrac)
+        );
+      } else {
+        runCr = calc.charterCredits * completedCycles;
+      }
+
+      convoyEarnedCr += runCr;
+      convoyRuns += completedCycles;
+
+      // Grant matching specialty Outpost Standing on each convoy docking
+      const itemCat = ITEMS[cv.itemId]?.category;
+      const targetOutpost: BarterOutpostId =
+        itemCat === 'ration'
+          ? 'verdant_bio'
+          : itemCat === 'gas'
+          ? 'cryo_syndicate'
+          : itemCat === 'artifact'
+          ? 'precursor_clearing'
+          : 'salvage_guild';
+      standingCopy[targetOutpost] = (standingCopy[targetOutpost] ?? 0) + calc.standingPerRun * completedCycles;
+      standingUpdated = true;
+
+      nextConvoys.push({
+        ...cv,
+        progress: remProg,
+        durationSec: dur,
+        runsCompleted: cv.runsCompleted + completedCycles,
+        totalCreditsEarned: cv.totalCreditsEarned + runCr,
+      });
+    }
+
+    if (convoyEarnedCr > 0) {
+      d.credits += convoyEarnedCr;
+      d.stats = { ...d.stats, totalCreditsEarned: d.stats.totalCreditsEarned + convoyEarnedCr };
+      grantSkillXp(d, ctx, 'trade_brokerage', Math.max(6, Math.round(convoyRuns * 18)), env.nowMs);
+      grantSkillXp(d, ctx, 'cargo_logistics', Math.max(6, Math.round(convoyRuns * 14)), env.nowMs);
+      if (!ctx.silent) {
+        const evAccent = TRADE_EVENT_MAP[nextEcon.activeEventId]?.accent ?? '#f6c445';
+        d.telemetry = [
+          ...d.telemetry,
+          { timestamp: env.nowMs, xpGained: convoyRuns * 32, creditsGained: convoyEarnedCr, damageDealt: 0, itemsGained: {}, itemsConsumed: {} },
+        ];
+        pushPopup(d, ctx, `CONVOY DOCKED: +${convoyEarnedCr.toLocaleString()} CR`, evAccent, env.nowMs, 4);
+      }
+    }
+
+    nextEcon = {
+      ...nextEcon,
+      convoys: nextConvoys,
+      outpostStanding: standingUpdated ? standingCopy : nextEcon.outpostStanding,
+      totalConvoyCredits: nextEcon.totalConvoyCredits + convoyEarnedCr,
+    };
+    changed = true;
+  }
+
+  if (changed) d.economy = nextEcon;
 }

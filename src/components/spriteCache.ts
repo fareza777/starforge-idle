@@ -161,7 +161,9 @@ export function getCrispShipComposite(params: {
       fg.translate(fullSize / 2, fullSize / 2);
       fg.scale(params.modScale, params.modScale);
       for (const m of params.modules) {
-        fg.drawImage(m.img, -fullSize / 2, -fullSize / 2, fullSize, fullSize);
+        if (m.img && m.img.complete && m.img.naturalWidth > 0) {
+          fg.drawImage(m.img, -fullSize / 2, -fullSize / 2, fullSize, fullSize);
+        }
       }
       fg.restore();
     }

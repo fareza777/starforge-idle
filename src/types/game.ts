@@ -84,8 +84,16 @@ export interface EnemyDrop {
 export interface EnemyDef {
   id: string;
   sectorId: number;
-  orderIndex: number; // 0..5 regular, 6 = boss
+  orderIndex: number; // 0..5 regular, 6 = boss, 99 = ace rival
   isBoss: boolean;
+  isRival?: boolean;
+  rivalId?: string;
+  rivalTier?: number;
+  rivalSpeaker?: RadioSpeakerId;
+  rivalShipName?: string;
+  rivalAdaptation?: string;
+  rivalTaunt?: string;
+  rivalDebrief?: string;
   name: string;
   title: string;
   level: number;
@@ -404,6 +412,36 @@ export interface StoryState {
   claimedFactionSteps: string[];
   defeatedRivalTiers: Record<string, number>;
   completedTrials: string[];
+  completedStoryOpStages: string[];
+}
+
+export type BarterOutpostId =
+  | 'verdant_bio'
+  | 'cryo_syndicate'
+  | 'salvage_guild'
+  | 'precursor_clearing';
+
+export interface TradeConvoySlot {
+  slotIndex: number;
+  hullTier: number; // retired or unlocked hull T1..T10 assigned as Freighter
+  fromSectorId: number;
+  toSectorId: number;
+  itemId: string;
+  escorted: boolean; // attaches wingman escort wing for speed & profit bonus
+  progress: number; // 0..1 round-trip progress (0..0.5 outbound, 0.5..1.0 return)
+  durationSec: number;
+  runsCompleted: number;
+  totalCreditsEarned: number;
+}
+
+export interface EconomyState {
+  outpostStanding: Record<BarterOutpostId, number>;
+  completedContracts: Record<string, number>;
+  activeEventId: string;
+  eventExpiresAt: number;
+  convoys: TradeConvoySlot[];
+  totalBarterTrades: number;
+  totalConvoyCredits: number;
 }
 
 export interface NewCampaignConfig {

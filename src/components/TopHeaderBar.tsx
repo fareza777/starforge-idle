@@ -3,6 +3,7 @@ import { Home } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { SKILL_MAP } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
+import { getStoryOpsReadyBreakdown } from '../data/storyPhase2';
 import { NavBakedIcon, SkillIcon } from './SkillIcon';
 
 interface TopHeaderBarProps {
@@ -25,6 +26,33 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
   const setShowMasteryModal = useGameStore((s) => s.setShowMasteryModal);
+  const story = useGameStore((s) => s.story);
+  const stats = useGameStore((s) => s.stats);
+  const equippedParts = useGameStore((s) => s.equippedParts);
+  const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
+  const getActiveSynergies = useGameStore((s) => s.getActiveSynergies);
+  const getTotalSkillLevel = useGameStore((s) => s.getTotalSkillLevel);
+
+  const shipStats = getShipComputedStats();
+  const storyOpsReady = getStoryOpsReadyBreakdown({
+    highestSectorBossCleared,
+    totalActions: stats.totalActionsCompleted,
+    totalKills: stats.totalEnemiesDefeated,
+    hullTier: ship.hullTier,
+    totalSkillLevel: getTotalSkillLevel(),
+    inventory,
+    equippedCount: Object.keys(equippedParts).length,
+    activeSynergies: getActiveSynergies().length,
+    attackPower: shipStats.attackPower,
+    maxShield: shipStats.maxShield,
+    critChance: shipStats.critChance,
+    seenStoryIds: story.seenStoryIds,
+    claimedFactionSteps: story.claimedFactionSteps,
+    decodedBlackBoxes: story.decodedBlackBoxes,
+    defeatedRivalTiers: story.defeatedRivalTiers,
+    completedTrials: story.completedTrials,
+    completedStoryOpStages: story.completedStoryOpStages ?? [],
+  }).total;
 
   const [clockText, setClockText] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -117,12 +145,35 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
             {id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap' && (
               <span className="live-skill-dot" style={{ background: '#f6c445' }} title={`${sectorAnomalies.length} Active Sector Anomaly!`} />
             )}
+            {id === 'missions' && storyOpsReady > 0 && (
+              <span
+                title={`${storyOpsReady} Story, Faction, Rival, Black-Box or Trial action(s) ready!`}
+                style={{
+                  minWidth: 17,
+                  height: 17,
+                  padding: '0 4px',
+                  borderRadius: 99,
+                  background: '#e11d48',
+                  color: '#ffffff',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 0 8px rgba(244, 63, 94, 0.7)',
+                }}
+              >
+                {storyOpsReady}
+              </span>
+            )}
           </div>
-          <div className="top-nav-sub" style={{ fontSize: 11.5, fontWeight: 400, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : active ? '#f8fafc' : '#b4c6df' }}>
+          <div className="top-nav-sub" style={{ fontSize: 11.5, fontWeight: 400, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : id === 'missions' && storyOpsReady > 0 ? '#e9d5ff' : active ? '#f8fafc' : '#b4c6df' }}>
             {id === 'combat' && activeCombat && activeView !== 'combat'
               ? 'LIVE BATTLE'
               : id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap'
               ? `${sectorAnomalies.length} ANOMALY!`
+              : id === 'missions' && storyOpsReady > 0
+              ? `${storyOpsReady} READY`
               : sub}
           </div>
         </div>

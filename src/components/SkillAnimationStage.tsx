@@ -244,8 +244,20 @@ function loadImg(src: string): HTMLImageElement | null {
  * Hyperspace Warp Gate trade convoys, 360° Radar telemetry, Nanite hull sweeps, Evasive asteroid slalom, etc.) —
  * NEVER enlarging an item icon to shoot lasers at it!
  */
+interface DriftAnomaly {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  phase: number;
+  kind: 'crystal' | 'salvage' | 'quantum';
+  color: string;
+}
+
 export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const driftRef = useRef<DriftAnomaly | null>(null);
+  const clickTriggerRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -275,6 +287,8 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     let impactFlash = 0;
     let bountyWarpIn = 0;
     let fireAccum = 0;
+    let nextDriftSec = 9 + Math.random() * 5;
+    let driftSeq = 1;
 
     const burst = (x: number, y: number, color: string, n = 18, speed = 155) => {
       for (let i = 0; i < n; i++) {
@@ -310,35 +324,37 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     resizeObserver?.observe(canvas);
 
     const render = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const t = now * 0.001;
+      try {
+        const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+        last = now;
+        const t = now * 0.001;
 
-      const st = useGameStore.getState();
-      const skill = SKILL_MAP[skillId];
-      const isRunning = st.activeSkillTask?.skillId === skillId;
-      const activeIdx = isRunning && skill
-        ? Math.max(0, skill.actions.findIndex((a) => a.id === st.activeSkillTask?.actionId))
-        : 0;
-      const accent = skill?.accent ?? '#32b8c6';
-      const cfg = getSceneConfig(skillId, activeIdx);
-      const stageAction = skill?.actions[activeIdx];
-      const tierColor = (stageAction?.outputItemId && ITEMS[stageAction.outputItemId]?.color) || accent;
-      const tierStrength = Math.min(0.45, 0.1 + activeIdx * 0.03);
-      const tierScale = 0.92 + Math.min(11, activeIdx) * 0.022;
-      const vein = skill?.category === 'extraction' && stageAction ? st.veins[stageAction.id] : undefined;
-      const veinDepleted = Boolean(vein && vein.hp <= 0);
-      const veinRich = Boolean(vein && vein.rich && vein.hp > 0);
+        const st = useGameStore.getState();
+        const skill = SKILL_MAP[skillId];
+        const isRunning = st.activeSkillTask?.skillId === skillId;
+        const activeIdx = isRunning && skill
+          ? Math.max(0, skill.actions.findIndex((a) => a.id === st.activeSkillTask?.actionId))
+          : 0;
+        const accent = skill?.accent ?? '#32b8c6';
+        const cfg = getSceneConfig(skillId, activeIdx);
+        const stageAction = skill?.actions[activeIdx];
+        const tierColor = (stageAction?.outputItemId && ITEMS[stageAction.outputItemId]?.color) || accent;
+        const tierStrength = Math.min(0.45, 0.1 + activeIdx * 0.03);
+        const tierScale = 0.92 + Math.min(11, activeIdx) * 0.022;
+        const vein = skill?.category === 'extraction' && stageAction ? st.veins[stageAction.id] : undefined;
+        const veinDepleted = Boolean(vein && vein.hp <= 0);
+        const veinRich = Boolean(vein && vein.rich && vein.hp > 0);
 
-      const w = cssW;
-      const h = cssH;
-      ctx.clearRect(0, 0, w, h);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+        const w = Math.max(20, cssW);
+        const h = Math.max(20, cssH);
+        ctx.clearRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
-      // Soft ambient spotlight halo (unboxed, floating over painted space backdrop)
-      const haloX = cfg.mode === 'shield_reactor' ? w * 0.34 : w * 0.68;
-      const halo = ctx.createRadialGradient(haloX, h * 0.52, 10, haloX, h * 0.52, Math.min(w, h) * 0.54);
+        // Soft ambient spotlight halo (unboxed, floating over painted space backdrop)
+        const haloX = cfg.mode === 'shield_reactor' ? w * 0.34 : w * 0.68;
+        const haloR = Math.max(14, Math.min(w, h) * 0.54);
+        const halo = ctx.createRadialGradient(haloX, h * 0.52, 8, haloX, h * 0.52, haloR);
       halo.addColorStop(0, `${accent}30`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
@@ -659,6 +675,31 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             ctx.arc(ix, targetBaseY, 30, 0, Math.PI * 2);
             ctx.fill();
             if (Math.random() < 0.8) burst(ix, targetBaseY + (Math.random() - 0.5) * 24, beamCol, veinRich ? 4 : 3, 150);
+          }
+          if (veinDepleted) {
+            // Active orbital deposit re-scan sweep so mining NEVER looks frozen during vein respawn!
+            ctx.save();
+            const scanGrad = ctx.createLinearGradient(noseX, noseY, targetBaseX, targetBaseY);
+            scanGrad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+            scanGrad.addColorStop(1, 'rgba(56, 189, 248, 0.05)');
+            ctx.fillStyle = scanGrad;
+            const sweepY = Math.sin(t * 5.2) * 34;
+            ctx.beginPath();
+            ctx.moveTo(noseX, noseY);
+            ctx.lineTo(targetBaseX + 12, targetBaseY + sweepY - 26);
+            ctx.lineTo(targetBaseX + 12, targetBaseY + sweepY + 26);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([5, 5]);
+            ctx.lineDashOffset = -t * 42;
+            ctx.beginPath();
+            ctx.moveTo(noseX, noseY);
+            ctx.lineTo(targetBaseX, targetBaseY + sweepY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
           }
           // Ore chunks pulled back into cargo hold
           if (fireAccum >= 0.34 && !veinDepleted) {
@@ -1113,6 +1154,124 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         ctx.restore();
       }
 
+      // ==================== PHASE 3 INTERACTIVE SKILL STAGE DRIFT ANOMALY (OPTIONAL ACTIVE BONUS!) ====================
+      if (isRunning) {
+        if (!driftRef.current) {
+          nextDriftSec -= dt;
+          if (nextDriftSec <= 0 && w > 240) {
+            const kinds: Array<{ kind: DriftAnomaly['kind']; color: string }> = [
+              { kind: 'crystal', color: '#f6c445' },
+              { kind: 'salvage', color: '#34d399' },
+              { kind: 'quantum', color: '#38bdf8' },
+            ];
+            const pick = kinds[driftSeq % kinds.length];
+            driftRef.current = {
+              id: driftSeq++,
+              x: w + 28,
+              y: Math.max(46, Math.min(h - 46, h * (0.24 + Math.random() * 0.42))),
+              vx: -(44 + Math.random() * 18),
+              phase: Math.random() * Math.PI * 2,
+              kind: pick.kind,
+              color: pick.color,
+            };
+          }
+        } else {
+          const da = driftRef.current;
+          da.x += da.vx * dt;
+          const dy = da.y + Math.sin(t * 2.8 + da.phase) * 14;
+
+          // Check click hit from user!
+          if (clickTriggerRef.current) {
+            const click = clickTriggerRef.current;
+            clickTriggerRef.current = null;
+            if (Math.hypot(click.x - da.x, click.y - dy) <= 34) {
+              const res = st.claimStageDriftBonus(skillId);
+              burst(da.x, dy, da.color, 30, 190);
+              rings.push({ x: da.x, y: dy, r: 12, maxR: 92, color: da.color, age: 0, maxAge: 0.52 });
+              drops.push({
+                id: `drift_${da.id}_${Date.now()}`,
+                iconSrc: res.itemId ? `assets/baked/icons/items/${res.itemId}.webp` : 'assets/baked/icons/nav/credits.webp',
+                x: Math.max(110, Math.min(w - 110, da.x)),
+                y: Math.max(30, dy - 16),
+                vx: 0,
+                vy: -36,
+                age: 0,
+                maxAge: 2.1,
+                label: `✦ ${res.label}`,
+                color: da.color,
+              });
+              driftRef.current = null;
+              nextDriftSec = 18 + Math.random() * 10;
+            }
+          }
+
+          if (driftRef.current) {
+            if (da.x < -36) {
+              driftRef.current = null;
+              nextDriftSec = 16 + Math.random() * 10;
+            } else {
+              // Draw shimmering interactive crystal/pod + pulsing targeting ring
+              ctx.save();
+              ctx.translate(da.x, dy);
+              const pulse = 1 + Math.sin(t * 7) * 0.12;
+              const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26 * pulse);
+              g.addColorStop(0, '#ffffff');
+              g.addColorStop(0.35, `${da.color}cc`);
+              g.addColorStop(1, `${da.color}00`);
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Faceted drifting crystal diamond core
+              ctx.rotate(t * 1.4);
+              ctx.fillStyle = da.color;
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(0, -13);
+              ctx.lineTo(10, 0);
+              ctx.lineTo(0, 13);
+              ctx.lineTo(-10, 0);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+
+              // Outer rotating dashed reticle
+              ctx.rotate(-t * 2.6);
+              ctx.strokeStyle = da.color;
+              ctx.lineWidth = 1.4;
+              ctx.setLineDash([5, 4]);
+              ctx.beginPath();
+              ctx.arc(0, 0, 21, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.restore();
+
+              // Crisp micro label below pod
+              ctx.save();
+              ctx.font = '700 9.5px "Exo 2", sans-serif';
+              const lbl = '✦ BONUS POD';
+              const lw = ctx.measureText(lbl).width + 10;
+              ctx.fillStyle = 'rgba(6, 12, 24, 0.88)';
+              ctx.strokeStyle = da.color;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.roundRect(da.x - lw / 2, dy + 22, lw, 14, 4);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(lbl, da.x, dy + 29);
+              ctx.restore();
+            }
+          }
+        }
+      } else {
+        driftRef.current = null;
+      }
+
       // ==================== UPDATE & DRAW PROJECTILES, SHOCKWAVES, PARTICLES & LOOT ====================
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const pr = projectiles[i];
@@ -1239,7 +1398,11 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         ctx.restore();
       }
 
-      rafId = requestAnimationFrame(render);
+      } catch {
+        // Guard animation loop against transient resize / swap edge cases
+      } finally {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
     rafId = requestAnimationFrame(render);
@@ -1250,9 +1413,33 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     };
   }, [skillId]);
 
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !driftRef.current) return;
+    const rect = canvas.getBoundingClientRect();
+    clickTriggerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const handleCanvasMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const da = driftRef.current;
+    if (!da) {
+      canvas.style.cursor = 'default';
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const dy = da.y + Math.sin(performance.now() * 0.0028 + da.phase) * 14;
+    canvas.style.cursor = Math.hypot(mx - da.x, my - dy) <= 34 ? 'pointer' : 'default';
+  };
+
   return (
     <canvas
       ref={canvasRef}
+      onClick={handleCanvasClick}
+      onMouseMove={handleCanvasMove}
       style={{
         width: '100%',
         height: '100%',

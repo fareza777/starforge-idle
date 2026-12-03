@@ -33,6 +33,7 @@ export const DRAFT_KEYS = [
   'researchPoints',
   'logisticsRoutes',
   'levelUpEvent',
+  'economy',
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

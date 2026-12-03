@@ -40,7 +40,8 @@ export function currentVein(
   nowMs: number
 ): VeinState {
   const v = d.veins[action.id];
-  if (!v || (v.hp <= 0 && v.respawnUntil <= nowMs)) {
+  const maxRespawn = veinRespawnMs(action.tier) + 3000;
+  if (!v || (v.hp <= 0 && (v.respawnUntil <= nowMs || v.respawnUntil > nowMs + maxRespawn))) {
     const nv = freshVein(action, masteryLevel, researchNodes);
     d.veins = { ...d.veins, [action.id]: nv };
     return nv;

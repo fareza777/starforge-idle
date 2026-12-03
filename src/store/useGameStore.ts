@@ -4,6 +4,7 @@ import {
   CombatEventVfx,
   CombatStance,
   CombatStyle,
+  EconomyState,
   EscortDroneSlot,
   FleetEmblemId,
   GuidedOnboardingState,
@@ -12,6 +13,7 @@ import {
   MainViewMode,
   NewCampaignConfig,
   OwnedShipPart,
+  RadioSpeakerId,
   ShipLoadoutPreset,
   ShipModuleFamily,
   ShipPaintScheme,
@@ -23,7 +25,7 @@ import {
   ThemeMode,
 } from '../types/game';
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
-import { ALL_ENEMIES, ENEMY_MAP, SECTORS } from '../data/combat';
+import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
@@ -35,9 +37,22 @@ import {
   BLACK_BOX_INVESTIGATIONS,
   ENGINEER_BUILD_TRIALS,
   FACTION_STORYLINES,
+  getStoryOpStageProgress,
+  MULTI_STAGE_STORY_OPS,
   STORY_CHAPTERS,
   STORY_CHAPTER_MAP,
 } from '../data/storyPhase2';
+import {
+  BARTER_OUTPOSTS,
+  BULK_SUPPLY_CONTRACTS,
+  computeConvoyEconomics,
+  GALACTIC_TRADE_EVENTS,
+  getDiscountedBarterCost,
+  getMaxConvoySlots,
+  getOutpostRank,
+  getSectorPriceQuote,
+  getUnlockedConvoyCommodities,
+} from '../data/economyPhase3';
 import { sfxEngine } from '../audio/sfxEngine';
 import {
   deleteSlotRaw,
@@ -200,6 +215,16 @@ export interface GameState {
   activeSlotId: SaveSlotId;
   guidedOnboarding: GuidedOnboardingState;
   story: StoryState;
+  economy: EconomyState;
+  rivalVictoryBanner: {
+    speaker: RadioSpeakerId;
+    name: string;
+    shipName: string;
+    tier: number;
+    debrief: string;
+    credits: number;
+    accent: string;
+  } | null;
   unlockedHulls: number[]; // all hulls the player has engineered & can freely swap between!
   discoveredBlueprints: string[]; // discovered ShipPartBlueprint ids
   ownedParts: OwnedShipPart[]; // RPG ship equipment inventory
@@ -341,8 +366,16 @@ export interface GameState {
   upgradeStarNode: (nodeId: string) => boolean;
   scanAnomaly: (anomalyId: string) => boolean;
 
-  sellItem: (itemId: string, qty: number) => void;
-  buyMarketItem: (itemId: string, qty: number) => void;
+  sellItem: (itemId: string, qty: number, sectorId?: number) => void;
+  buyMarketItem: (itemId: string, qty: number, sectorId?: number) => void;
+  executeBarterTrade: (tradeId: string) => boolean;
+  fulfillSupplyContract: (contractId: string) => boolean;
+  launchTradeConvoy: (
+    slotIndex: number,
+    cfg: { hullTier: number; fromSectorId: number; toSectorId: number; itemId: string; escorted: boolean }
+  ) => boolean;
+  recallTradeConvoy: (slotIndex: number) => void;
+  claimStageDriftBonus: (skillId: string) => { credits: number; itemId?: string; qty: number; label: string };
   claimMission: (missionId: string) => void;
   claimDailyReward: () => void;
 
@@ -364,6 +397,8 @@ export interface GameState {
   decodeBlackBox: (boxId: string) => boolean;
   engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
   claimBuildTrial: (trialId: string) => boolean;
+  advanceStoryOpStage: (opId: string) => { ok: boolean; debriefQuote?: string };
+  dismissRivalVictoryBanner: () => void;
   loadSlot: (slotId: SaveSlotId) => boolean;
   startNewCampaign: (slotId: SaveSlotId, config: NewCampaignConfig) => void;
   deleteSaveSlot: (slotId: SaveSlotId) => void;
@@ -373,6 +408,24 @@ export interface GameState {
   exportSave: () => string;
   importSave: (json: string) => boolean;
   resetSave: () => void;
+}
+
+function createInitialEconomy(): EconomyState {
+  const firstEv = GALACTIC_TRADE_EVENTS[0];
+  return {
+    outpostStanding: {
+      verdant_bio: 0,
+      cryo_syndicate: 0,
+      salvage_guild: 0,
+      precursor_clearing: 0,
+    },
+    completedContracts: {},
+    activeEventId: firstEv.id,
+    eventExpiresAt: Date.now() + firstEv.durationSec * 1000,
+    convoys: [],
+    totalBarterTrades: 0,
+    totalConvoyCredits: 0,
+  };
 }
 
 function createInitialSkills(): Record<string, SkillProgress> {
@@ -475,7 +528,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     claimedFactionSteps: [],
     defeatedRivalTiers: {},
     completedTrials: [],
+    completedStoryOpStages: [],
   },
+  economy: createInitialEconomy(),
+  rivalVictoryBanner: null,
 
   credits: 120,
   inventory: {
@@ -1498,13 +1554,17 @@ export const useGameStore = create<GameState>((set, get) => ({
     return true;
   },
 
-  sellItem: (itemId, qty) => {
+  sellItem: (itemId, qty, sectorId) => {
     const st = get();
     const item = ITEMS[itemId];
     const have = st.inventory[itemId] ?? 0;
     const count = Math.min(have, qty);
     if (!item || count <= 0) return;
-    const earned = item.sellValue * count;
+    const unitPrice =
+      sectorId != null
+        ? getSectorPriceQuote(sectorId, itemId, st.economy.activeEventId).sellPrice
+        : item.sellValue;
+    const earned = unitPrice * count;
     sfxEngine.playClick();
     set({
       credits: st.credits + earned,
@@ -1520,11 +1580,15 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  buyMarketItem: (itemId, qty) => {
+  buyMarketItem: (itemId, qty, sectorId) => {
     const st = get();
     const item = ITEMS[itemId];
     if (!item || qty <= 0) return;
-    const cost = Math.round(item.sellValue * 3.5) * qty;
+    const unitCost =
+      sectorId != null
+        ? getSectorPriceQuote(sectorId, itemId, st.economy.activeEventId).buyPrice
+        : Math.round(item.sellValue * 3.5);
+    const cost = unitCost * qty;
     if (st.credits < cost) return;
     sfxEngine.playClick();
     set({
@@ -1538,6 +1602,228 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (st.guidedOnboarding.active && !st.guidedOnboarding.marketDone) {
       get().completeGuidedStep('market');
     }
+  },
+
+  executeBarterTrade: (tradeId) => {
+    const st = get();
+    const outpost = BARTER_OUTPOSTS.find((o) => o.trades.some((t) => t.id === tradeId));
+    const trade = outpost?.trades.find((t) => t.id === tradeId);
+    if (!outpost || !trade) return false;
+
+    const standingXp = st.economy.outpostStanding[outpost.id] ?? 0;
+    const { rank } = getOutpostRank(standingXp);
+    if (rank < trade.minRank) return false;
+    if (trade.receiveBlueprintId && st.discoveredBlueprints.includes(trade.receiveBlueprintId)) {
+      // Allow repeating item reward if desired, or prevent duplicate BP waste
+    }
+
+    const reqCosts = getDiscountedBarterCost(trade.give, rank);
+    for (const c of reqCosts) {
+      if ((st.inventory[c.itemId] ?? 0) < c.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const c of reqCosts) {
+      nextInv[c.itemId] = Math.max(0, (nextInv[c.itemId] ?? 0) - c.qty);
+    }
+    for (const r of trade.receiveItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    const nextBps =
+      trade.receiveBlueprintId && !st.discoveredBlueprints.includes(trade.receiveBlueprintId)
+        ? [...st.discoveredBlueprints, trade.receiveBlueprintId]
+        : st.discoveredBlueprints;
+
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + (trade.receiveCredits ?? 0),
+      inventory: nextInv,
+      discoveredBlueprints: nextBps,
+      economy: {
+        ...st.economy,
+        outpostStanding: {
+          ...st.economy.outpostStanding,
+          [outpost.id]: standingXp + trade.standingGain,
+        },
+        totalBarterTrades: st.economy.totalBarterTrades + 1,
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `BARTER COMPLETE: ${trade.title} (+${trade.standingGain} Standing)`,
+          color: outpost.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.marketDone) {
+      get().completeGuidedStep('market');
+    }
+    get().saveGame();
+    return true;
+  },
+
+  fulfillSupplyContract: (contractId) => {
+    const st = get();
+    const con = BULK_SUPPLY_CONTRACTS.find((c) => c.id === contractId);
+    if (!con) return false;
+    for (const req of con.deliver) {
+      if ((st.inventory[req.itemId] ?? 0) < req.qty) return false;
+    }
+    const nextInv = { ...st.inventory };
+    for (const req of con.deliver) {
+      nextInv[req.itemId] = Math.max(0, (nextInv[req.itemId] ?? 0) - req.qty);
+    }
+    for (const rw of con.rewardItems) {
+      nextInv[rw.itemId] = (nextInv[rw.itemId] ?? 0) + rw.qty;
+    }
+
+    const prevStanding = st.economy.outpostStanding[con.outpostId] ?? 0;
+    const prevCount = st.economy.completedContracts[con.id] ?? 0;
+
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + con.rewardCredits,
+      inventory: nextInv,
+      stats: { ...st.stats, totalCreditsEarned: st.stats.totalCreditsEarned + con.rewardCredits },
+      economy: {
+        ...st.economy,
+        outpostStanding: {
+          ...st.economy.outpostStanding,
+          [con.outpostId]: prevStanding + con.rewardStanding,
+        },
+        completedContracts: {
+          ...st.economy.completedContracts,
+          [con.id]: prevCount + 1,
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `SUPPLY CONTRACT DELIVERED: +${con.rewardCredits.toLocaleString()} CR & +${con.rewardStanding} Standing!`,
+          color: '#34d399',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.marketDone) {
+      get().completeGuidedStep('market');
+    }
+    get().saveGame();
+    return true;
+  },
+
+  launchTradeConvoy: (slotIndex, cfg) => {
+    const st = get();
+    const totalRanks = Object.values(st.economy.outpostStanding).reduce(
+      (acc, xp) => acc + getOutpostRank(xp).rank,
+      0
+    );
+    const maxSlots = getMaxConvoySlots(totalRanks, st.highestSectorBossCleared, st.unlockedHulls.length);
+    if (slotIndex < 0 || slotIndex >= maxSlots) return false;
+    if (!st.unlockedHulls.includes(cfg.hullTier)) return false;
+
+    const allowedItems = getUnlockedConvoyCommodities(st.highestSectorBossCleared);
+    if (!allowedItems.some((m) => m.itemId === cfg.itemId)) return false;
+
+    const maxSector = Math.min(25, st.highestSectorBossCleared + 1);
+    const fromS = Math.max(1, Math.min(maxSector, cfg.fromSectorId));
+    const toS = Math.max(1, Math.min(maxSector, cfg.toSectorId));
+
+    const calc = computeConvoyEconomics({
+      hullTier: cfg.hullTier,
+      fromSectorId: fromS,
+      toSectorId: toS,
+      itemId: cfg.itemId,
+      escorted: cfg.escorted,
+      activeEventId: st.economy.activeEventId,
+      brokerageLevel: st.skills.trade_brokerage?.level ?? 1,
+      logisticsLevel: st.skills.cargo_logistics?.level ?? 1,
+    });
+
+    const filtered = st.economy.convoys.filter((c) => c.slotIndex !== slotIndex);
+    const nextConvoy = {
+      slotIndex,
+      hullTier: cfg.hullTier,
+      fromSectorId: fromS,
+      toSectorId: toS,
+      itemId: cfg.itemId,
+      escorted: cfg.escorted,
+      progress: 0,
+      durationSec: calc.durationSec,
+      runsCompleted: 0,
+      totalCreditsEarned: 0,
+    };
+
+    sfxEngine.playDrydockLock();
+    set({
+      economy: {
+        ...st.economy,
+        convoys: [...filtered, nextConvoy].sort((a, b) => a.slotIndex - b.slotIndex),
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `CONVOY #${slotIndex + 1} LAUNCHED: S${String(fromS).padStart(2, '0')} ↔ S${String(toS).padStart(2, '0')} (Haul +${calc.cargoHaulCredits.toLocaleString()} CR / ${calc.durationSec}s)`,
+          color: '#f6c445',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  recallTradeConvoy: (slotIndex) => {
+    const st = get();
+    sfxEngine.playClick();
+    set({
+      economy: {
+        ...st.economy,
+        convoys: st.economy.convoys.filter((c) => c.slotIndex !== slotIndex),
+      },
+    });
+    get().saveGame();
+  },
+
+  claimStageDriftBonus: (skillId) => {
+    const st = get();
+    const sk = SKILL_MAP[skillId];
+    const activeAct =
+      st.activeSkillTask?.skillId === skillId
+        ? sk?.actions.find((a) => a.id === st.activeSkillTask?.actionId)
+        : sk?.actions[0];
+    const shipStats = st.getShipComputedStats();
+    const qty = Math.max(1, (activeAct?.outputQty ?? 1) * 2);
+    const itemId = activeAct?.outputItemId;
+    const credits = Math.max(
+      12,
+      Math.round((activeAct?.creditsReward ?? 8) * 1.5 * shipStats.lootBonusMult)
+    );
+    const inv = { ...st.inventory };
+    if (itemId) inv[itemId] = (inv[itemId] ?? 0) + qty;
+    const label = itemId ? `+${qty} ${ITEMS[itemId]?.name ?? itemId} & +${credits} CR` : `+${credits} CR`;
+
+    sfxEngine.playRareDrop();
+    set({
+      credits: st.credits + credits,
+      inventory: inv,
+      resonanceCharge: Math.min(100, st.resonanceCharge + 20),
+      stats: { ...st.stats, totalCreditsEarned: st.stats.totalCreditsEarned + credits },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `DRIFT ANOMALY HARVESTED: ${label} (+20% Pulse)!`,
+          color: '#f6c445',
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    return { credits, itemId, qty, label };
   },
 
   claimMission: (missionId) => {
@@ -1647,6 +1933,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     liveTickCount += 1;
     const prevKills = st.stats.totalEnemiesDefeated;
     const prevActions = st.stats.totalActionsCompleted;
+    const prevEnemyId = st.activeCombat?.enemyId ?? null;
+    const prevEnemyKills = prevEnemyId ? st.enemyKillCounts[prevEnemyId] ?? 0 : 0;
     const patch = simulateStep(st, dtSec, nowMs, {
       silent: false,
       checkAchievements: liveTickCount % ACHIEVEMENT_CHECK_EVERY_TICKS === 0,
@@ -1654,6 +1942,37 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (patch) {
       set(patch);
       const after = get();
+
+      // Record live Ace Rival Duel victory & raise celebratory Rival Radio Debrief Banner!
+      if (prevEnemyId && (after.enemyKillCounts[prevEnemyId] ?? 0) > prevEnemyKills) {
+        const defeated = ENEMY_MAP[prevEnemyId];
+        if (defeated?.isRival && defeated.rivalId && defeated.rivalTier) {
+          const rivalMeta = ACE_RIVAL_COMMANDERS.find((r) => r.id === defeated.rivalId);
+          const prevTier = after.story.defeatedRivalTiers[defeated.rivalId] ?? 0;
+          if (defeated.rivalTier > prevTier) {
+            sfxEngine.playRareDrop();
+            set({
+              story: {
+                ...after.story,
+                defeatedRivalTiers: {
+                  ...after.story.defeatedRivalTiers,
+                  [defeated.rivalId]: defeated.rivalTier,
+                },
+              },
+              rivalVictoryBanner: {
+                speaker: defeated.rivalSpeaker ?? 'kestrel',
+                name: rivalMeta?.name ?? defeated.name,
+                shipName: defeated.rivalShipName ?? 'Rival Vessel',
+                tier: defeated.rivalTier,
+                debrief: defeated.rivalDebrief ?? 'Clean engagement, Captain.',
+                credits: defeated.creditsReward,
+                accent: rivalMeta?.accent ?? '#f6c445',
+              },
+            });
+            get().saveGame();
+          }
+        }
+      }
       if (after.guidedOnboarding.active) {
         if (!after.guidedOnboarding.miningDone && after.activeSkillTask?.skillId === 'asteroid_mining' && after.stats.totalActionsCompleted > prevActions) {
           after.completeGuidedStep('mining');
@@ -1786,14 +2105,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       nextGo.missionsDone;
 
     const rewardMap: Record<GuidedOnboardingStepId, { cr: number; itemId?: string; qty?: number; label: string }> = {
-      mining: { cr: 150, itemId: 'ferrite_ore', qty: 12, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
-      refining: { cr: 200, itemId: 'ferrite_plate', qty: 8, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
-      equip: { cr: 250, itemId: 'ferrite_plate', qty: 8, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
-      forge: { cr: 300, itemId: 'nav_data_core', qty: 4, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
-      combat: { cr: 350, itemId: 'patch_gel', qty: 12, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
-      market: { cr: 300, itemId: 'titanium_alloy', qty: 8, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
-      starmap: { cr: 350, itemId: 'cryo_crystal', qty: 10, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
-      missions: { cr: 500, itemId: 'aether_composite', qty: 6, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
+      mining: { cr: 50, itemId: 'ferrite_ore', qty: 10, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
+      refining: { cr: 65, itemId: 'ferrite_plate', qty: 6, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
+      equip: { cr: 80, itemId: 'ferrite_plate', qty: 6, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
+      forge: { cr: 95, itemId: 'nav_data_core', qty: 2, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
+      combat: { cr: 110, itemId: 'patch_gel', qty: 10, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
+      market: { cr: 100, itemId: 'bio_algae', qty: 12, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
+      starmap: { cr: 110, itemId: 'cryo_crystal', qty: 6, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
+      missions: { cr: 150, itemId: 'titanium_alloy', qty: 4, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
     };
     const rw = rewardMap[step];
     const inv = { ...st.inventory };
@@ -2008,37 +2327,128 @@ export const useGameStore = create<GameState>((set, get) => ({
     const defeatedTier = st.story.defeatedRivalTiers[rivalId] ?? 0;
     const nextTier = rival.tiers.find((t) => t.tier === defeatedTier + 1);
     if (!nextTier) return { ok: false };
-    const stats = st.getShipComputedStats();
-    const combatPower = Math.round(stats.attackPower + stats.maxShield * 0.12 + stats.maxHp * 0.08);
-    if (st.highestSectorBossCleared + 1 < nextTier.sectorReq || combatPower < nextTier.powerReq) {
+    if (st.highestSectorBossCleared + 1 < nextTier.sectorReq) {
       return { ok: false };
     }
-    const nextInv = { ...st.inventory };
-    for (const r of nextTier.rewardItems) {
-      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
-    }
-    sfxEngine.playWeaponFire(true);
-    sfxEngine.playRareDrop();
+    const enemyId = getRivalEnemyId(rivalId, nextTier.tier);
+    const enemy = ENEMY_MAP[enemyId];
+    if (!enemy) return { ok: false };
+
+    sfxEngine.playRadioStatic();
+    const stats = st.getShipComputedStats();
+    const hp = st.ship.currentHp <= 0 ? stats.maxHp : Math.min(stats.maxHp, st.ship.currentHp);
+    const shield = Math.min(stats.maxShield, Math.max(st.ship.currentShield, Math.round(stats.maxShield * 0.75)));
+
     set({
-      credits: st.credits + nextTier.rewardCredits,
-      inventory: nextInv,
-      story: {
-        ...st.story,
-        defeatedRivalTiers: { ...st.story.defeatedRivalTiers, [rivalId]: nextTier.tier },
+      activeSkillTask: null,
+      activeView: 'combat',
+      selectedSectorId: enemy.sectorId,
+      rivalVictoryBanner: null,
+      ship: { ...st.ship, currentHp: hp, currentShield: shield },
+      activeCombat: {
+        enemyId: enemy.id,
+        enemyHp: enemy.maxHp,
+        enemyMaxHp: enemy.maxHp,
+        enemyShield: enemy.maxShield,
+        enemyMaxShield: enemy.maxShield,
+        enemyPhaseIndex: 0,
+        playerAttackElapsed: 0,
+        playerAttackInterval: stats.attackInterval,
+        enemyAttackElapsed: 0,
+        enemyAttackInterval: enemy.attackInterval,
+        playerPulseUntil: 0,
+        enemyPulseUntil: 0,
+        respawnTimer: 0,
+        respawnDuration: 2.5,
+        paused: false,
+        bossChargeIn: 7.5,
+        bossCharging: false,
+        bossChargeElapsed: 0,
+        parried: false,
+        enemyStunUntil: 0,
+        sessionKills: 0,
+        sessionCredits: 0,
+        sessionItems: {},
+        combatLog: [
+          {
+            id: uid('clog'),
+            text: `ACE RIVAL INTERCEPT: ${rival.name} (${rival.shipName}) — "${nextTier.taunt}"`,
+            color: rival.accent,
+            time: new Date().toLocaleTimeString(),
+          },
+        ],
       },
       lootPopups: [
         ...st.lootPopups.slice(-4),
         {
           id: uid('pop'),
-          text: `ACE RIVAL DEFEATED: ${rival.name} TIER ${nextTier.tier} (+${nextTier.rewardCredits.toLocaleString()} CR)`,
+          text: `LIVE RIVAL DUEL ENGAGED: ${rival.name} (${rival.shipName})!`,
           color: rival.accent,
           createdAt: Date.now(),
         },
       ],
     });
-    get().saveGame();
-    return { ok: true, debrief: nextTier.defeatDebrief, tier: nextTier.tier };
+    return { ok: true, tier: nextTier.tier };
   },
+
+  advanceStoryOpStage: (opId) => {
+    const st = get();
+    const op = MULTI_STAGE_STORY_OPS.find((o) => o.id === opId);
+    if (!op) return { ok: false };
+    if (st.highestSectorBossCleared < op.unlockSectorCleared) return { ok: false };
+    const completed = st.story.completedStoryOpStages ?? [];
+    const nextStage = op.stages.find((s) => !completed.includes(s.id));
+    if (!nextStage) return { ok: false };
+
+    const prog = getStoryOpStageProgress(nextStage, {
+      totalActions: st.stats.totalActionsCompleted,
+      totalKills: st.stats.totalEnemiesDefeated,
+      highestSectorBossCleared: st.highestSectorBossCleared,
+      hullTier: st.ship.hullTier,
+      totalSkillLevel: st.getTotalSkillLevel(),
+      inventory: st.inventory,
+    });
+    if (!prog.ready) return { ok: false };
+
+    const nextInv = { ...st.inventory };
+    if (nextStage.reqType === 'deliver_item' && nextStage.deliverItemId) {
+      nextInv[nextStage.deliverItemId] = Math.max(0, (nextInv[nextStage.deliverItemId] ?? 0) - nextStage.reqValue);
+    }
+    for (const r of nextStage.rewardItems) {
+      nextInv[r.itemId] = (nextInv[r.itemId] ?? 0) + r.qty;
+    }
+    const nextBps =
+      nextStage.rewardBlueprintId && !st.discoveredBlueprints.includes(nextStage.rewardBlueprintId)
+        ? [...st.discoveredBlueprints, nextStage.rewardBlueprintId]
+        : st.discoveredBlueprints;
+
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + nextStage.rewardCredits,
+      inventory: nextInv,
+      discoveredBlueprints: nextBps,
+      story: {
+        ...st.story,
+        completedStoryOpStages: [...completed, nextStage.id],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `${op.code} [${nextStage.phaseLabel}] COMPLETE! +${nextStage.rewardCredits.toLocaleString()} CR`,
+          color: op.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.missionsDone) {
+      get().completeGuidedStep('missions');
+    }
+    get().saveGame();
+    return { ok: true, debriefQuote: nextStage.debriefQuote };
+  },
+
+  dismissRivalVictoryBanner: () => set({ rivalVictoryBanner: null }),
 
   claimBuildTrial: (trialId) => {
     const st = get();
@@ -2172,7 +2582,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         claimedFactionSteps: [],
         defeatedRivalTiers: {},
         completedTrials: [],
+        completedStoryOpStages: [],
       },
+      economy: createInitialEconomy(),
+      rivalVictoryBanner: null,
 
       credits: doc.starterCredits,
       inventory: baseInv,
@@ -2302,6 +2715,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       showOnboarding: st.showOnboarding,
       guidedOnboarding: st.guidedOnboarding,
       story: st.story,
+      economy: st.economy,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -2426,6 +2840,7 @@ export const useGameStore = create<GameState>((set, get) => ({
               claimedFactionSteps: Array.isArray(data.story.claimedFactionSteps) ? data.story.claimedFactionSteps : [],
               defeatedRivalTiers: data.story.defeatedRivalTiers ?? {},
               completedTrials: Array.isArray(data.story.completedTrials) ? data.story.completedTrials : [],
+              completedStoryOpStages: Array.isArray(data.story.completedStoryOpStages) ? data.story.completedStoryOpStages : [],
             }
           : {
               seenStoryIds: [],
@@ -2435,7 +2850,21 @@ export const useGameStore = create<GameState>((set, get) => ({
               claimedFactionSteps: [],
               defeatedRivalTiers: {},
               completedTrials: [],
+              completedStoryOpStages: [],
             },
+        economy: data.economy
+          ? {
+              ...createInitialEconomy(),
+              ...data.economy,
+              outpostStanding: {
+                ...createInitialEconomy().outpostStanding,
+                ...(data.economy.outpostStanding ?? {}),
+              },
+              completedContracts: data.economy.completedContracts ?? {},
+              convoys: Array.isArray(data.economy.convoys) ? data.economy.convoys : [],
+            }
+          : createInitialEconomy(),
+        rivalVictoryBanner: null,
         stats: data.stats ?? get().stats,
         veins: data.veins ?? {},
         researchPoints: data.researchPoints ?? 0,

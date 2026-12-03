@@ -600,6 +600,117 @@ export const StarMapView: React.FC = () => {
         ctx.restore();
       }
 
+      // 6b. Phase 3 Live Automated Trade Convoys (Retired Hull Freighters + Escorts Flying Trade Lanes!)
+      const activeConvoys = st.economy?.convoys ?? [];
+      for (const cv of activeConvoys) {
+        const fromInReg = cv.fromSectorId >= reg.minId && cv.fromSectorId <= reg.maxId;
+        const toInReg = cv.toSectorId >= reg.minId && cv.toSectorId <= reg.maxId;
+        if (!fromInReg && !toInReg) continue;
+
+        const pFrom = fromInReg
+          ? getRegionSectorPos(cv.fromSectorId, reg, w, h, t)
+          : { x: cv.fromSectorId < reg.minId ? 18 : w - 18, y: h * 0.5 };
+        const pTo = toInReg
+          ? getRegionSectorPos(cv.toSectorId, reg, w, h, t)
+          : { x: cv.toSectorId < reg.minId ? 18 : w - 18, y: h * 0.5 };
+
+        // Same-sector local shuttle loops gracefully around the sector
+        const isLocal = cv.fromSectorId === cv.toSectorId;
+        let cx = 0;
+        let cy = 0;
+        let ang = 0;
+
+        if (isLocal) {
+          const orbAng = cv.progress * Math.PI * 2;
+          const orbR = planetBaseSize * 0.92;
+          cx = pFrom.x + Math.cos(orbAng) * orbR;
+          cy = pFrom.y + Math.sin(orbAng) * orbR * 0.65;
+          ang = Math.atan2(Math.cos(orbAng) * 0.65, -Math.sin(orbAng)) + Math.PI / 2;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(246, 196, 69, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 6]);
+          ctx.beginPath();
+          ctx.ellipse(pFrom.x, pFrom.y, orbR, orbR * 0.65, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        } else {
+          const midX = (pFrom.x + pTo.x) * 0.5;
+          const midY = (pFrom.y + pTo.y) * 0.5 + (cv.slotIndex % 2 === 0 ? -36 : 36);
+
+          // Glowing golden-emerald trade lane arc
+          ctx.save();
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 7]);
+          ctx.lineDashOffset = -t * 28;
+          ctx.beginPath();
+          ctx.moveTo(pFrom.x, pFrom.y);
+          ctx.quadraticCurveTo(midX, midY, pTo.x, pTo.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          const outbound = cv.progress < 0.5;
+          const u = outbound ? cv.progress * 2 : (1 - cv.progress) * 2;
+          cx = (1 - u) * (1 - u) * pFrom.x + 2 * (1 - u) * u * midX + u * u * pTo.x;
+          cy = (1 - u) * (1 - u) * pFrom.y + 2 * (1 - u) * u * midY + u * u * pTo.y;
+          const dx = (2 * (1 - u) * (midX - pFrom.x) + 2 * u * (pTo.x - midX)) * (outbound ? 1 : -1);
+          const dy = (2 * (1 - u) * (midY - pFrom.y) + 2 * u * (pTo.y - midY)) * (outbound ? 1 : -1);
+          ang = Math.atan2(dy, dx) + Math.PI / 2;
+        }
+
+        const cHull = HULL_TIERS[Math.min(HULL_TIERS.length - 1, Math.max(0, cv.hullTier - 1))];
+        const cImg = loadImg(cHull.asset);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        // Subtle golden freighter engine glow
+        ctx.fillStyle = 'rgba(246, 196, 69, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 2.5, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (cImg) {
+          ctx.shadowColor = '#34d399';
+          ctx.shadowBlur = 8;
+          ctx.drawImage(cImg, -14, -14, 28, 28);
+        }
+        // Flanking Wingman Escort Chevron Dots when Escorted!
+        if (cv.escorted) {
+          ctx.fillStyle = '#38bdf8';
+          for (const sx of [-16, 16]) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -5);
+            ctx.lineTo(sx - 3.5, 4);
+            ctx.lineTo(sx + 3.5, 4);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        // Compact floating Convoy Tag
+        ctx.save();
+        ctx.font = '700 9.5px "Exo 2", sans-serif';
+        const cTag = `CV${cv.slotIndex + 1}`;
+        const tw = ctx.measureText(cTag).width + 8;
+        ctx.fillStyle = 'rgba(6, 14, 26, 0.86)';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(cx - tw / 2, cy - 24, tw, 13, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#86efac';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cTag, cx, cy - 17.5);
+        ctx.restore();
+      }
+
       // 7. Shockwaves & Particles
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];

@@ -1,4 +1,5 @@
 import { CombatStyle, EnemyDef, SectorDef } from '../types/game';
+import { ACE_RIVAL_COMMANDERS } from './storyPhase2';
 
 const STYLES: CombatStyle[] = ['kinetic', 'energy', 'ordnance', 'drone'];
 
@@ -455,8 +456,72 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
   };
 });
 
+export function getRivalEnemyId(rivalId: string, tier: number): string {
+  return `ace_${rivalId}_t${tier}`;
+}
+
+const RIVAL_ASSETS: Record<string, string> = {
+  rival_kestrel: 'assets/baked/enemies/boss_crimson_corsair.webp',
+  rival_ironclad: 'assets/baked/enemies/boss_aether_bastion.webp',
+  rival_virex: 'assets/baked/enemies/boss_sovereign_dreadnought.webp',
+};
+
+const RIVAL_WEAKNESS: Record<string, CombatStyle> = {
+  rival_kestrel: 'drone',
+  rival_ironclad: 'energy',
+  rival_virex: 'ordnance',
+};
+
+/** Real Live Ace Rival Duelists (fought directly inside the Combat Arena with phases & tactics!). */
+export const RIVAL_ENEMIES: EnemyDef[] = ACE_RIVAL_COMMANDERS.flatMap((rival) =>
+  rival.tiers.map((t) => {
+    const sec = Math.max(1, Math.min(25, t.sectorReq));
+    const scale = Math.pow(1.40, sec - 1);
+    const atkMult = sec >= 15 ? 1.18 : 1.0;
+    return {
+      id: getRivalEnemyId(rival.id, t.tier),
+      sectorId: sec,
+      orderIndex: 99,
+      isBoss: true,
+      isRival: true,
+      rivalId: rival.id,
+      rivalTier: t.tier,
+      rivalSpeaker: rival.speaker,
+      rivalShipName: rival.shipName,
+      rivalAdaptation: t.adaptation,
+      rivalTaunt: t.taunt,
+      rivalDebrief: t.defeatDebrief,
+      name: `${rival.name} (Tier ${t.tier})`,
+      title: `Ace Rival Duel • ${rival.shipName} • ${t.adaptation}`,
+      level: Math.min(100, sec * 4 + t.tier * 2),
+      maxHp: Math.round(165 * scale),
+      maxShield: Math.round(95 * scale),
+      attackPower: Math.round(15.5 * Math.pow(1.36, sec - 1) * atkMult),
+      attackInterval: Number(Math.max(1.15, 2.0 - sec * 0.032).toFixed(2)),
+      defense: Math.round(10 * Math.pow(1.26, sec - 1) * 2.4),
+      xpReward: Math.round(190 * Math.pow(1.40, sec - 1)),
+      creditsReward: t.rewardCredits,
+      asset: RIVAL_ASSETS[rival.id] ?? 'assets/baked/enemies/boss_crimson_corsair.webp',
+      phases: [
+        `Phase I: ${t.adaptation}`,
+        `Phase II: Ace Counter-Volley`,
+        `Phase III: Full Overclock Duel`,
+      ],
+      weakness: RIVAL_WEAKNESS[rival.id] ?? 'kinetic',
+      drops: t.rewardItems.map((ri) => ({
+        itemId: ri.itemId,
+        minQty: ri.qty,
+        maxQty: ri.qty,
+        chance: 1.0,
+      })),
+    };
+  })
+);
+
 export const ALL_ENEMIES: EnemyDef[] = SECTORS.flatMap((s) => s.enemies);
-export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(ALL_ENEMIES.map((e) => [e.id, e]));
+export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(
+  [...ALL_ENEMIES, ...RIVAL_ENEMIES].map((e) => [e.id, e])
+);
 
 /** Phase III bosses re-tune their armor: the weakness rotates to the next combat style. */
 export function getEffectiveWeakness(enemy: EnemyDef, phaseIndex: number): CombatStyle {

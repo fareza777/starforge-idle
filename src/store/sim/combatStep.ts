@@ -65,6 +65,7 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
   }
 
   playerAttack(d, ctx, env, cfg, c, enemy);
+  if (!d.activeCombat) return;
   if (c.respawnTimer > 0) {
     d.activeCombat = c;
     return;
@@ -188,7 +189,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
 
   d.enemyKillCounts = { ...d.enemyKillCounts, [enemy.id]: (d.enemyKillCounts[enemy.id] ?? 0) + 1 };
   const wasFirstKill = d.enemyKillCounts[enemy.id] === 1;
-  if (enemy.isBoss && enemy.sectorId > d.highestSectorBossCleared) d.highestSectorBossCleared = enemy.sectorId;
+  if (enemy.isBoss && !enemy.isRival && enemy.sectorId > d.highestSectorBossCleared) d.highestSectorBossCleared = enemy.sectorId;
 
   progressBounty(d, ctx, enemy, gainedXp, nowMs);
 
@@ -201,22 +202,43 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
 
   if (!ctx.silent) {
     d.telemetry = [...d.telemetry, { timestamp: nowMs, xpGained: gainedXp, creditsGained: gainedCr, damageDealt: 0, itemsGained, itemsConsumed: {} }];
-    if (wasFirstKill || enemy.isBoss) {
+    if (enemy.isRival) {
       pushPopup(
         d,
         ctx,
-        enemy.isBoss ? `BOSS DEFEATED: ${enemy.name}! SECTOR ${enemy.sectorId + 1} OPEN!` : `NEW HOSTILE UNLOCKED IN SECTOR ${String(enemy.sectorId).padStart(2, '0')}!`,
+        `ACE RIVAL DEFEATED: ${enemy.name}! +${gainedCr.toLocaleString()} CR`,
         '#f6c445',
         nowMs,
         2
       );
+      pushVfx(d, ctx, { kind: 'enemy_kill', value: 'ACE RIVAL DEFEATED!', color: '#fbbf24', timestamp: nowMs });
+      logLine(c, ctx, `ACE RIVAL DUEL WON vs ${enemy.name}! +${gainedXp} XP, +${gainedCr} CR.`, '#f6c445');
+    } else {
+      if (wasFirstKill || enemy.isBoss) {
+        pushPopup(
+          d,
+          ctx,
+          enemy.isBoss ? `BOSS DEFEATED: ${enemy.name}! SECTOR ${enemy.sectorId + 1} OPEN!` : `NEW HOSTILE UNLOCKED IN SECTOR ${String(enemy.sectorId).padStart(2, '0')}!`,
+          '#f6c445',
+          nowMs,
+          2
+        );
+      }
+      pushVfx(d, ctx, { kind: 'enemy_kill', value: enemy.isBoss ? 'BOSS DESTROYED!' : 'TARGET DESTROYED', color: '#fbbf24', timestamp: nowMs });
+      const unlockNotice = wasFirstKill ? (enemy.isBoss ? ` SECTOR ${enemy.sectorId + 1} JUMP GATE UNLOCKED!` : ' NEXT HOSTILE UNLOCKED!') : '';
+      logLine(c, ctx, `Destroyed ${enemy.name}! +${gainedXp} XP, +${gainedCr} CR.${unlockNotice}`, '#4ade80');
     }
-    pushVfx(d, ctx, { kind: 'enemy_kill', value: enemy.isBoss ? 'BOSS DESTROYED!' : 'TARGET DESTROYED', color: '#fbbf24', timestamp: nowMs });
-    const unlockNotice = wasFirstKill ? (enemy.isBoss ? ` SECTOR ${enemy.sectorId + 1} JUMP GATE UNLOCKED!` : ' NEXT HOSTILE UNLOCKED!') : '';
-    logLine(c, ctx, `Destroyed ${enemy.name}! +${gainedXp} XP, +${gainedCr} CR.${unlockNotice}`, '#4ade80');
   }
 
-  if (enemy.isBoss) rollBossPart(d, ctx, enemy, wasFirstKill, nowMs);
+  if (enemy.isBoss && !enemy.isRival) rollBossPart(d, ctx, enemy, wasFirstKill, nowMs);
+
+  // Live Ace Rival duels are clean 1v1 victories — conclude duel cleanly instead of looping respawn!
+  if (enemy.isRival) {
+    c.enemyHp = 0;
+    c.enemyShield = 0;
+    d.activeCombat = null;
+    return;
+  }
 
   if (wasFirstKill && (cfg.ascensionPerks?.asc_auto_advance ?? 0) > 0 && !enemy.isBoss) {
     const nextEn = SECTORS.find((s) => s.id === enemy.sectorId)?.enemies[enemy.orderIndex + 1];

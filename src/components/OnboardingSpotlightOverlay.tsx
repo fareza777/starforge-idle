@@ -78,7 +78,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click this highlighted Asteroid Mining operation to ignite your extraction laser and start harvesting Ferrite Ore automatically.',
           whyItMatters:
             'Mining supplies raw ores for the Foundry, earns Discipline XP & Mastery Pool, and continues running while you manage other decks or go offline.',
-          reward: '+150 CR & +12 Ferrite Ore',
+          reward: '+50 CR & +10 Ferrite Ore',
           selectors: ['[data-onboard="mining-first-action"]'],
           badgeText: 'CLICK TO START MINING',
         };
@@ -92,7 +92,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Jump back to Asteroid Mining on the Extraction Bay (EXT) deck to fire your extraction laser.',
           whyItMatters:
             'The left Ship Decks rail organizes all 50 disciplines into 5 compartments: TAC, EXT, FAB, SCI, and OPS.',
-          reward: '+150 CR & +12 Ferrite Ore',
+          reward: '+50 CR & +10 Ferrite Ore',
           selectors: ['[data-onboard="guide-jump-btn"]'],
           badgeText: 'OPEN ASTEROID MINING',
           onQuickJump: () => {
@@ -113,7 +113,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click the highlighted Ferrite Plate refining job to convert your raw Ferrite Ore into structural ship-grade alloy plates.',
           whyItMatters:
             'Refined alloys are the backbone of STARWRIGHT: you need them to forge 3D ship parts, enhance modules up to +10, and evolve through all 10 Hull Tiers.',
-          reward: '+200 CR & +8 Ferrite Plates',
+          reward: '+65 CR & +6 Ferrite Plates',
           selectors: ['[data-onboard="mining-first-action"]', '[data-onboard="skill-first-action"]'],
           badgeText: 'CLICK TO REFINE PLATES',
         };
@@ -127,7 +127,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Chief Engineer Orin here. Now let us turn that raw ore into real armor plating—jump to Ore Refining on the FAB deck.',
           whyItMatters:
             'We just deposited +12 Ferrite Ore into your hold so you can test the Extraction → Fabrication production chain right away.',
-          reward: '+200 CR & +8 Ferrite Plates',
+          reward: '+65 CR & +6 Ferrite Plates',
           selectors: ['[data-onboard="guide-jump-btn"]'],
           badgeText: 'OPEN ORE REFINING',
           onQuickJump: () => {
@@ -148,7 +148,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Open Ship Builder in the top command header to inspect your rotating 3D Flagship and mount modular hardware.',
           whyItMatters:
             'Unlike basic clickers, every part you mount physically attaches to your 3D flagship in the drydock, combat arena, and skill bay!',
-          reward: '+250 CR & +8 Ferrite Plates',
+          reward: '+80 CR & +6 Ferrite Plates',
           selectors: ['[data-nav-anchor="shipyard"]'],
           badgeText: 'OPEN 3D SHIP BUILDER',
           onQuickJump: () => {
@@ -167,7 +167,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click "Equip 3D" on your spare starter module below (or enhance any mounted part) to bolt it straight onto your live 3D hull!',
           whyItMatters:
             'Equipping matching hardpoint pairs activates Modular Set Synergies (like Hyper-Velocity Volley or Harmonic Aegis Grid) for massive passive boosts.',
-          reward: '+250 CR & +8 Ferrite Plates',
+          reward: '+80 CR & +6 Ferrite Plates',
           selectors: [
             '[data-onboard="shipyard-equip-action"]',
             '[data-onboard="shipyard-enhance-action"]',
@@ -187,7 +187,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Return to Ship Builder to forge a new blueprint part, enhance a mounted module (+1), or upgrade a permanent Core Tuning hardpoint.',
           whyItMatters:
             'Forging upgrades lets you tailor your build—stacking Attack, Crit, Shield, Speed, or Loot Yield across 14 hardpoints and 3 saved Loadout Presets.',
-          reward: '+300 CR & +4 Nav Data Cores',
+          reward: '+95 CR & +2 Nav Data Cores',
           selectors: ['[data-nav-anchor="shipyard"]'],
           badgeText: 'OPEN SHIP BUILDER',
           onQuickJump: () => {
@@ -206,7 +206,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click "+1 Enhance" on any owned part, OR open "Craft Parts" to forge a brand-new 3D part from blueprints, OR upgrade any slot in "Core Tuning".',
           whyItMatters:
             'Every +1 Enhancement permanently boosts that part’s stats. You can also salvage older parts for Credits & alloys anytime.',
-          reward: '+300 CR & +4 Nav Data Cores',
+          reward: '+95 CR & +2 Nav Data Cores',
           selectors: [
             '[data-onboard="shipyard-enhance-action"]',
             '[data-onboard="shipyard-forge-tab"]',
@@ -226,7 +226,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Your upgraded flagship is combat-ready. Click Combat in the top bar to engage your first Sector 01 hostile contact.',
           whyItMatters:
             'Defeating Sector patrols unlocks deeper targets and the Sector Boss. Clearing each Sector Boss opens the next Jump-Gate (S01 → S25)!',
-          reward: '+350 CR & +12 Patch Gel',
+          reward: '+110 CR & +10 Patch Gel',
           selectors: ['[data-nav-anchor="combat"]'],
           badgeText: 'OPEN COMBAT BRIDGE',
           onQuickJump: () => {
@@ -245,7 +245,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click "Fight" on this highlighted Sector 01 target. Try switching Weapon Style to match weaknesses, and fire Overdrive or Shield Surge when charged!',
           whyItMatters:
             'Combat runs smoothly in the background too—you can monitor active battles from the bottom-right Mini-HUD while checking other screens.',
-          reward: '+350 CR & +12 Patch Gel',
+          reward: '+110 CR & +10 Patch Gel',
           selectors: ['[data-onboard="combat-first-enemy"]'],
           badgeText: 'CLICK FIGHT TO ENGAGE',
         };
@@ -261,7 +261,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Open Market (or Cargo Hold) in the top header to inspect your loot, liquidate surplus salvage, or purchase combat repair supplies.',
           whyItMatters:
             'A healthy Credit reserve keeps your drydock forging non-stop. Use the ×1 / ×5 / ×25 batch selector to buy Repair Kits or alloys fast.',
-          reward: '+300 CR & +8 Titanium Alloy',
+          reward: '+100 CR & +12 Bio-Algae',
           selectors: ['[data-nav-anchor="market"]'],
           badgeText: 'OPEN GALACTIC MARKET',
           onQuickJump: () => {
@@ -280,7 +280,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Purchase any supply item (like Patch Gel or Fuel) OR sell surplus cargo from your Cargo Hold to verify trade relay clearance.',
           whyItMatters:
             'Keep Patch Gel or Nano Repair Kits stocked—your ship auto-consumes them in battle whenever Hull HP drops below your Auto-Repair threshold.',
-          reward: '+300 CR & +8 Titanium Alloy',
+          reward: '+100 CR & +12 Bio-Algae',
           selectors: ['[data-onboard="market-first-buy"]', '[data-onboard="cargo-first-sell"]'],
           badgeText: 'BUY OR SELL AN ITEM',
           canConfirmHere: true,
@@ -298,7 +298,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click Star Map in the top bar to view all 25 Jump-Gate sectors, active Sector Anomalies, and Uncharted Mystery Planets.',
           whyItMatters:
             'Clicking pulsing golden/cyan Sector Anomalies grants instant burst Credits, XP, and rare items—while Uncharted Planets unlock Epic Blueprints!',
-          reward: '+350 CR & +10 Cryo Crystal',
+          reward: '+110 CR & +6 Cryo Crystal',
           selectors: ['[data-nav-anchor="starmap"]'],
           badgeText: 'OPEN GALACTIC STAR-MAP',
           onQuickJump: () => {
@@ -317,7 +317,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Click any Sector node (or pulsing Anomaly / Mystery Planet) on the live 3D Star-Map to view its passive Sector Buff and Boss dossier, then confirm below.',
           whyItMatters:
             'Your flagship physically warps between sectors across 3 Regions: Outer Frontier (S01–09), Mid-Rim Nebula (S10–17), and Omega Core (S18–25).',
-          reward: '+350 CR & +10 Cryo Crystal',
+          reward: '+110 CR & +6 Cryo Crystal',
           selectors: ['[data-onboard="starmap-canvas"]', '[data-nav-anchor="starmap"]'],
           badgeText: 'INSPECT LIVE STAR-MAP',
           canConfirmHere: true,
@@ -335,7 +335,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Final commissioning check! Click Story & Ops in the top header to review the 5-Act Storyline, 4 Faction Contracts, Black-Box Wreckage, Ace Rivals, and Build Trials.',
           whyItMatters:
             'Claiming Faction steps, decoding Black-Boxes, and defeating Ace Rivals awards massive Credits, alloys, and exclusive Mk-III Epic Blueprints!',
-          reward: '+500 CR & +6 Aether Composite',
+          reward: '+150 CR & +4 Titanium Alloy',
           selectors: ['[data-nav-anchor="missions"]'],
           badgeText: 'OPEN STORY & OPS',
           onQuickJump: () => {
@@ -354,11 +354,11 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
             'Here you can replay voiced Story Chapters, advance 4 Factions, decode Black-Box lore fragments, duel Ace Rivals, and claim Build Trials. Ready to take full command?',
           whyItMatters:
             'You can replay this 8-Stage Academy Guide anytime from Settings. Good hunting across all 25 sectors, Captain!',
-          reward: '+500 CR & +6 Aether Composite',
+          reward: '+150 CR & +4 Titanium Alloy',
           selectors: ['[data-onboard="quests-hub-tabs"]', '[data-nav-anchor="missions"]'],
           badgeText: '5-ACT STORY & 4 OPS SYSTEMS',
           canConfirmHere: true,
-          confirmLabel: 'Graduate Academy (+500 CR)',
+          confirmLabel: 'Graduate Academy (+150 CR)',
         };
       }
     }

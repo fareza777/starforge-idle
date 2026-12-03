@@ -22,6 +22,8 @@ import { HULL_TIERS } from '../data/shipEvolution';
 import { BakedProgressBar } from '../components/BakedProgressBar';
 import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
+import { RadioCharacterEmblem } from '../components/StoryRadioModal';
+import { RADIO_CHARACTERS } from '../data/storyPhase2';
 import { CombatStance, CombatStyle } from '../types/game';
 
 const REPAIR_IDS = [
@@ -77,6 +79,9 @@ export const CombatView: React.FC = () => {
   const overdriveCharge = useGameStore((s) => s.overdriveCharge);
   const triggerCombatOverdrive = useGameStore((s) => s.triggerCombatOverdrive);
   const triggerShieldSurge = useGameStore((s) => s.triggerShieldSurge);
+  const rivalVictoryBanner = useGameStore((s) => s.rivalVictoryBanner);
+  const dismissRivalVictoryBanner = useGameStore((s) => s.dismissRivalVictoryBanner);
+  const setView = useGameStore((s) => s.setView);
 
   const maxUnlockedSectorId = Math.min(SECTORS.length, highestSectorBossCleared + 1);
   // Only expose unlocked zones + 1 next locked Jump-Gate teaser (prevents spoiling all 25 zones at once)
@@ -539,6 +544,100 @@ export const CombatView: React.FC = () => {
               pointerEvents: 'none',
             }}
           >
+            {/* Live Ace Rival / Sector Boss Mid-Battle Radio Comms Strip */}
+            {activeCombat && activeEnemy && (activeEnemy.isRival || activeEnemy.isBoss) && activeCombat.respawnTimer <= 0 && !parryWindow && (
+              <div
+                style={{
+                  maxWidth: '94%',
+                  padding: '6px 11px',
+                  borderRadius: 8,
+                  background: 'rgba(6, 12, 24, 0.86)',
+                  border: `1px solid ${activeEnemy.isRival ? '#fb7185' : '#f6c445'}88`,
+                  boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                }}
+              >
+                <RadioCharacterEmblem
+                  character={
+                    RADIO_CHARACTERS[activeEnemy.rivalSpeaker ?? 'vex'] ?? RADIO_CHARACTERS.kestrel
+                  }
+                  size={34}
+                  speaking
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div className="font-display" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', color: activeEnemy.isRival ? '#fb7185' : '#f6c445' }}>
+                    {activeEnemy.isRival
+                      ? `ACE RIVAL DUEL • ${activeEnemy.rivalShipName} • ${activeEnemy.rivalAdaptation}`
+                      : `SECTOR BOSS TELEMETRY • ${activePhaseLabel ?? activeEnemy.title}`}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 420 }}>
+                    {activeEnemy.isRival && activeEnemy.rivalTaunt
+                      ? `“${activeEnemy.rivalTaunt}”`
+                      : `Weakness: ${weakness?.toUpperCase()} — Match weapon style for +25% damage!`}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Celebratory Ace Rival Victory Radio Debrief Card */}
+            {rivalVictoryBanner && !activeCombat && (
+              <div
+                style={{
+                  width: 'min(92%, 440px)',
+                  padding: '13px 15px',
+                  borderRadius: 10,
+                  background: 'rgba(6, 13, 26, 0.96)',
+                  border: `1.5px solid ${rivalVictoryBanner.accent}`,
+                  boxShadow: `0 16px 40px rgba(0,0,0,0.85), 0 0 26px ${rivalVictoryBanner.accent}44`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 9,
+                  pointerEvents: 'auto',
+                  marginTop: 18,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <RadioCharacterEmblem
+                    character={RADIO_CHARACTERS[rivalVictoryBanner.speaker] ?? RADIO_CHARACTERS.kestrel}
+                    size={48}
+                    speaking
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, color: '#f6c445', letterSpacing: '0.06em' }}>
+                      ACE RIVAL DEFEATED — TIER {rivalVictoryBanner.tier}
+                    </div>
+                    <div style={{ fontSize: 12, color: rivalVictoryBanner.accent, fontWeight: 600 }}>
+                      {rivalVictoryBanner.name} ({rivalVictoryBanner.shipName}) • +{rivalVictoryBanner.credits.toLocaleString()} CR
+                    </div>
+                  </div>
+                </div>
+                <p className="text-justified" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#eef5ff' }}>
+                  “{rivalVictoryBanner.debrief}”
+                </p>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button
+                    className="baked-btn baked-btn-primary"
+                    style={{ padding: '4px 10px', fontSize: 11.5 }}
+                    onClick={dismissRivalVictoryBanner}
+                  >
+                    Stay in Combat
+                  </button>
+                  <button
+                    className="baked-btn baked-btn-gold"
+                    style={{ padding: '4px 12px', fontSize: 11.5 }}
+                    onClick={() => {
+                      dismissRivalVictoryBanner();
+                      setView('missions');
+                    }}
+                  >
+                    Return to Story &amp; Ops
+                  </button>
+                </div>
+              </div>
+            )}
+
             {activeCombat && activeCombat.respawnTimer > 0 && (
               <div
                 style={{

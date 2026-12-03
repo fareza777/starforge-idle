@@ -47,6 +47,7 @@ export const SkillView: React.FC = () => {
   const getMaxDroneSlots = useGameStore((s) => s.getMaxDroneSlots);
   const assignDroneTask = useGameStore((s) => s.assignDroneTask);
   const stopDroneTask = useGameStore((s) => s.stopDroneTask);
+  const veins = useGameStore((s) => s.veins);
   const maxDroneSlots = getMaxDroneSlots();
 
   const skill = SKILL_MAP[selectedSkillId];
@@ -69,6 +70,12 @@ export const SkillView: React.FC = () => {
   const now = Date.now();
   const isPulsing = Boolean(activeSkillTask && activeSkillTask.pulseUntil > now);
   const progress = activeSkillTask ? activeSkillTask.elapsed / Math.max(0.1, activeSkillTask.duration) : 0;
+  const activeVein = skill.category === 'extraction' && activeAction ? veins[activeAction.id] : undefined;
+  const veinRescanLeftSec =
+    isThisSkillActive && activeVein && activeVein.hp <= 0
+      ? Math.max(0, (activeVein.respawnUntil - now) / 1000)
+      : 0;
+  const isVeinRescanning = isThisSkillActive && Boolean(activeVein && activeVein.hp <= 0);
 
   if (!unlocked) {
     return (
@@ -179,10 +186,18 @@ export const SkillView: React.FC = () => {
               </span>
             </div>
             <BakedProgressBar
-              progress={isThisSkillActive ? progress : 0}
+              progress={isVeinRescanning ? Math.max(0.15, 1 - veinRescanLeftSec / 6) : isThisSkillActive ? progress : 0}
               isCompletePulse={isThisSkillActive && isPulsing}
-              color={skill.accent}
-              label={isThisSkillActive ? (isPulsing ? '100.0% SYNCED!' : `${(progress * 100).toFixed(1)}%`) : 'STANDBY'}
+              color={isVeinRescanning ? '#38bdf8' : skill.accent}
+              label={
+                isVeinRescanning
+                  ? `RE-SCANNING DEPOSIT (${veinRescanLeftSec.toFixed(1)}s)...`
+                  : isThisSkillActive
+                  ? isPulsing
+                    ? '100.0% SYNCED!'
+                    : `${(progress * 100).toFixed(1)}%`
+                  : 'STANDBY'
+              }
               height={24}
             />
           </div>

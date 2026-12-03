@@ -21,6 +21,9 @@ import {
   BLACK_BOX_INVESTIGATIONS,
   ENGINEER_BUILD_TRIALS,
   FACTION_STORYLINES,
+  getStoryOpsReadyBreakdown,
+  getStoryOpStageProgress,
+  MULTI_STAGE_STORY_OPS,
   RADIO_CHARACTERS,
   STORY_CHAPTERS,
 } from '../data/storyPhase2';
@@ -40,6 +43,7 @@ export const QuestsView: React.FC = () => {
   const [charIndex, setCharIndex] = useState(0);
   const [showingCompletion, setShowingCompletion] = useState(false);
   const [rivalDebriefs, setRivalDebriefs] = useState<Record<string, string>>({});
+  const [opDebriefs, setOpDebriefs] = useState<Record<string, string>>({});
 
   const skills = useGameStore((s) => s.skills);
   const stats = useGameStore((s) => s.stats);
@@ -59,6 +63,7 @@ export const QuestsView: React.FC = () => {
   const decodeBlackBox = useGameStore((s) => s.decodeBlackBox);
   const engageAceRival = useGameStore((s) => s.engageAceRival);
   const claimBuildTrial = useGameStore((s) => s.claimBuildTrial);
+  const advanceStoryOpStage = useGameStore((s) => s.advanceStoryOpStage);
 
   const shipStats = getShipComputedStats();
   const activeSynergies = getActiveSynergies();
@@ -106,11 +111,42 @@ export const QuestsView: React.FC = () => {
       ? RADIO_CHARACTERS.zero_one
       : RADIO_CHARACTERS.vex;
 
-  const tabs: Array<{ id: QuestHubMode; label: string; badge: string; icon: React.FC<{ size?: number; color?: string }>; accent: string }> = [
+  const readyCounts = getStoryOpsReadyBreakdown({
+    highestSectorBossCleared,
+    totalActions: stats.totalActionsCompleted,
+    totalKills: stats.totalEnemiesDefeated,
+    hullTier: ship.hullTier,
+    totalSkillLevel,
+    inventory,
+    equippedCount: Object.keys(equippedParts).length,
+    activeSynergies: activeSynergies.length,
+    attackPower: shipStats.attackPower,
+    maxShield: shipStats.maxShield,
+    critChance: shipStats.critChance,
+    seenStoryIds: story.seenStoryIds,
+    claimedFactionSteps: story.claimedFactionSteps,
+    decodedBlackBoxes: story.decodedBlackBoxes,
+    defeatedRivalTiers: story.defeatedRivalTiers,
+    completedTrials: story.completedTrials,
+    completedStoryOpStages: story.completedStoryOpStages ?? [],
+  });
+  const readyContractsCount = MISSIONS.filter(
+    (m) => !claimedMissions.includes(m.id) && getProgressValue(m) >= m.requirement.targetValue
+  ).length;
+
+  const tabs: Array<{
+    id: QuestHubMode;
+    label: string;
+    badge: string;
+    ready: number;
+    icon: React.FC<{ size?: number; color?: string }>;
+    accent: string;
+  }> = [
     {
       id: 'story',
       label: '5-Act Story',
       badge: `${story.seenStoryIds.length}/${STORY_CHAPTERS.length}`,
+      ready: readyCounts.story,
       icon: Radio,
       accent: '#38bdf8',
     },
@@ -118,6 +154,7 @@ export const QuestsView: React.FC = () => {
       id: 'factions',
       label: 'Factions',
       badge: `${story.claimedFactionSteps.length}/12`,
+      ready: readyCounts.factions,
       icon: Flag,
       accent: '#34d399',
     },
@@ -125,6 +162,7 @@ export const QuestsView: React.FC = () => {
       id: 'blackbox',
       label: 'Black-Boxes',
       badge: `${story.decodedBlackBoxes.length}/${BLACK_BOX_INVESTIGATIONS.length}`,
+      ready: readyCounts.blackbox,
       icon: Disc,
       accent: '#c084fc',
     },
@@ -132,6 +170,7 @@ export const QuestsView: React.FC = () => {
       id: 'rivals',
       label: 'Ace Rivals',
       badge: `${Object.values(story.defeatedRivalTiers).reduce((a, b) => a + b, 0)}/7`,
+      ready: readyCounts.rivals,
       icon: Crosshair,
       accent: '#fb7185',
     },
@@ -139,6 +178,7 @@ export const QuestsView: React.FC = () => {
       id: 'trials',
       label: 'Build Trials',
       badge: `${story.completedTrials.length}/${ENGINEER_BUILD_TRIALS.length}`,
+      ready: readyCounts.trials,
       icon: Wrench,
       accent: '#f6c445',
     },
@@ -146,6 +186,7 @@ export const QuestsView: React.FC = () => {
       id: 'contracts',
       label: 'Command Quests',
       badge: `${claimedMissions.length}/${MISSIONS.length}`,
+      ready: readyContractsCount,
       icon: ScrollText,
       accent: '#22d3ee',
     },
@@ -153,8 +194,8 @@ export const QuestsView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: 12, overflow: 'hidden' }}>
-      {/* Top 6-Mode Story & Operations Switcher */}
-      <div data-onboard="quests-hub-tabs" className="baked-panel" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, flexShrink: 0 }}>
+      {/* Top 6-Mode Story & Operations Switcher (Responsive Wrap — Never Clips!) */}
+      <div data-onboard="quests-hub-tabs" className="baked-panel" style={{ padding: '7px 9px', display: 'flex', flexWrap: 'wrap', gap: 6, flexShrink: 0 }}>
         {tabs.map((t) => {
           const active = hubMode === t.id;
           const Icon = t.icon;
@@ -166,25 +207,48 @@ export const QuestsView: React.FC = () => {
                 setHubMode(t.id);
               }}
               style={{
+                flex: '1 1 128px',
+                minWidth: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 6,
-                padding: '7px 10px',
+                gap: 5,
+                padding: '6px 8px',
                 borderRadius: 6,
                 cursor: 'pointer',
                 background: active
                   ? `linear-gradient(155deg, ${t.accent}30, rgba(9, 17, 32, 0.94))`
                   : 'rgba(8, 15, 29, 0.82)',
-                border: `1.5px solid ${active ? t.accent : 'rgba(148, 163, 184, 0.22)'}`,
+                border: `1.5px solid ${active ? t.accent : t.ready > 0 ? `${t.accent}88` : 'rgba(148, 163, 184, 0.22)'}`,
                 color: active ? '#ffffff' : '#cbd5e1',
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 <Icon size={14} color={active ? t.accent : '#94a3b8'} /> {t.label}
               </span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: active ? t.accent : '#7b90ae', flexShrink: 0 }}>
-                {t.badge}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                {t.ready > 0 && (
+                  <span
+                    style={{
+                      minWidth: 16,
+                      height: 16,
+                      padding: '0 4px',
+                      borderRadius: 99,
+                      background: '#e11d48',
+                      color: '#ffffff',
+                      fontSize: 10,
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {t.ready}
+                  </span>
+                )}
+                <span style={{ fontSize: 11, fontWeight: 800, color: active ? t.accent : '#7b90ae' }}>
+                  {t.badge}
+                </span>
               </span>
             </button>
           );
@@ -295,6 +359,168 @@ export const QuestsView: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+
+          {/* ==================== MULTI-STAGE STORY OPERATIONS (RECON -> LOGISTICS -> ENGAGEMENT -> DEBRIEF) ==================== */}
+          <div className="baked-panel" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <div className="font-display" style={{ fontSize: 16.5, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em' }}>
+                  MULTI-STAGE CAMPAIGN OPERATIONS (RECON → LOGISTICS → ENGAGEMENT → DEBRIEF)
+                </div>
+                <div style={{ fontSize: 12, color: '#9fb4d1' }}>
+                  Complete 4-phase linked operations across Acts I–V for high-yield alloy drops, Credits, and Mk-III Epic Blueprints.
+                </div>
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#f6c445' }}>
+                {(story.completedStoryOpStages ?? []).length} / {MULTI_STAGE_STORY_OPS.length * 4} Phases Cleared
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+              {MULTI_STAGE_STORY_OPS.map((op) => {
+                const completedIds = story.completedStoryOpStages ?? [];
+                const unlocked = highestSectorBossCleared >= op.unlockSectorCleared;
+                const doneCount = op.stages.filter((s) => completedIds.includes(s.id)).length;
+                const activeStage = op.stages.find((s) => !completedIds.includes(s.id)) ?? null;
+                const prog = activeStage
+                  ? getStoryOpStageProgress(activeStage, {
+                      totalActions: stats.totalActionsCompleted,
+                      totalKills: stats.totalEnemiesDefeated,
+                      highestSectorBossCleared,
+                      hullTier: ship.hullTier,
+                      totalSkillLevel,
+                      inventory,
+                    })
+                  : null;
+                const bp = activeStage?.rewardBlueprintId ? PART_BLUEPRINT_MAP[activeStage.rewardBlueprintId] : null;
+                const debriefQuote = opDebriefs[op.id] ?? (doneCount === 4 ? op.stages[3].debriefQuote : null);
+
+                return (
+                  <div
+                    key={op.id}
+                    className="melvor-well"
+                    style={{
+                      padding: '11px 13px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      borderColor: !unlocked
+                        ? 'rgba(148,163,184,0.18)'
+                        : doneCount === 4
+                        ? 'rgba(52, 211, 153, 0.52)'
+                        : prog?.ready
+                        ? '#f6c445'
+                        : `${op.accent}55`,
+                      opacity: unlocked ? 1 : 0.56,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span className="font-display" style={{ fontSize: 11.5, fontWeight: 800, color: op.accent, letterSpacing: '0.09em' }}>
+                        {op.code}
+                      </span>
+                      {!unlocked ? (
+                        <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                          <Lock size={11} style={{ marginRight: 3 }} /> Clear S{String(op.unlockSectorCleared).padStart(2, '0')} Boss
+                        </span>
+                      ) : doneCount === 4 ? (
+                        <span style={{ fontSize: 11, fontWeight: 800, color: '#34d399' }}>✦ OPERATION COMPLETE</span>
+                      ) : (
+                        <span style={{ fontSize: 11, fontWeight: 800, color: '#f6c445' }}>PHASE {doneCount + 1}/4</span>
+                      )}
+                    </div>
+
+                    <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, color: '#ffffff' }}>
+                      {op.title}
+                    </div>
+
+                    {/* 4-Stage Pipeline Indicator (RECON -> LOGISTICS -> ENGAGEMENT -> DEBRIEF) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                      {op.stages.map((st) => {
+                        const isDone = completedIds.includes(st.id);
+                        const isCur = activeStage?.id === st.id && unlocked;
+                        return (
+                          <div
+                            key={st.id}
+                            style={{
+                              padding: '3px 4px',
+                              borderRadius: 4,
+                              textAlign: 'center',
+                              fontSize: 10,
+                              fontWeight: 700,
+                              letterSpacing: '0.04em',
+                              background: isDone
+                                ? 'rgba(16, 185, 129, 0.24)'
+                                : isCur
+                                ? `${op.accent}2c`
+                                : 'rgba(15, 23, 42, 0.55)',
+                              border: `1px solid ${isDone ? '#34d399' : isCur ? op.accent : 'rgba(148,163,184,0.22)'}`,
+                              color: isDone ? '#86efac' : isCur ? '#ffffff' : '#94a3b8',
+                            }}
+                          >
+                            {isDone ? '✓ ' : ''}{st.phaseLabel}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {unlocked && activeStage && prog ? (
+                      <>
+                        <div style={{ fontSize: 12, color: '#dbe7f5', lineHeight: 1.45 }}>
+                          <strong style={{ color: op.accent }}>{activeStage.phaseLabel}:</strong> {activeStage.briefing}
+                        </div>
+                        {activeStage.reqType !== 'claim_debrief' && (
+                          <BakedProgressBar
+                            progress={Math.min(1, prog.cur / Math.max(1, prog.req))}
+                            color={prog.ready ? '#34d399' : op.accent}
+                            label={
+                              activeStage.reqType === 'deliver_item' && activeStage.deliverItemId
+                                ? `${ITEMS[activeStage.deliverItemId]?.name ?? activeStage.deliverItemId}: ${prog.cur.toLocaleString()} / ${prog.req}`
+                                : `${Math.min(prog.cur, prog.req).toLocaleString()} / ${prog.req.toLocaleString()}`
+                            }
+                            height={17}
+                          />
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: '#7dd3fc' }}>
+                            <span style={{ color: '#f6c445' }}>+{activeStage.rewardCredits.toLocaleString()} CR</span>
+                            {activeStage.rewardItems.map((ri) => (
+                              <span key={ri.itemId} style={{ marginLeft: 6 }}>
+                                +{ri.qty} {ITEMS[ri.itemId]?.name ?? ri.itemId}
+                              </span>
+                            ))}
+                            {bp && <span style={{ color: '#c084fc', marginLeft: 6 }}>✦ BP: {bp.name}</span>}
+                          </div>
+                          <button
+                            className={`baked-btn ${prog.ready ? 'baked-btn-gold' : 'baked-btn-primary'}`}
+                            style={{ padding: '4px 11px', fontSize: 11.5 }}
+                            disabled={!prog.ready}
+                            onClick={() => {
+                              const res = advanceStoryOpStage(op.id);
+                              if (res.ok && res.debriefQuote) {
+                                setOpDebriefs((prev) => ({ ...prev, [op.id]: res.debriefQuote! }));
+                              }
+                            }}
+                          >
+                            {activeStage.reqType === 'deliver_item'
+                              ? 'Deliver & Advance'
+                              : activeStage.reqType === 'claim_debrief'
+                              ? 'Complete Debrief'
+                              : 'Advance Phase'}
+                          </button>
+                        </div>
+                      </>
+                    ) : debriefQuote ? (
+                      <div style={{ fontSize: 12, color: '#86efac', fontStyle: 'italic', lineHeight: 1.45 }}>
+                        {debriefQuote}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: '#94a3b8' }}>{op.subtitle}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
@@ -503,20 +729,20 @@ export const QuestsView: React.FC = () => {
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5 }}>
                       <div style={{ color: sectorReady ? '#6ee7b7' : '#fda4af', fontWeight: 700 }}>
-                        • Sector Clearance: S{String(nextTier.sectorReq).padStart(2, '0')} ({sectorReady ? 'Ready' : `Reach S${String(nextTier.sectorReq).padStart(2, '0')}`})
+                        • Sector Clearance: S{String(nextTier.sectorReq).padStart(2, '0')} ({sectorReady ? 'Ready for Live Duel' : `Reach S${String(nextTier.sectorReq).padStart(2, '0')}`})
                       </div>
-                      <div style={{ color: powerReady ? '#6ee7b7' : '#fda4af', fontWeight: 700 }}>
-                        • Recommended Combat Power: {combatPower.toLocaleString()} / {nextTier.powerReq.toLocaleString()}
+                      <div style={{ color: powerReady ? '#6ee7b7' : '#f6c445', fontWeight: 700 }}>
+                        • Recommended Power: {combatPower.toLocaleString()} / {nextTier.powerReq.toLocaleString()} {powerReady ? '(Advantage)' : '(High Risk — Winnable with Tactics!)'}
                       </div>
                       <div style={{ color: '#f6c445', fontWeight: 700 }}>
-                        • Ace Bounty: +{nextTier.rewardCredits.toLocaleString()} CR &amp; {nextTier.rewardItems.map((r) => `+${r.qty} ${ITEMS[r.itemId]?.name ?? r.itemId}`).join(', ')}
+                        • Live Duel Bounty: +{nextTier.rewardCredits.toLocaleString()} CR &amp; {nextTier.rewardItems.map((r) => `+${r.qty} ${ITEMS[r.itemId]?.name ?? r.itemId}`).join(', ')}
                       </div>
                     </div>
 
                     <button
-                      className={`baked-btn ${canEngage ? 'baked-btn-danger' : 'baked-btn-primary'}`}
+                      className={`baked-btn ${sectorReady ? 'baked-btn-danger' : 'baked-btn-primary'}`}
                       style={{ width: '100%', padding: '8px 12px', fontSize: 12.5 }}
-                      disabled={!canEngage}
+                      disabled={!sectorReady}
                       onClick={() => {
                         const res = engageAceRival(rival.id);
                         if (res.ok && res.debrief) {
@@ -524,7 +750,7 @@ export const QuestsView: React.FC = () => {
                         }
                       }}
                     >
-                      <Crosshair size={13} /> Intercept {rival.name} (Tier {nextTier.tier})
+                      <Crosshair size={13} /> Launch Live Duel vs {rival.name} (Tier {nextTier.tier})
                     </button>
                   </>
                 ) : (

@@ -73,28 +73,33 @@ export function runChunkedCatchUp(api: StoreApi, seconds: number, reason: 'offli
   api.set({ catchUp: { reason, totalSec: seconds, doneSec: 0 } });
 
   const runChunk = () => {
-    const st = api.get();
-    const t0 = performance.now();
-    while (done < totalSteps && performance.now() - t0 < CHUNK_BUDGET_MS) {
-      const ctx: SimContext = { silent: true, checkAchievements: done % ACHIEVEMENT_EVERY_STEPS === 0 };
-      const dt = Math.min(CATCH_UP_STEP_SEC, seconds - done * CATCH_UP_STEP_SEC);
-      done += 1;
-      stepInto(st, draft, dt, startSimMs + done * CATCH_UP_STEP_SEC * 1000, ctx);
+    try {
+      const st = api.get();
+      const t0 = performance.now();
+      while (done < totalSteps && performance.now() - t0 < CHUNK_BUDGET_MS) {
+        const ctx: SimContext = { silent: true, checkAchievements: done % ACHIEVEMENT_EVERY_STEPS === 0 };
+        const dt = Math.min(CATCH_UP_STEP_SEC, seconds - done * CATCH_UP_STEP_SEC);
+        done += 1;
+        stepInto(st, draft, dt, startSimMs + done * CATCH_UP_STEP_SEC * 1000, ctx);
+      }
+      if (done < totalSteps) {
+        api.set({ catchUp: { reason, totalSec: seconds, doneSec: done * CATCH_UP_STEP_SEC } });
+        window.setTimeout(runChunk, 0);
+        return;
+      }
+      stepInto(st, draft, 0, Date.now(), { silent: true, checkAchievements: true });
+      // Only write back what the replay itself changed (relative to where it started)
+      const patch = diffDraft(before, draft) ?? {};
+      const showReport = reason === 'offline' || seconds >= 60;
+      api.set({
+        ...patch,
+        catchUp: null,
+        offlineReport: showReport ? buildReport(before, draft, seconds, cappedAtSec) : st.offlineReport,
+      });
+    } catch {
+      // Never leave the simulation permanently locked in catchUp state
+      api.set({ catchUp: null });
     }
-    if (done < totalSteps) {
-      api.set({ catchUp: { reason, totalSec: seconds, doneSec: done * CATCH_UP_STEP_SEC } });
-      window.setTimeout(runChunk, 0);
-      return;
-    }
-    stepInto(st, draft, 0, Date.now(), { silent: true, checkAchievements: true });
-    // Only write back what the replay itself changed (relative to where it started)
-    const patch = diffDraft(before, draft) ?? {};
-    const showReport = reason === 'offline' || seconds >= 60;
-    api.set({
-      ...patch,
-      catchUp: null,
-      offlineReport: showReport ? buildReport(before, draft, seconds, cappedAtSec) : st.offlineReport,
-    });
   };
   window.setTimeout(runChunk, 0);
 }

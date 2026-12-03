@@ -518,8 +518,8 @@ export const FACTION_STORYLINES: FactionStorylineDef[] = [
         reqLabel: 'Complete 25 Discipline Cycles',
         reqType: 'actions',
         reqValue: 25,
-        rewardCredits: 900,
-        rewardItems: [{ itemId: 'ferrite_plate', qty: 18 }],
+        rewardCredits: 350,
+        rewardItems: [{ itemId: 'ferrite_plate', qty: 12 }],
       },
       {
         id: 'fac_mg_2',
@@ -562,8 +562,8 @@ export const FACTION_STORYLINES: FactionStorylineDef[] = [
         reqLabel: 'Defeat 15 Hostiles',
         reqType: 'kills',
         reqValue: 15,
-        rewardCredits: 1100,
-        rewardItems: [{ itemId: 'patch_gel', qty: 20 }],
+        rewardCredits: 450,
+        rewardItems: [{ itemId: 'patch_gel', qty: 14 }],
       },
       {
         id: 'fac_ag_2',
@@ -606,8 +606,8 @@ export const FACTION_STORYLINES: FactionStorylineDef[] = [
         reqLabel: 'Reach 60 Combined Rank',
         reqType: 'total_level',
         reqValue: 60,
-        rewardCredits: 2200,
-        rewardItems: [{ itemId: 'nav_data_core', qty: 6 }],
+        rewardCredits: 650,
+        rewardItems: [{ itemId: 'nav_data_core', qty: 4 }],
       },
       {
         id: 'fac_sd_2',
@@ -650,8 +650,8 @@ export const FACTION_STORYLINES: FactionStorylineDef[] = [
         reqLabel: 'Defeat 30 Hostiles',
         reqType: 'kills',
         reqValue: 30,
-        rewardCredits: 2400,
-        rewardItems: [{ itemId: 'railgun_slug_pack', qty: 24 }],
+        rewardCredits: 700,
+        rewardItems: [{ itemId: 'railgun_slug_pack', qty: 16 }],
       },
       {
         id: 'fac_cs_2',
@@ -970,3 +970,460 @@ export const ENGINEER_BUILD_TRIALS: BuildTrialDef[] = [
     check: (c) => ({ done: c.activeSynergies >= 3, progressText: `${c.activeSynergies} / 3 Active Synergies` }),
   },
 ];
+
+
+// ==================== 5. MULTI-STAGE STORY OPERATIONS (RECON -> LOGISTICS -> ENGAGEMENT -> DEBRIEF) ====================
+
+export type StoryOpPhase = 'recon' | 'logistics' | 'engagement' | 'debrief';
+
+export interface StoryOpStageDef {
+  id: string;
+  phase: StoryOpPhase;
+  phaseLabel: 'RECON' | 'LOGISTICS' | 'ENGAGEMENT' | 'DEBRIEF';
+  title: string;
+  briefing: string;
+  reqType: 'actions' | 'total_level' | 'hull_tier' | 'deliver_item' | 'kills' | 'boss_clear' | 'claim_debrief';
+  reqValue: number;
+  deliverItemId?: string;
+  rewardCredits: number;
+  rewardItems: ResourceCost[];
+  rewardBlueprintId?: string;
+  debriefQuote?: string;
+}
+
+export interface MultiStageStoryOpDef {
+  id: string;
+  act: 1 | 2 | 3 | 4 | 5;
+  code: string;
+  title: string;
+  subtitle: string;
+  unlockSectorCleared: number;
+  speaker: RadioSpeakerId;
+  accent: string;
+  stages: [StoryOpStageDef, StoryOpStageDef, StoryOpStageDef, StoryOpStageDef];
+}
+
+export const MULTI_STAGE_STORY_OPS: MultiStageStoryOpDef[] = [
+  {
+    id: 'op_act1',
+    act: 1,
+    code: 'ACT I OP // SILENT BEACON',
+    title: 'Operation Silent Beacon',
+    subtitle: 'Survey the Outer Belt, reinforce Relay 01, clear raiders, and secure the frontier dossier.',
+    unlockSectorCleared: 0,
+    speaker: 'aria',
+    accent: '#38bdf8',
+    stages: [
+      {
+        id: 'op_act1_recon',
+        phase: 'recon',
+        phaseLabel: 'RECON',
+        title: 'Outer Belt Telemetry Sweep',
+        briefing: 'Complete 15 total discipline cycles to map dead relay frequencies across Sector 01.',
+        reqType: 'actions',
+        reqValue: 15,
+        rewardCredits: 200,
+        rewardItems: [{ itemId: 'ferrite_ore', qty: 12 }],
+      },
+      {
+        id: 'op_act1_logistics',
+        phase: 'logistics',
+        phaseLabel: 'LOGISTICS',
+        title: 'Drydock Relay Reinforcement',
+        briefing: 'Deliver 12× Ferrite Plate from your Cargo Hold so Chief Orin can shield the Sector 01 comms array.',
+        reqType: 'deliver_item',
+        deliverItemId: 'ferrite_plate',
+        reqValue: 12,
+        rewardCredits: 350,
+        rewardItems: [{ itemId: 'patch_gel', qty: 10 }],
+      },
+      {
+        id: 'op_act1_engagement',
+        phase: 'engagement',
+        phaseLabel: 'ENGAGEMENT',
+        title: 'Break Raider Intercept Screen',
+        briefing: 'Destroy 10 hostile contacts to clear the Outer Belt beacon corridor.',
+        reqType: 'kills',
+        reqValue: 10,
+        rewardCredits: 450,
+        rewardItems: [{ itemId: 'railgun_slug_pack', qty: 12 }],
+      },
+      {
+        id: 'op_act1_debrief',
+        phase: 'debrief',
+        phaseLabel: 'DEBRIEF',
+        title: 'Frontier Clearance Debrief',
+        briefing: 'Authorize final Act I Operational Debrief and claim the Sector Command supply package.',
+        reqType: 'claim_debrief',
+        reqValue: 1,
+        rewardCredits: 650,
+        rewardItems: [{ itemId: 'nav_data_core', qty: 3 }],
+        debriefQuote: 'A.R.I.A.: "Outer Belt relay telemetry is locked into our vault, Captain. Whatever sealed these gates left fingerprints all the way to Sector Five."',
+      },
+    ],
+  },
+  {
+    id: 'op_act2',
+    act: 2,
+    code: 'ACT II OP // BROKEN LEASH',
+    title: 'Operation Broken Leash',
+    subtitle: 'Track unmarked Directorate cruisers, build a transponder spoofer, and shatter Sector 08.',
+    unlockSectorCleared: 5,
+    speaker: 'chief_engineer',
+    accent: '#f6c445',
+    stages: [
+      {
+        id: 'op_act2_recon',
+        phase: 'recon',
+        phaseLabel: 'RECON',
+        title: 'Mid-Rim Transponder Trace',
+        briefing: 'Reach 90 Combined System Rank to triangulate hidden Omega Directorate frequencies.',
+        reqType: 'total_level',
+        reqValue: 90,
+        rewardCredits: 3200,
+        rewardItems: [{ itemId: 'nav_data_core', qty: 5 }],
+      },
+      {
+        id: 'op_act2_logistics',
+        phase: 'logistics',
+        phaseLabel: 'LOGISTICS',
+        title: 'Signal Spoofer Fabrication',
+        briefing: 'Deliver 16× Titanium Alloy to assemble a Mid-Rim jammer countermeasure.',
+        reqType: 'deliver_item',
+        deliverItemId: 'titanium_alloy',
+        reqValue: 16,
+        rewardCredits: 6400,
+        rewardItems: [{ itemId: 'nano_repair_kit', qty: 14 }],
+      },
+      {
+        id: 'op_act2_engagement',
+        phase: 'engagement',
+        phaseLabel: 'ENGAGEMENT',
+        title: 'Shatter Sector 08 Blockade',
+        briefing: 'Defeat the Sector 08 Boss to expose the Directorate salvage corridor.',
+        reqType: 'boss_clear',
+        reqValue: 8,
+        rewardCredits: 12000,
+        rewardItems: [{ itemId: 'plasma_warhead', qty: 14 }],
+      },
+      {
+        id: 'op_act2_debrief',
+        phase: 'debrief',
+        phaseLabel: 'DEBRIEF',
+        title: 'Mid-Rim War-Room Debrief',
+        briefing: 'Close Operation Broken Leash and claim classified Mk-III Missile schematics.',
+        reqType: 'claim_debrief',
+        reqValue: 1,
+        rewardCredits: 18500,
+        rewardItems: [{ itemId: 'cryo_crystal', qty: 16 }],
+        rewardBlueprintId: 'bp_missile_mk3',
+        debriefQuote: 'Chief Engineer Orin: "Those Directorate cruisers were built in an automated orbital yard—not a frontier dock. Watch your back around Vex, Captain."',
+      },
+    ],
+  },
+  {
+    id: 'op_act3',
+    act: 3,
+    code: 'ACT III OP // COLD VAULT',
+    title: 'Operation Cold Vault',
+    subtitle: 'Upgrade flagship chassis, stabilize cryo-links, and breach the Sector 14 Harvester perimeter.',
+    unlockSectorCleared: 10,
+    speaker: 'zero_one',
+    accent: '#c084fc',
+    stages: [
+      {
+        id: 'op_act3_recon',
+        phase: 'recon',
+        phaseLabel: 'RECON',
+        title: 'Deep-Core Chassis Certification',
+        briefing: 'Evolve your Flagship Hull to Tier 4+ to withstand Deep-Core Harvester jamming.',
+        reqType: 'hull_tier',
+        reqValue: 4,
+        rewardCredits: 14000,
+        rewardItems: [{ itemId: 'cryo_crystal', qty: 14 }],
+      },
+      {
+        id: 'op_act3_logistics',
+        phase: 'logistics',
+        phaseLabel: 'LOGISTICS',
+        title: 'Stasis Carrier Stabilization',
+        briefing: 'Deliver 20× Cryo Crystal to lock onto ZERO-ONE quantum vault telemetry.',
+        reqType: 'deliver_item',
+        deliverItemId: 'cryo_crystal',
+        reqValue: 20,
+        rewardCredits: 24000,
+        rewardItems: [{ itemId: 'aetherium_crystal', qty: 12 }],
+      },
+      {
+        id: 'op_act3_engagement',
+        phase: 'engagement',
+        phaseLabel: 'ENGAGEMENT',
+        title: 'Breach Harvester Ring',
+        briefing: 'Clear the Sector 14 Boss to open the approach into the Sector 15 Stasis Vault.',
+        reqType: 'boss_clear',
+        reqValue: 14,
+        rewardCredits: 38000,
+        rewardItems: [{ itemId: 'iridium_bulkhead', qty: 14 }],
+      },
+      {
+        id: 'op_act3_debrief',
+        phase: 'debrief',
+        phaseLabel: 'DEBRIEF',
+        title: 'Architect Vault Debrief',
+        briefing: 'Complete Operation Cold Vault and claim Precursor Mk-III Drone schematics.',
+        reqType: 'claim_debrief',
+        reqValue: 1,
+        rewardCredits: 55000,
+        rewardItems: [{ itemId: 'aether_composite', qty: 12 }],
+        rewardBlueprintId: 'bp_drone_mk3',
+        debriefQuote: 'SIGNAL // ZERO-ONE: "The vault coordinates are yours. Whatever you choose at Sector Fifteen, carry its weight with honor."',
+      },
+    ],
+  },
+  {
+    id: 'op_act4',
+    act: 4,
+    code: 'ACT IV OP // MASTER KEY',
+    title: 'Operation Master Key',
+    subtitle: 'Shield A.R.I.A. against hijack overrides and smash Director Vex forward guard at Sector 19.',
+    unlockSectorCleared: 15,
+    speaker: 'aria',
+    accent: '#f43f5e',
+    stages: [
+      {
+        id: 'op_act4_recon',
+        phase: 'recon',
+        phaseLabel: 'RECON',
+        title: 'Genesis Partition Audit',
+        briefing: 'Reach 300 Combined System Rank to decrypt A.R.I.A. hidden security layers.',
+        reqType: 'total_level',
+        reqValue: 300,
+        rewardCredits: 48000,
+        rewardItems: [{ itemId: 'neural_matrix', qty: 8 }],
+      },
+      {
+        id: 'op_act4_logistics',
+        phase: 'logistics',
+        phaseLabel: 'LOGISTICS',
+        title: 'Core Bus Hardening',
+        briefing: 'Deliver 14× Aether Composite to insulate A.R.I.A. from remote Sovereign overrides.',
+        reqType: 'deliver_item',
+        deliverItemId: 'aether_composite',
+        reqValue: 14,
+        rewardCredits: 75000,
+        rewardItems: [{ itemId: 'sovereign_nanites', qty: 12 }],
+      },
+      {
+        id: 'op_act4_engagement',
+        phase: 'engagement',
+        phaseLabel: 'ENGAGEMENT',
+        title: 'Break Sovereign Escort Line',
+        briefing: 'Clear the Sector 19 Boss to punch straight into Vex Sovereign Ring.',
+        reqType: 'boss_clear',
+        reqValue: 19,
+        rewardCredits: 110000,
+        rewardItems: [{ itemId: 'antimatter_torpedo', qty: 14 }],
+      },
+      {
+        id: 'op_act4_debrief',
+        phase: 'debrief',
+        phaseLabel: 'DEBRIEF',
+        title: 'Loyalty Protocol Debrief',
+        briefing: 'Finalize Operation Master Key and unlock Mk-III Warp Engine schematics.',
+        reqType: 'claim_debrief',
+        reqValue: 1,
+        rewardCredits: 145000,
+        rewardItems: [{ itemId: 'dark_matter_shard', qty: 10 }],
+        rewardBlueprintId: 'bp_engine_mk3',
+        debriefQuote: 'A.R.I.A.: "All remote Directorate locks are permanently severed, Captain. Nothing stands between us and the Omega Core now."',
+      },
+    ],
+  },
+  {
+    id: 'op_act5',
+    act: 5,
+    code: 'ACT V OP // HORIZON DAWN',
+    title: 'Operation Horizon Dawn',
+    subtitle: 'Forge an Apex Sovereign flagship, overcharge the core, and liberate Sector 25.',
+    unlockSectorCleared: 20,
+    speaker: 'zero_one',
+    accent: '#22d3ee',
+    stages: [
+      {
+        id: 'op_act5_recon',
+        phase: 'recon',
+        phaseLabel: 'RECON',
+        title: 'Apex Hull Synchronization',
+        briefing: 'Evolve your Flagship Hull to Tier 8+ to carry the final Omega Gate Key.',
+        reqType: 'hull_tier',
+        reqValue: 8,
+        rewardCredits: 130000,
+        rewardItems: [{ itemId: 'dark_matter_shard', qty: 10 }],
+      },
+      {
+        id: 'op_act5_logistics',
+        phase: 'logistics',
+        phaseLabel: 'LOGISTICS',
+        title: 'Zero-Point Core Overcharge',
+        briefing: 'Deliver 10× Dark Matter Shard to prime the final Horizon ignition sequence.',
+        reqType: 'deliver_item',
+        deliverItemId: 'dark_matter_shard',
+        reqValue: 10,
+        rewardCredits: 210000,
+        rewardItems: [{ itemId: 'omega_repair_swarm', qty: 12 }],
+      },
+      {
+        id: 'op_act5_engagement',
+        phase: 'engagement',
+        phaseLabel: 'ENGAGEMENT',
+        title: 'Defeat Omega Horizon Emperor',
+        briefing: 'Clear Sector 25 Boss to lift the seventeen-year quarantine across all 25 Jump-Gates.',
+        reqType: 'boss_clear',
+        reqValue: 25,
+        rewardCredits: 320000,
+        rewardItems: [{ itemId: 'omega_blueprint', qty: 2 }],
+      },
+      {
+        id: 'op_act5_debrief',
+        phase: 'debrief',
+        phaseLabel: 'DEBRIEF',
+        title: 'Starwright Grand Commendation',
+        briefing: 'Claim the Grand Liberation Package and complete the 5-Act Operational Campaign.',
+        reqType: 'claim_debrief',
+        reqValue: 1,
+        rewardCredits: 420000,
+        rewardItems: [{ itemId: 'omega_repair_swarm', qty: 15 }],
+        debriefQuote: 'SIGNAL // ZERO-ONE: "Twenty-five gates open, one Starwright standing victorious. The galaxy remembers this hour."',
+      },
+    ],
+  },
+];
+
+export function getStoryOpStageProgress(
+  stage: StoryOpStageDef,
+  ctx: {
+    totalActions: number;
+    totalKills: number;
+    highestSectorBossCleared: number;
+    hullTier: number;
+    totalSkillLevel: number;
+    inventory: Record<string, number>;
+  }
+): { cur: number; req: number; ready: boolean } {
+  if (stage.reqType === 'actions') {
+    return { cur: ctx.totalActions, req: stage.reqValue, ready: ctx.totalActions >= stage.reqValue };
+  }
+  if (stage.reqType === 'total_level') {
+    return { cur: ctx.totalSkillLevel, req: stage.reqValue, ready: ctx.totalSkillLevel >= stage.reqValue };
+  }
+  if (stage.reqType === 'hull_tier') {
+    return { cur: ctx.hullTier, req: stage.reqValue, ready: ctx.hullTier >= stage.reqValue };
+  }
+  if (stage.reqType === 'deliver_item' && stage.deliverItemId) {
+    const have = ctx.inventory[stage.deliverItemId] ?? 0;
+    return { cur: have, req: stage.reqValue, ready: have >= stage.reqValue };
+  }
+  if (stage.reqType === 'kills') {
+    return { cur: ctx.totalKills, req: stage.reqValue, ready: ctx.totalKills >= stage.reqValue };
+  }
+  if (stage.reqType === 'boss_clear') {
+    return { cur: ctx.highestSectorBossCleared, req: stage.reqValue, ready: ctx.highestSectorBossCleared >= stage.reqValue };
+  }
+  return { cur: 1, req: 1, ready: true };
+}
+
+export interface StoryOpsReadyCounts {
+  story: number;
+  factions: number;
+  blackbox: number;
+  rivals: number;
+  trials: number;
+  total: number;
+}
+
+/** Computes live notification counts across Story Chapters, Multi-Stage Ops, Factions, Black-Boxes, Rivals & Trials. */
+export function getStoryOpsReadyBreakdown(ctx: {
+  highestSectorBossCleared: number;
+  totalActions: number;
+  totalKills: number;
+  hullTier: number;
+  totalSkillLevel: number;
+  inventory: Record<string, number>;
+  equippedCount: number;
+  activeSynergies: number;
+  attackPower: number;
+  maxShield: number;
+  critChance: number;
+  seenStoryIds: string[];
+  claimedFactionSteps: string[];
+  decodedBlackBoxes: string[];
+  defeatedRivalTiers: Record<string, number>;
+  completedTrials: string[];
+  completedStoryOpStages: string[];
+}): StoryOpsReadyCounts {
+  let storyCount = 0;
+  for (const ch of STORY_CHAPTERS) {
+    if (ctx.highestSectorBossCleared >= ch.triggerSectorCleared && !ctx.seenStoryIds.includes(ch.id)) {
+      storyCount += 1;
+    }
+  }
+  for (const op of MULTI_STAGE_STORY_OPS) {
+    if (ctx.highestSectorBossCleared < op.unlockSectorCleared) continue;
+    const nextStage = op.stages.find((st) => !ctx.completedStoryOpStages.includes(st.id));
+    if (nextStage && getStoryOpStageProgress(nextStage, ctx).ready) {
+      storyCount += 1;
+    }
+  }
+
+  let factionsCount = 0;
+  for (const fac of FACTION_STORYLINES) {
+    for (const st of fac.steps) {
+      if (ctx.claimedFactionSteps.includes(st.id)) continue;
+      const cur =
+        st.reqType === 'actions'
+          ? ctx.totalActions
+          : st.reqType === 'kills'
+          ? ctx.totalKills
+          : st.reqType === 'boss_clear'
+          ? ctx.highestSectorBossCleared
+          : st.reqType === 'hull_tier'
+          ? ctx.hullTier
+          : ctx.totalSkillLevel;
+      if (cur >= st.reqValue) factionsCount += 1;
+    }
+  }
+
+  let blackboxCount = 0;
+  for (const box of BLACK_BOX_INVESTIGATIONS) {
+    if (ctx.highestSectorBossCleared < box.unlockSectorCleared) continue;
+    if (ctx.decodedBlackBoxes.includes(box.id)) continue;
+    if (box.decodeCost.every((c) => (ctx.inventory[c.itemId] ?? 0) >= c.qty)) {
+      blackboxCount += 1;
+    }
+  }
+
+  let rivalsCount = 0;
+  const combatPower = Math.round(ctx.attackPower + ctx.maxShield * 0.12 + ctx.hullTier * 15);
+  for (const r of ACE_RIVAL_COMMANDERS) {
+    const defTier = ctx.defeatedRivalTiers[r.id] ?? 0;
+    const nextTier = r.tiers.find((t) => t.tier === defTier + 1);
+    if (nextTier && ctx.highestSectorBossCleared + 1 >= nextTier.sectorReq && combatPower >= nextTier.powerReq) {
+      rivalsCount += 1;
+    }
+  }
+
+  let trialsCount = 0;
+  for (const tr of ENGINEER_BUILD_TRIALS) {
+    if (ctx.completedTrials.includes(tr.id)) continue;
+    if (tr.check(ctx).done) trialsCount += 1;
+  }
+
+  return {
+    story: storyCount,
+    factions: factionsCount,
+    blackbox: blackboxCount,
+    rivals: rivalsCount,
+    trials: trialsCount,
+    total: storyCount + factionsCount + blackboxCount + rivalsCount + trialsCount,
+  };
+}

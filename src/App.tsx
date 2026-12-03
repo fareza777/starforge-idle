@@ -22,11 +22,11 @@ import { StarMapView } from './views/StarMapView';
 import { CombatView } from './views/CombatView';
 import { ShipyardView } from './views/ShipyardView';
 import { QuestsView } from './views/QuestsView';
+import { MarketView } from './views/MarketView';
 import { AscensionView, CodexView } from './views/CodexAndAscensionViews';
 import {
   AchievementsView,
   CargoView,
-  MarketView,
   ModalsOverlay,
   SettingsView,
 } from './views/UtilityViews';
