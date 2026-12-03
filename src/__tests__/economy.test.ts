@@ -8,6 +8,7 @@ import {
   getSectorPriceQuote,
   getUnlockedConvoyCommodities,
 } from '../data/economyPhase3';
+import { SECTORS } from '../data/combat';
 import { EXPEDITIONS } from '../data/endgameSystems';
 import { MISSIONS } from '../data/questsAndAchievements';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
@@ -129,7 +130,7 @@ describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
           expect(a.creditsReward, `${a.id} should not mint free direct CR`).toBe(0);
         }
       }
-      // Early-accessible skills (starter / skill_level / Sector 1 boss) Tier 1 must never print > 6,500 CR/hr
+      // Early-accessible skills (starter / skill_level / Sector 1 boss) Tier 1 must never print > 3,800 CR/hr
       const isEarlyAccessible =
         sk.unlockReq.type === 'starter' ||
         sk.unlockReq.type === 'skill_level' ||
@@ -139,8 +140,22 @@ describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
         const outVal = a.outputItemId ? (ITEMS[a.outputItemId]?.sellValue ?? 0) * (a.outputQty ?? 1) : 0;
         const inVal = (a.inputs ?? []).reduce((s, c) => s + (ITEMS[c.itemId]?.sellValue ?? 0) * c.qty, 0);
         const totalHr = ((a.creditsReward + Math.max(0, outVal - inVal)) / a.baseTime) * 3600;
-        expect(totalHr, `${sk.id} T1 prints ${Math.round(totalHr)} CR/hr`).toBeLessThanOrEqual(6500);
+        expect(totalHr, `${sk.id} T1 prints ${Math.round(totalHr)} CR/hr`).toBeLessThanOrEqual(3800);
       }
+    }
+
+    // 1b. Sector 01 normal combat enemies stay strictly calibrated (no 14k-30k CR/hr early combat money printer!)
+    const s1Normal = SECTORS[0].enemies.filter((e) => !e.isBoss);
+    for (const en of s1Normal) {
+      const killsPerHr = 3600 / 4.8; // brisk ~2.4s kill + 2.4s respawn
+      const rawCrHr = en.creditsReward * killsPerHr;
+      const avgDropVal = en.drops.reduce(
+        (acc, d) => acc + d.chance * ((d.minQty + d.maxQty) / 2) * (ITEMS[d.itemId]?.sellValue ?? 0),
+        0
+      );
+      const totalCrHr = (en.creditsReward + avgDropVal) * killsPerHr;
+      expect(rawCrHr, `${en.id} raw combat CR/hr = ${Math.round(rawCrHr)}`).toBeLessThanOrEqual(4500);
+      expect(totalCrHr, `${en.id} total combat value/hr = ${Math.round(totalCrHr)}`).toBeLessThanOrEqual(6500);
     }
 
     // 2. Engineering Build Trials stay disciplined (no 122k Sector 1 windfall) and Trial VI requires Hull T3+

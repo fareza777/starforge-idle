@@ -30,7 +30,7 @@ export const LeftSkillRail: React.FC = () => {
   const levelUpEventId = useGameStore((s) => s.levelUpEvent?.id);
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeView = useGameStore((s) => s.activeView);
-  const activeSkillTask = useGameStore((s) => s.activeSkillTask);
+  const activeSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
   const skills = useGameStore((s) => s.skills);
   const selectSkill = useGameStore((s) => s.selectSkill);
   const isSkillUnlocked = useGameStore((s) => s.isSkillUnlocked);
@@ -49,7 +49,7 @@ export const LeftSkillRail: React.FC = () => {
     }
   }, [selectedSkillId, activeView]);
 
-  const activeRunningCat = activeSkillTask ? SKILL_MAP[activeSkillTask.skillId]?.category : null;
+  const activeRunningCat = activeSkillId ? SKILL_MAP[activeSkillId]?.category : null;
   const visibleSkills = activeDeck === 'all' ? SKILLS : SKILLS.filter((s) => s.category === activeDeck);
   const hoveredSkill = hoveredId ? SKILLS.find((s) => s.id === hoveredId) : null;
   const activeDeckMeta = SHIP_DECKS.find((d) => d.id === activeDeck);
@@ -173,7 +173,7 @@ export const LeftSkillRail: React.FC = () => {
           const unlocked = isSkillUnlocked(sk.id);
           const sp = skills[sk.id];
           const isSelected = activeView === 'skill' && selectedSkillId === sk.id;
-          const isRunning = activeSkillTask?.skillId === sk.id;
+          const isRunning = activeSkillId === sk.id;
 
           return (
             <button

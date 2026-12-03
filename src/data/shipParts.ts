@@ -212,10 +212,10 @@ export const SHIP_PART_BLUEPRINTS: ShipPartBlueprint[] = FAMILY_SEEDS.flatMap((s
     qty: number;
     hint: string;
   }[] = [
-    { suffix: 'mk1', rarity: 'common',    vTier: 1, reqHull: 1, defaultDiscovered: true,  mult: 1.0,  cr: 320,    qty: 6,  hint: 'Standard Shipyard Blueprint' },
-    { suffix: 'mk2', rarity: 'rare',      vTier: 2, reqHull: 3, defaultDiscovered: true,  mult: 2.35, cr: 5800,   qty: 14, hint: 'Unlocked by Mid-Frontier Foundry' },
-    { suffix: 'mk3', rarity: 'epic',      vTier: 2, reqHull: 5, defaultDiscovered: false, mult: 5.2,  cr: 68000,  qty: 24, hint: 'Discover via Uncharted Planets or Mid-Rim Bosses' },
-    { suffix: 'mk4', rarity: 'legendary', vTier: 3, reqHull: 8, defaultDiscovered: false, mult: 11.5, cr: 750000, qty: 36, hint: 'Discover via Deep Uncharted Worlds or Omega Bosses' },
+    { suffix: 'mk1', rarity: 'common',    vTier: 1, reqHull: 1, defaultDiscovered: true,  mult: 1.0,  cr: 580,     qty: 8,  hint: 'Standard Shipyard Blueprint' },
+    { suffix: 'mk2', rarity: 'rare',      vTier: 2, reqHull: 3, defaultDiscovered: true,  mult: 2.35, cr: 9500,    qty: 16, hint: 'Unlocked by Mid-Frontier Foundry' },
+    { suffix: 'mk3', rarity: 'epic',      vTier: 2, reqHull: 5, defaultDiscovered: false, mult: 5.2,  cr: 115000,  qty: 26, hint: 'Discover via Uncharted Planets or Mid-Rim Bosses' },
+    { suffix: 'mk4', rarity: 'legendary', vTier: 3, reqHull: 8, defaultDiscovered: false, mult: 11.5, cr: 1400000, qty: 38, hint: 'Discover via Deep Uncharted Worlds or Omega Bosses' },
   ];
 
   return tiers.map((t, idx) => ({

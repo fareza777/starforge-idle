@@ -69,7 +69,8 @@ describe('Phase 4: Serious Tactical Combat, Armada, Forging, Reactor Grid & Auto
     const boss = ENEMY_MAP.s1_boss;
     useGameStore.setState({
       enemyKillCounts: { s1_e1: 1, s1_e2: 1, s1_e3: 1, s1_e4: 1, s1_e5: 1, s1_e6: 1 },
-      combatStyle: 'drone',
+      skills: { ...initial.skills, kinetic_ballistics: { ...initial.skills.kinetic_ballistics, level: 6, xp: 600 } },
+      combatStyle: 'kinetic',
       autopilot: { autoMatchWeakness: true, autoTargetSubsystem: true, autoParryAssist: false, autoAdvanceQueue: true },
     });
     useGameStore.getState().startCombat(boss.id);
@@ -148,5 +149,72 @@ describe('Phase 4: Serious Tactical Combat, Armada, Forging, Reactor Grid & Auto
     });
     expect(sim.playerDps).toBeGreaterThan(0);
     expect(sim.estimatedTtkSec).toBeGreaterThan(0);
+  });
+
+  it('requires Escort Drones to be fabricated before deployment and unlocks Combat Weapon Styles progressively', () => {
+    // At fresh Minute 0: Kinetic is unlocked, Ordnance & Drone are locked, and Drone #1 cannot be deployed before fabrication
+    expect(useGameStore.getState().isCombatStyleUnlocked('kinetic')).toBe(true);
+    expect(useGameStore.getState().isCombatStyleUnlocked('ordnance')).toBe(false);
+    expect(useGameStore.getState().isCombatStyleUnlocked('drone')).toBe(false);
+
+    // Even when Mining reaches Lv 5 (slot unlocked), deploy fails until Drone #1 is actually fabricated!
+    useGameStore.setState({
+      credits: 2000,
+      inventory: { ferrite_plate: 20, salvage_scrap: 12 },
+      skills: { ...initial.skills, asteroid_mining: { ...initial.skills.asteroid_mining, level: 5, xp: 500 } },
+    });
+    useGameStore.getState().assignDroneTask(0, 'asteroid_mining', 'asteroid_mining_act_1');
+    expect(useGameStore.getState().escortDrones.length).toBe(0);
+
+    // Fabricate Drone #1 -> deducts materials/CR, increments ownedDroneCount, unlocks Drone style & allows deployment!
+    const built = useGameStore.getState().buildEscortDrone(0);
+    expect(built).toBe(true);
+    expect(useGameStore.getState().ownedDroneCount).toBe(1);
+    expect(useGameStore.getState().isCombatStyleUnlocked('drone')).toBe(true);
+
+    useGameStore.getState().assignDroneTask(0, 'asteroid_mining', 'asteroid_mining_act_1');
+    expect(useGameStore.getState().escortDrones.length).toBe(1);
+
+    // Sector 01 enemies only roll Kinetic / Energy weakness (never unreachable Ordnance / Drone!)
+    for (let i = 1; i <= 6; i++) {
+      expect(['kinetic', 'energy']).toContain(ENEMY_MAP[`s1_e${i}`].weakness);
+    }
+    expect(['kinetic', 'energy']).toContain(ENEMY_MAP.s1_boss.weakness);
+  });
+
+  it('allows targeting any unlocked operation with an Escort Drone and emits live loot drop notifications', () => {
+    useGameStore.setState({
+      credits: 1000,
+      ownedDroneCount: 1,
+      skills: {
+        ...initial.skills,
+        asteroid_mining: { ...initial.skills.asteroid_mining, level: 8, xp: 1500 },
+      },
+    });
+
+    // Target specific second vein (asteroid_mining_act_2 -> Copper-Ferrite Vein)
+    useGameStore.getState().assignDroneTask(0, 'asteroid_mining', 'asteroid_mining_act_2');
+    expect(useGameStore.getState().escortDrones[0]?.actionId).toBe('asteroid_mining_act_2');
+
+    // Step live simulation (silent = false) long enough for at least 1 drone cycle to complete
+    const st = useGameStore.getState();
+    const draft = createDraft(st);
+    const now = Date.now();
+    let sawStageDrop = false;
+    let sawToast = false;
+    for (let t = 1; t <= 24; t++) {
+      stepInto(st, draft, 0.5, now + t * 500, { silent: false, checkAchievements: false });
+      if (draft.stageLootDrops.some((x) => x.label.startsWith('D1 · '))) sawStageDrop = true;
+      if (draft.lootPopups.some((p) => p.text.startsWith('DRONE #1: +'))) sawToast = true;
+    }
+
+    const dr = draft.escortDrones[0];
+    expect(dr.sessionCycles).toBeGreaterThanOrEqual(1);
+    expect(dr.lastDrop).toBeDefined();
+    expect(dr.lastDrop?.qty).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(dr.sessionItems ?? {}).length).toBeGreaterThan(0);
+    expect(sawStageDrop).toBe(true);
+    expect(sawToast).toBe(true);
+    expect(draft.telemetry.some((e) => e.xpGained > 0 && Object.keys(e.itemsGained).length > 0)).toBe(true);
   });
 });

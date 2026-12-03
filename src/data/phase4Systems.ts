@@ -2,6 +2,7 @@ import {
   ArmadaFormationId,
   ArmadaState,
   BossSubsystemId,
+  CombatStyle,
   PartRarity,
   ReactorGridCellKind,
   ReactorGridState,
@@ -649,8 +650,8 @@ export const REACTOR_GRID_MODULES: ReactorGridModuleDef[] = [
     name: 'Fusion Reactor Core',
     shortTag: 'CORE',
     color: '#f6c445',
-    creditsCost: 420,
-    materials: [{ itemId: 'ferrite_plate', qty: 8 }, { itemId: 'helium3_gas', qty: 6 }],
+    creditsCost: 950,
+    materials: [{ itemId: 'ferrite_plate', qty: 10 }, { itemId: 'helium3_gas', qty: 8 }],
     baseDesc: '+3% Shield & +2% Action Speed',
     adjacencyDesc: 'Boosts adjacent Capacitors & Shield Relays by +35%',
   },
@@ -659,8 +660,8 @@ export const REACTOR_GRID_MODULES: ReactorGridModuleDef[] = [
     name: 'Cryo Coolant Loop',
     shortTag: 'COOL',
     color: '#22d3ee',
-    creditsCost: 340,
-    materials: [{ itemId: 'cryo_crystal', qty: 6 }, { itemId: 'ferrite_plate', qty: 6 }],
+    creditsCost: 750,
+    materials: [{ itemId: 'cryo_crystal', qty: 8 }, { itemId: 'ferrite_plate', qty: 8 }],
     baseDesc: '+2% Fire Rate & +2% Defense',
     adjacencyDesc: 'Boosts adjacent Reactors & Ammo Feeders by +35%',
   },
@@ -669,8 +670,8 @@ export const REACTOR_GRID_MODULES: ReactorGridModuleDef[] = [
     name: 'Flux Weapon Capacitor',
     shortTag: 'CAP',
     color: '#f45b69',
-    creditsCost: 460,
-    materials: [{ itemId: 'cobalt_steel_bar', qty: 6 }, { itemId: 'solar_cell_charge', qty: 6 }],
+    creditsCost: 1100,
+    materials: [{ itemId: 'cobalt_steel_bar', qty: 8 }, { itemId: 'solar_cell_charge', qty: 8 }],
     baseDesc: '+4% Attack Power & +1.2% Crit',
     adjacencyDesc: 'Supercharged +35% per adjacent Reactor',
   },
@@ -679,8 +680,8 @@ export const REACTOR_GRID_MODULES: ReactorGridModuleDef[] = [
     name: 'Auto-Loader Feeder',
     shortTag: 'FEED',
     color: '#fb923c',
-    creditsCost: 380,
-    materials: [{ itemId: 'ferrite_plate', qty: 10 }, { itemId: 'railgun_slug_pack', qty: 4 }],
+    creditsCost: 850,
+    materials: [{ itemId: 'ferrite_plate', qty: 12 }, { itemId: 'railgun_slug_pack', qty: 5 }],
     baseDesc: '+3% Fire Rate & +2.5% Action Speed',
     adjacencyDesc: 'Supercharged +35% per adjacent Coolant',
   },
@@ -689,8 +690,8 @@ export const REACTOR_GRID_MODULES: ReactorGridModuleDef[] = [
     name: 'Harmonic Shield Relay',
     shortTag: 'SHLD',
     color: '#38bdf8',
-    creditsCost: 400,
-    materials: [{ itemId: 'cobalt_steel_bar', qty: 6 }, { itemId: 'cryo_crystal', qty: 4 }],
+    creditsCost: 900,
+    materials: [{ itemId: 'cobalt_steel_bar', qty: 8 }, { itemId: 'cryo_crystal', qty: 6 }],
     baseDesc: '+5% Max Shield & +4% Shield Regen',
     adjacencyDesc: 'Supercharged +35% per adjacent Reactor',
   },
@@ -969,3 +970,104 @@ export function simulateFiringRange(params: {
     recommendedTip,
   };
 }
+
+// ==================== 8. ESCORT DRONE FABRICATION & PROGRESSIVE COMBAT STYLE UNLOCKS ====================
+
+export interface EscortDroneBlueprintDef {
+  slotIndex: number; // 0, 1, 2
+  name: string;
+  tierLabel: string;
+  unlockHint: string;
+  accent: string;
+  creditsCost: number;
+  materials: ResourceCost[];
+  spriteAsset: string;
+}
+
+export const ESCORT_DRONE_BLUEPRINTS: EscortDroneBlueprintDef[] = [
+  {
+    slotIndex: 0,
+    name: 'Mk-I Utility Harvester Drone',
+    tierLabel: 'DRONE #1',
+    unlockHint: 'Asteroid Mining Lv 5 or Sector 01 Boss',
+    accent: '#34d399',
+    creditsCost: 1250,
+    materials: [
+      { itemId: 'ferrite_plate', qty: 15 },
+      { itemId: 'salvage_scrap', qty: 10 },
+    ],
+    spriteAsset: 'assets/baked/ship/mod_drone_1.webp',
+  },
+  {
+    slotIndex: 1,
+    name: 'Mk-II Autonomous Escort Drone',
+    tierLabel: 'DRONE #2',
+    unlockHint: 'Sector 08 Boss Cleared',
+    accent: '#38bdf8',
+    creditsCost: 28000,
+    materials: [
+      { itemId: 'drone_chassis', qty: 3 },
+      { itemId: 'titanium_alloy', qty: 14 },
+      { itemId: 'micro_processor', qty: 4 },
+    ],
+    spriteAsset: 'assets/baked/ship/mod_drone_2.webp',
+  },
+  {
+    slotIndex: 2,
+    name: 'Mk-III Sovereign Swarm Drone',
+    tierLabel: 'DRONE #3',
+    unlockHint: 'Sector 16 Boss Cleared',
+    accent: '#f6c445',
+    creditsCost: 240000,
+    materials: [
+      { itemId: 'drone_chassis', qty: 6 },
+      { itemId: 'aether_composite', qty: 12 },
+      { itemId: 'neural_matrix', qty: 5 },
+    ],
+    spriteAsset: 'assets/baked/ship/mod_drone_3.webp',
+  },
+];
+
+export interface CombatStyleUnlockInput {
+  skills: Record<string, { level: number }>;
+  highestSectorBossCleared: number;
+  equippedParts: Partial<Record<ShipModuleFamily, string>>;
+  ship: { modules: Record<ShipModuleFamily, number> };
+  ownedDroneCount?: number;
+}
+
+/** Deterministic progressive Combat Style unlocking so players never have unexplained Ordnance/Drone styles at Minute 0! */
+export function isCombatStyleUnlockedPure(st: CombatStyleUnlockInput, style: CombatStyle): boolean {
+  if (style === 'kinetic') return true;
+  if (style === 'energy') {
+    return (
+      (st.skills.kinetic_ballistics?.level ?? 1) >= 5 ||
+      Boolean(st.equippedParts?.lance) ||
+      (st.ship.modules?.lance ?? 0) > 0
+    );
+  }
+  if (style === 'ordnance') {
+    return (
+      st.highestSectorBossCleared >= 1 ||
+      Boolean(st.equippedParts?.missile) ||
+      (st.ship.modules?.missile ?? 0) > 0
+    );
+  }
+  if (style === 'drone') {
+    return (
+      st.highestSectorBossCleared >= 2 ||
+      Boolean(st.equippedParts?.drone) ||
+      (st.ship.modules?.drone ?? 0) > 0 ||
+      (st.ownedDroneCount ?? 0) >= 1
+    );
+  }
+  return true;
+}
+
+export const COMBAT_STYLE_UNLOCK_HINT: Record<CombatStyle, string> = {
+  kinetic: 'Unlocked at Campaign Start',
+  energy: 'Unlock via Kinetic Ballistics Lv 5 or mount a Plasma Lance',
+  ordnance: 'Unlock by clearing Sector 01 Boss or mounting a Missile Pod',
+  drone: 'Unlock by clearing Sector 02 Boss, mounting a Drone Bay, or building Escort Drone #1',
+};
+

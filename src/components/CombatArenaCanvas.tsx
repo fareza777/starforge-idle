@@ -4,6 +4,7 @@ import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from
 import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ENEMY_MAP, SECTORS } from '../data/combat';
+import { SKILL_MAP } from '../data/skills';
 import { BOSS_SUBSYSTEMS, computeArmadaBonuses } from '../data/phase4Systems';
 
 interface Projectile {
@@ -232,7 +233,9 @@ export const CombatArenaCanvas: React.FC = () => {
     let bossCallout: { text: string; color: string; age: number; maxAge: number } | null = null;
 
     const spawnBurst = (x: number, y: number, color: string, n = 18, spd = 175) => {
-      for (let i = 0; i < n; i++) {
+      const budget = Math.max(0, 90 - parts.length);
+      const count = Math.min(n, budget);
+      for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const s = spd * (0.3 + Math.random() * 0.85);
         parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, maxLife: 0.45 + Math.random() * 0.4, size: 2.2 + Math.random() * 3.2, color });
@@ -658,141 +661,177 @@ export const CombatArenaCanvas: React.FC = () => {
       }
 
       // 5. Draw Player Flagship (EXACT Built Silhouette + Live Paint Coating + ALL 14 Equipped 3D Parts!)
-      const safeTier = Math.max(1, Math.min(HULL_TIERS.length, Math.round(st.ship.hullTier || 1)));
-      const hullDef = HULL_TIERS[safeTier - 1];
-      const hullImg = getIm(hullDef.asset);
-      const hullMetrics = HULL_SPRITE_METRICS[safeTier] ?? HULL_SPRITE_METRICS[1];
-      const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
-      const visualTiers = st.getEffectiveModuleVisualTiers();
-      const targetHeroLen = Math.max(54, Math.min(92, unit * (0.155 + (safeTier - 1) * 0.006)));
-      const sSize = targetHeroLen / hullMetrics.spanY;
-      ctx.save();
-      ctx.translate(shipX, shipY);
-      ctx.rotate(shipBank);
+      // Consistency rule: when NOT in Combat and actively working at a Skill, the Flagship is physically at that Skill site — hide it here!
+      const flagshipBusyAtSkill = !st.activeCombat && Boolean(st.activeSkillTask);
+      const showFlagship = !flagshipBusyAtSkill;
 
-      // Sleek nozzle-aligned Plasma Afterburner Plumes
-      const sternY = sSize * (hullMetrics.stern - 0.018);
-      const fl = 18 + Math.sin(t * 38) * 5 + safeTier * 0.9;
-      const flameHalfW = Math.max(2.0, Math.min(4.2, targetHeroLen * 0.042));
-      for (const normX of hullMetrics.thrusters) {
-        const tx = normX * sSize;
-        const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + fl);
-        fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
-        fg.addColorStop(1, 'rgba(56,189,248,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.ellipse(tx, sternY + fl * 0.42, flameHalfW, fl * 0.56, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (hullImg) {
-        const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
-        for (const m of SHIP_MODULES) {
-          const vt = visualTiers[m.family] ?? 0;
-          if (vt > 0) {
-            const mImg = getIm(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
-            if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
-          }
-        }
-        let shipDrawable: CanvasImageSource = hullImg;
-        try {
-          shipDrawable = getCrispShipComposite({
-            hullImg,
-            hullTier: safeTier,
-            paintId: st.ship.paint,
-            paintFilter: paintDef?.canvasFilter ?? 'none',
-            modScale: moduleSpriteScale(safeTier),
-            modules: loadedMods,
-            displayPx: sSize,
-          });
-        } catch {
-          shipDrawable = hullImg;
-        }
-        ctx.shadowColor = 'rgba(2, 8, 22, 0.72)';
-        ctx.shadowBlur = 10;
-        ctx.drawImage(shipDrawable, -sSize / 2, -sSize / 2, sSize, sSize);
-        ctx.shadowBlur = 0;
-      }
-
-      // Sleek Volumetric Hexagonal Deflector Shield Dome around Player Flagship!
-      const playerStats = st.getShipComputedStats();
-      const playerShdRatio = st.ship.currentShield / Math.max(1, playerStats.maxShield);
-      if (playerShdRatio > 0.01 || shieldDomeFlash > 0.02) {
-        drawHexEnergyShield(
-          ctx,
-          targetHeroLen * 0.68,
-          targetHeroLen * 0.64,
-          '56, 189, 248',
-          playerShdRatio,
-          shieldDomeFlash,
-          t,
-          -1
-        );
-      }
-      // Player Weapon Bay Muzzle Flashes (twin directional flare bursts on fire!)
-      if (playerMuzzleFlash > 0.04) {
-        ctx.globalAlpha = playerMuzzleFlash;
-        for (const side of [-16, 16]) {
-          const mg = ctx.createRadialGradient(side, -targetHeroLen * 0.42, 1, side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash);
-          mg.addColorStop(0, '#ffffff');
-          mg.addColorStop(0.45, st.combatStyle === 'ordnance' ? '#f6c445' : '#38bdf8');
-          mg.addColorStop(1, 'rgba(56,189,248,0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath();
-          ctx.arc(side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      }
-      ctx.restore();
-
-      // Player Flagship Damage State Sparks (< 50% HP sparks, < 25% critical smoke/flares!)
-      const playerHpRatio = st.ship.currentHp / Math.max(1, playerStats.maxHp);
-      if (playerHpRatio < 0.5 && Math.random() < (playerHpRatio < 0.25 ? 0.45 : 0.20)) {
-        parts.push({
-          x: shipX + (Math.random() - 0.5) * targetHeroLen * 0.55,
-          y: shipY + (Math.random() - 0.5) * targetHeroLen * 0.35,
-          vx: (Math.random() - 0.5) * 42,
-          vy: 28 + Math.random() * 34,
-          life: 0,
-          maxLife: 0.45 + Math.random() * 0.35,
-          size: playerHpRatio < 0.25 ? 3.0 : 2.0,
-          color: Math.random() < 0.5 ? '#f43f5e' : '#fbbf24',
-        });
-      }
-
-      // Phase 4: Live Flanking Wingman Escorts (Left & Right Armada Wingmen flying live in formation!)
-      const armadaB = computeArmadaBonuses(st.armada, st.unlockedHulls, st.ship.hullTier);
-      const wingmen: Array<{ side: -1 | 1; tier: number }> = [];
-      if (armadaB.wingmanLeftTier) wingmen.push({ side: -1, tier: armadaB.wingmanLeftTier });
-      if (armadaB.wingmanRightTier) wingmen.push({ side: 1, tier: armadaB.wingmanRightTier });
-      for (const wm of wingmen) {
-        const wDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, wm.tier - 1)];
-        const wImg = wDef ? getIm(wDef.asset) : null;
-        if (!wImg) continue;
-        const wx = shipX + wm.side * Math.max(66, unit * 0.17) + Math.sin(t * 2.2 + wm.side) * 5;
-        const wy = shipY + 20 + Math.cos(t * 2.6 + wm.side) * 5;
-        const wSize = Math.max(30, targetHeroLen * 0.54);
+      if (showFlagship) {
+        const safeTier = Math.max(1, Math.min(HULL_TIERS.length, Math.round(st.ship.hullTier || 1)));
+        const hullDef = HULL_TIERS[safeTier - 1];
+        const hullImg = getIm(hullDef.asset);
+        const hullMetrics = HULL_SPRITE_METRICS[safeTier] ?? HULL_SPRITE_METRICS[1];
+        const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
+        const visualTiers = st.getEffectiveModuleVisualTiers();
+        const targetHeroLen = Math.max(54, Math.min(92, unit * (0.155 + (safeTier - 1) * 0.006)));
+        const sSize = targetHeroLen / hullMetrics.spanY;
         ctx.save();
-        ctx.translate(wx, wy);
-        ctx.rotate(shipBank * 0.85);
-        // Subtle green-cyan wingman afterburner trail
-        const wg = ctx.createLinearGradient(0, wSize * 0.3, 0, wSize * 0.3 + 14);
-        wg.addColorStop(0, '#ffffff');
-        wg.addColorStop(0.5, '#34d399');
-        wg.addColorStop(1, 'rgba(52,211,153,0)');
-        ctx.fillStyle = wg;
-        ctx.beginPath();
-        ctx.ellipse(0, wSize * 0.38, 2.2, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.drawImage(getCrispSprite(wImg, wSize), -wSize / 2, -wSize / 2, wSize, wSize);
-        if (playerMuzzleFlash > 0.1) {
-          ctx.fillStyle = `rgba(52,211,153,${(playerMuzzleFlash * 0.85).toFixed(2)})`;
+        ctx.translate(shipX, shipY);
+        ctx.rotate(shipBank);
+
+        // Sleek nozzle-aligned Plasma Afterburner Plumes
+        const sternY = sSize * (hullMetrics.stern - 0.018);
+        const fl = 18 + Math.sin(t * 38) * 5 + safeTier * 0.9;
+        const flameHalfW = Math.max(2.0, Math.min(4.2, targetHeroLen * 0.042));
+        for (const normX of hullMetrics.thrusters) {
+          const tx = normX * sSize;
+          const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + fl);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
+          fg.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = fg;
           ctx.beginPath();
-          ctx.arc(0, -wSize * 0.38, 6 * playerMuzzleFlash, 0, Math.PI * 2);
+          ctx.ellipse(tx, sternY + fl * 0.42, flameHalfW, fl * 0.56, 0, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        if (hullImg) {
+          const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
+          for (const m of SHIP_MODULES) {
+            const vt = visualTiers[m.family] ?? 0;
+            if (vt > 0) {
+              const mImg = getIm(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
+              if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
+            }
+          }
+          let shipDrawable: CanvasImageSource = hullImg;
+          try {
+            shipDrawable = getCrispShipComposite({
+              hullImg,
+              hullTier: safeTier,
+              paintId: st.ship.paint,
+              paintFilter: paintDef?.canvasFilter ?? 'none',
+              modScale: moduleSpriteScale(safeTier),
+              modules: loadedMods,
+              displayPx: sSize,
+            });
+          } catch {
+            shipDrawable = hullImg;
+          }
+          ctx.drawImage(shipDrawable, -sSize / 2, -sSize / 2, sSize, sSize);
+        }
+
+        // Sleek Volumetric Hexagonal Deflector Shield Dome around Player Flagship!
+        const playerStats = st.getShipComputedStats();
+        const playerShdRatio = st.ship.currentShield / Math.max(1, playerStats.maxShield);
+        if (playerShdRatio > 0.01 || shieldDomeFlash > 0.02) {
+          drawHexEnergyShield(
+            ctx,
+            targetHeroLen * 0.68,
+            targetHeroLen * 0.64,
+            '56, 189, 248',
+            playerShdRatio,
+            shieldDomeFlash,
+            t,
+            -1
+          );
+        }
+        // Player Weapon Bay Muzzle Flashes (twin directional flare bursts on fire!)
+        if (playerMuzzleFlash > 0.04) {
+          ctx.globalAlpha = playerMuzzleFlash;
+          for (const side of [-16, 16]) {
+            const mg = ctx.createRadialGradient(side, -targetHeroLen * 0.42, 1, side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash);
+            mg.addColorStop(0, '#ffffff');
+            mg.addColorStop(0.45, st.combatStyle === 'ordnance' ? '#f6c445' : '#38bdf8');
+            mg.addColorStop(1, 'rgba(56,189,248,0)');
+            ctx.fillStyle = mg;
+            ctx.beginPath();
+            ctx.arc(side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+
+        // Player Flagship Damage State Sparks (< 50% HP sparks, < 25% critical smoke/flares!)
+        const playerHpRatio = st.ship.currentHp / Math.max(1, playerStats.maxHp);
+        if (playerHpRatio < 0.5 && Math.random() < (playerHpRatio < 0.25 ? 0.45 : 0.20)) {
+          parts.push({
+            x: shipX + (Math.random() - 0.5) * targetHeroLen * 0.55,
+            y: shipY + (Math.random() - 0.5) * targetHeroLen * 0.35,
+            vx: (Math.random() - 0.5) * 42,
+            vy: 28 + Math.random() * 34,
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.35,
+            size: playerHpRatio < 0.25 ? 3.0 : 2.0,
+            color: Math.random() < 0.5 ? '#f43f5e' : '#fbbf24',
+          });
+        }
+
+        // Phase 4: Live Flanking Wingman Escorts (Left & Right Armada Wingmen flying live in formation!)
+        const armadaB = computeArmadaBonuses(st.armada, st.unlockedHulls, st.ship.hullTier);
+        const wingmen: Array<{ side: -1 | 1; tier: number }> = [];
+        if (armadaB.wingmanLeftTier) wingmen.push({ side: -1, tier: armadaB.wingmanLeftTier });
+        if (armadaB.wingmanRightTier) wingmen.push({ side: 1, tier: armadaB.wingmanRightTier });
+        for (const wm of wingmen) {
+          const wDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, wm.tier - 1)];
+          const wImg = wDef ? getIm(wDef.asset) : null;
+          if (!wImg) continue;
+          const wx = shipX + wm.side * Math.max(66, unit * 0.17) + Math.sin(t * 2.2 + wm.side) * 5;
+          const wy = shipY + 20 + Math.cos(t * 2.6 + wm.side) * 5;
+          const wSize = Math.max(30, targetHeroLen * 0.54);
+          ctx.save();
+          ctx.translate(wx, wy);
+          ctx.rotate(shipBank * 0.85);
+          // Subtle green-cyan wingman afterburner trail
+          const wg = ctx.createLinearGradient(0, wSize * 0.3, 0, wSize * 0.3 + 14);
+          wg.addColorStop(0, '#ffffff');
+          wg.addColorStop(0.5, '#34d399');
+          wg.addColorStop(1, 'rgba(52,211,153,0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.ellipse(0, wSize * 0.38, 2.2, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(getCrispSprite(wImg, wSize), -wSize / 2, -wSize / 2, wSize, wSize);
+          if (playerMuzzleFlash > 0.1) {
+            ctx.fillStyle = `rgba(52,211,153,${(playerMuzzleFlash * 0.85).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(0, -wSize * 0.38, 6 * playerMuzzleFlash, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      } else {
+        // Flagship is physically away working on a Skill — display a clean tactical patrol-bay telemetry marker
+        const skillName = SKILL_MAP[st.activeSkillTask?.skillId ?? '']?.name ?? 'Active Operation';
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.58);
+        ctx.strokeStyle = 'rgba(246, 196, 69, 0.30)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 38 + Math.sin(t * 2.4) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const pillText = `FLAGSHIP DEPLOYED AT ${skillName.toUpperCase()}`;
+        ctx.font = '800 10.5px "Exo 2", sans-serif';
+        const pillW = Math.min(w - 28, ctx.measureText(pillText).width + 28);
+        ctx.fillStyle = 'rgba(11, 17, 28, 0.86)';
+        ctx.strokeStyle = 'rgba(246, 196, 69, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-pillW / 2, -13, pillW, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f6c445';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pillText, 0, 0.5, pillW - 18);
+
+        ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+        ctx.fillText('Select a sector target to recall Flagship into Combat', 0, 26);
         ctx.restore();
       }
       playerMuzzleFlash = Math.max(0, playerMuzzleFlash - dt * 6.5);

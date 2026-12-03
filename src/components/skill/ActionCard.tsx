@@ -1,5 +1,7 @@
+import React from 'react';
 import { Clock, GitBranch, Lock, Play, Recycle, Square, TrendingUp } from 'lucide-react';
 import { ResourceCost, SkillActionDef, SkillDef } from '../../types/game';
+import type { ShipComputedStats } from '../../store/sim/shipStats';
 import { ITEMS } from '../../data/skills';
 import { RARITY_COLORS } from '../../data/rarity';
 import { masteryXpForLevel, MASTERY_MAX_LEVEL, poolCostForNextLevel } from '../../data/progression';
@@ -11,7 +13,10 @@ interface ActionCardProps {
   skill: SkillDef;
   action: SkillActionDef;
   rank: number;
+  shipStats: ShipComputedStats;
 }
+
+const EMPTY_INV: Record<string, number> = {};
 
 function CostChips({ cost, inventory, label }: { cost: ResourceCost[]; inventory: Record<string, number>; label?: string }) {
   return (
@@ -48,8 +53,20 @@ function CostChips({ cost, inventory, label }: { cost: ResourceCost[]; inventory
 }
 
 /** One operation contract: rewards, feedstock (standard + salvage), action mastery & pool spending. */
-export function ActionCard({ skill, action, rank }: ActionCardProps) {
-  const inventory = useGameStore((s) => s.inventory);
+export const ActionCard = React.memo(function ActionCard({ skill, action, rank, shipStats }: ActionCardProps) {
+  // Primitive signature for ONLY the feedstock items this card needs (avoids re-rendering on unrelated loot!)
+  const inputSig = useGameStore((s) => {
+    if (!action.inputs?.length && !action.altInputs?.length) return '';
+    let sig = '';
+    if (action.inputs) {
+      for (const c of action.inputs) sig += `${c.itemId}:${s.inventory[c.itemId] ?? 0}|`;
+    }
+    if (action.altInputs) {
+      for (const c of action.altInputs) sig += `${c.itemId}:${s.inventory[c.itemId] ?? 0}|`;
+    }
+    return sig;
+  });
+  const inventory = inputSig ? useGameStore.getState().inventory : EMPTY_INV;
   const sp = useGameStore((s) => s.skills[skill.id]);
   const researchNodes = useGameStore((s) => s.researchNodes);
   const isRunning = useGameStore((s) => s.activeSkillTask?.actionId === action.id);
@@ -57,7 +74,17 @@ export function ActionCard({ skill, action, rank }: ActionCardProps) {
   const stopSkillAction = useGameStore((s) => s.stopSkillAction);
   const startAutoChain = useGameStore((s) => s.startAutoChain);
   const spendMasteryPool = useGameStore((s) => s.spendMasteryPool);
-  const shipStats = useGameStore((s) => s.getShipComputedStats)();
+  const ownedDroneCount = useGameStore((s) => s.ownedDroneCount);
+  // Primitive bitmask of drone slots assigned to THIS action (NEVER changes on 10Hz elapsed ticks!)
+  const assignedSlotMask = useGameStore((s) => {
+    let mask = 0;
+    for (const dr of s.escortDrones) {
+      if (dr.skillId === skill.id && dr.actionId === action.id) mask |= 1 << dr.slotIndex;
+    }
+    return mask;
+  });
+  const assignDroneTask = useGameStore((s) => s.assignDroneTask);
+  const stopDroneTask = useGameStore((s) => s.stopDroneTask);
 
   const unlocked = rank >= action.levelReq;
   const mods = getActionModifiers(skill, action, sp, shipStats, researchNodes);
@@ -220,7 +247,34 @@ export function ActionCard({ skill, action, rank }: ActionCardProps) {
             <Play size={11} /> Engage
           </button>
         )}
+        {unlocked && ownedDroneCount > 0 && (
+          <div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
+            {Array.from({ length: ownedDroneCount }, (_, dIdx) => {
+              const assignedHere = (assignedSlotMask & (1 << dIdx)) !== 0;
+              return (
+                <button
+                  key={dIdx}
+                  onClick={() => (assignedHere ? stopDroneTask(dIdx) : assignDroneTask(dIdx, skill.id, action.id))}
+                  title={assignedHere ? `Recall Drone #${dIdx + 1} from ${action.name}` : `Assign Drone #${dIdx + 1} to farm ${action.name}`}
+                  style={{
+                    flex: 1,
+                    padding: '2px 4px',
+                    borderRadius: 4,
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    background: assignedHere ? 'rgba(52, 211, 153, 0.28)' : 'rgba(10, 18, 34, 0.82)',
+                    border: `1px solid ${assignedHere ? '#34d399' : 'rgba(56, 189, 248, 0.32)'}`,
+                    color: assignedHere ? '#6ee7b7' : '#7dd3fc',
+                  }}
+                >
+                  {assignedHere ? `● D${dIdx + 1}` : `D${dIdx + 1}`}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
-}
+});

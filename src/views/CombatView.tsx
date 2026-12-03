@@ -26,7 +26,7 @@ import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
 import { RadioCharacterEmblem } from '../components/StoryRadioModal';
 import { RADIO_CHARACTERS } from '../data/storyPhase2';
-import { BOSS_GAUNTLETS, BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEMS } from '../data/phase4Systems';
+import { BOSS_GAUNTLETS, BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEMS, COMBAT_STYLE_UNLOCK_HINT } from '../data/phase4Systems';
 import { BossSubsystemId, CombatStance, CombatStyle } from '../types/game';
 
 const REPAIR_IDS = [
@@ -76,6 +76,7 @@ export const CombatView: React.FC = () => {
   const autoRepairThresholdPct = useGameStore((s) => s.autoRepairThresholdPct);
 
   const isEnemyUnlocked = useGameStore((s) => s.isEnemyUnlocked);
+  const isCombatStyleUnlocked = useGameStore((s) => s.isCombatStyleUnlocked);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
   const startCombat = useGameStore((s) => s.startCombat);
   const stopCombat = useGameStore((s) => s.stopCombat);
@@ -950,17 +951,27 @@ export const CombatView: React.FC = () => {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
               {(['kinetic', 'energy', 'ordnance', 'drone'] as CombatStyle[]).map((st) => {
+                const styleUnlocked = isCombatStyleUnlocked(st);
                 const isActive = combatStyle === st;
                 const isWeak = weakness === st;
                 return (
                   <button
                     key={st}
-                    onClick={() => setCombatStyle(st)}
-                    className={`combat-toggle-btn ${isActive ? 'active-cyan' : isWeak ? 'weakness-hint' : ''}`}
-                    title={isWeak ? `${STYLE_META[st].tip} — Target is weak to this style (+25% damage)` : STYLE_META[st].tip}
+                    disabled={!styleUnlocked}
+                    onClick={() => styleUnlocked && setCombatStyle(st)}
+                    className={`combat-toggle-btn ${isActive ? 'active-cyan' : isWeak && styleUnlocked ? 'weakness-hint' : ''}`}
+                    style={{ opacity: styleUnlocked ? 1 : 0.48, cursor: styleUnlocked ? 'pointer' : 'not-allowed' }}
+                    title={
+                      !styleUnlocked
+                        ? `Locked — ${COMBAT_STYLE_UNLOCK_HINT[st]}`
+                        : isWeak
+                        ? `${STYLE_META[st].tip} — Target is weak to this style (+25% damage)`
+                        : STYLE_META[st].tip
+                    }
                   >
+                    {!styleUnlocked && <Lock size={10} />}
                     <span>{STYLE_META[st].label}</span>
-                    {isWeak && <span style={{ color: '#fb923c' }}>★</span>}
+                    {isWeak && styleUnlocked && <span style={{ color: '#fb923c' }}>★</span>}
                   </button>
                 );
               })}

@@ -4,6 +4,7 @@ import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from
 import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ITEMS, SKILL_MAP } from '../data/skills';
+import { ENEMY_MAP } from '../data/combat';
 
 interface Particle {
   x: number;
@@ -291,7 +292,9 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     let driftSeq = 1;
 
     const burst = (x: number, y: number, color: string, n = 18, speed = 155) => {
-      for (let i = 0; i < n; i++) {
+      const budget = Math.max(0, 90 - particles.length);
+      const count = Math.min(n, budget);
+      for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const s = speed * (0.3 + Math.random() * 0.85);
         particles.push({
@@ -332,9 +335,14 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         const st = useGameStore.getState();
         const skill = SKILL_MAP[skillId];
         const isRunning = st.activeSkillTask?.skillId === skillId;
-        const activeIdx = isRunning && skill
-          ? Math.max(0, skill.actions.findIndex((a) => a.id === st.activeSkillTask?.actionId))
-          : 0;
+        const deployedHere = skill ? st.escortDrones.filter((dr) => dr.skillId === skill.id) : [];
+        const hasDronesHere = deployedHere.length > 0;
+        const flagshipBusyElsewhere =
+          Boolean(st.activeCombat) || (Boolean(st.activeSkillTask) && st.activeSkillTask?.skillId !== skillId);
+        const showFlagship = !flagshipBusyElsewhere;
+        const displayActionId = isRunning ? st.activeSkillTask?.actionId : deployedHere[0]?.actionId;
+        const activeIdx =
+          displayActionId && skill ? Math.max(0, skill.actions.findIndex((a) => a.id === displayActionId)) : 0;
         const accent = skill?.accent ?? '#32b8c6';
         const cfg = getSceneConfig(skillId, activeIdx);
         const stageAction = skill?.actions[activeIdx];
@@ -392,11 +400,12 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         }
       }
 
-      // Non-overlapping floating loot chips ONLY for THIS actively running skill!
+      // Non-overlapping floating loot chips for THIS skill (flagship OR deployed Escort Drones!)
       for (const d of st.stageLootDrops) {
         if (seenDrops.has(d.id)) continue;
         seenDrops.add(d.id);
-        if (!isRunning || d.source !== 'skill') continue;
+        if (d.source !== 'skill') continue;
+        if (!isRunning && !hasDronesHere) continue;
         if (d.skillId && d.skillId !== skillId) continue;
         let spawnY = targetBaseY - 46;
         for (const existing of drops) {
@@ -408,7 +417,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
           id: d.id,
           iconSrc: d.itemId ? `assets/baked/icons/items/${d.itemId}.webp` : 'assets/baked/icons/nav/credits.webp',
           x: Math.max(96, Math.min(w - 96, cfg.mode === 'evasive_slalom' ? w * 0.54 : targetBaseX)),
-          y: Math.max(26, spawnY),
+          y: Math.max(64, spawnY),
           vx: 0,
           vy: -42,
           age: 0,
@@ -435,25 +444,55 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       // Subtle tactical HUD operation tag at top-right of stage (hidden when another activity's Mini-HUD occupies top-right)
       const otherActivityRunning = !isRunning && Boolean(st.activeSkillTask || st.activeCombat);
       if (!otherActivityRunning) {
-        const displayTag = isRunning ? cfg.hudTag : 'STANDBY // PREVIEW';
+        const displayTag = isRunning ? cfg.hudTag : hasDronesHere ? 'DRONE OPS ACTIVE' : 'STANDBY // PREVIEW';
         ctx.save();
         ctx.font = '700 10.5px "Exo 2", sans-serif';
         const tagW = ctx.measureText(displayTag).width + 24;
         ctx.fillStyle = 'rgba(13, 17, 24, 0.72)';
-        ctx.strokeStyle = isRunning ? `${accent}77` : 'rgba(148, 163, 184, 0.32)';
+        ctx.strokeStyle = isRunning ? `${accent}77` : hasDronesHere ? 'rgba(52, 211, 153, 0.55)' : 'rgba(148, 163, 184, 0.32)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(w - tagW - 10, 8, tagW, 22, 11);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isRunning ? accent : '#64748b';
+        ctx.fillStyle = isRunning ? accent : hasDronesHere ? '#34d399' : '#64748b';
         ctx.beginPath();
         ctx.arc(w - tagW - 1, 19, 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = isRunning ? '#dbe7f5' : '#94a3b8';
+        ctx.fillStyle = isRunning ? '#dbe7f5' : hasDronesHere ? '#a7f3d0' : '#94a3b8';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(displayTag, w - tagW + 7, 19.5);
+        ctx.restore();
+      } else if (flagshipBusyElsewhere) {
+        // Bottom-left status pill when Flagship is deployed at Combat or another Skill (never overlaps top-left title banner or top-right Mini-HUD!)
+        const remoteWhere = st.activeCombat
+          ? `COMBAT: ${ENEMY_MAP[st.activeCombat.enemyId]?.name ?? 'HOSTILE'}`
+          : SKILL_MAP[st.activeSkillTask?.skillId ?? '']?.name?.toUpperCase() ?? 'OTHER OP';
+        const tagLabel = hasDronesHere
+          ? `DRONE OPS ACTIVE • FLAGSHIP AT ${remoteWhere}`
+          : `FLAGSHIP DEPLOYED AT ${remoteWhere}`;
+        ctx.save();
+        ctx.font = '700 10px "Exo 2", sans-serif';
+        const maxPillW = Math.max(140, w * 0.62);
+        const textW = Math.min(maxPillW - 24, ctx.measureText(tagLabel).width);
+        const pillW = textW + 24;
+        const pillY = Math.max(64, h - 30);
+        ctx.fillStyle = 'rgba(11, 17, 28, 0.84)';
+        ctx.strokeStyle = hasDronesHere ? 'rgba(52, 211, 153, 0.58)' : 'rgba(246, 196, 69, 0.48)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(12, pillY, pillW, 22, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = hasDronesHere ? '#34d399' : '#f6c445';
+        ctx.beginPath();
+        ctx.arc(22, pillY + 11, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hasDronesHere ? '#d1fae5' : '#fef3c7';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagLabel, 30, pillY + 11.5, maxPillW - 26);
         ctx.restore();
       }
 
@@ -981,8 +1020,17 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             key: cfg.mode === 'bounty_hunt' ? targetImg.src : `${targetImg.src}|${tierColor}|${tierStrength.toFixed(2)}`,
             sharpen: 0.22,
           });
-          ctx.shadowColor = veinRich ? '#f6c445cc' : `${tierColor}88`;
-          ctx.shadowBlur = veinRich ? 34 + Math.sin(t * 6) * 8 : isRunning ? 22 : 10;
+          // Fast radial rim halo instead of expensive 60fps Canvas shadowBlur Gaussian pass
+          if (veinRich || isRunning) {
+            const glowR = sz * 0.56;
+            const tg = ctx.createRadialGradient(0, 0, sz * 0.14, 0, 0, glowR);
+            tg.addColorStop(0, veinRich ? 'rgba(246, 196, 69, 0.36)' : `${tierColor}28`);
+            tg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = tg;
+            ctx.beginPath();
+            ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+            ctx.fill();
+          }
           if (veinDepleted) ctx.globalAlpha *= 0.28 + 0.12 * Math.sin(t * 5);
           ctx.drawImage(crispTarget, -sz / 2, -sz / 2, sz, sz);
           if (veinRich) {
@@ -1062,96 +1110,264 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       }
 
       // ==================== RENDER EVOLVING FLAGSHIP + MOUNTED MODULES ====================
-      const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
-      const hullImg = loadImg(hullDef.asset);
+      // Consistency rule: ONLY render the Flagship here if it is actually stationed here (active on this skill OR idle).
+      // When busy in Combat or another Skill, the Flagship is physically at that other location!
+      if (showFlagship) {
+        const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
+        const hullImg = loadImg(hullDef.asset);
 
-      ctx.save();
-      ctx.translate(shipBaseX, shipBaseY);
-      ctx.rotate(Math.PI / 2 + shipPitch);
-
-      // Sleek nozzle-aligned ion afterburner thruster plumes
-      const sternY = shipSize * (hullMetrics.stern - 0.018);
-      const flameLen = (isRunning ? 26 : 15) + Math.sin(t * 36) * 5 + st.ship.hullTier * 1.1;
-      const flameHalfW = Math.max(2.6, Math.min(5.2, targetShipLen * 0.04));
-      for (const normX of hullMetrics.thrusters) {
-        const tx = normX * shipSize;
-        const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + flameLen);
-        fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.35, accent);
-        fg.addColorStop(1, 'rgba(56,189,248,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.ellipse(tx, sternY + flameLen * 0.44, flameHalfW, flameLen * 0.52, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
-      const visualTiers = st.getEffectiveModuleVisualTiers();
-
-      if (hullImg) {
-        const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
-        for (const m of SHIP_MODULES) {
-          const vt = visualTiers[m.family] ?? 0;
-          if (vt > 0) {
-            const mImg = loadImg(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
-            if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
-          }
-        }
-        const shipSprite = getCrispShipComposite({
-          hullImg,
-          hullTier: st.ship.hullTier,
-          paintId: st.ship.paint,
-          paintFilter: paintDef?.canvasFilter ?? 'none',
-          modScale: moduleSpriteScale(st.ship.hullTier),
-          modules: loadedMods,
-          displayPx: shipSize,
-        });
-        ctx.shadowColor = 'rgba(2, 8, 22, 0.72)';
-        ctx.shadowBlur = 10;
-        ctx.drawImage(shipSprite, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
-      }
-      ctx.restore();
-
-      // Overlay Effects ON Flagship for Shield/Reactor & Hull Nanite Repair skills!
-      if (cfg.mode === 'shield_reactor') {
         ctx.save();
         ctx.translate(shipBaseX, shipBaseY);
-        const r = 64 + Math.sin(t * 4.5) * 4 + (isRunning ? prog * 10 : 0);
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = isRunning ? 3.2 : 1.8;
-        ctx.globalAlpha = isRunning ? 0.82 : 0.35;
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const a = t * 0.7 + (k * Math.PI) / 3;
-          const hx = Math.cos(a) * r;
-          const hy = Math.sin(a) * r * 0.86;
-          if (k === 0) ctx.moveTo(hx, hy);
-          else ctx.lineTo(hx, hy);
-        }
-        ctx.closePath();
-        ctx.stroke();
+        ctx.rotate(Math.PI / 2 + shipPitch);
 
-        if (isRunning) {
-          const pulseR = ((t * 78) % 86) + 20;
-          ctx.globalAlpha = Math.max(0, 1 - pulseR / 106) * 0.7;
-          ctx.lineWidth = 2;
+        // Sleek nozzle-aligned ion afterburner thruster plumes
+        const sternY = shipSize * (hullMetrics.stern - 0.018);
+        const flameLen = (isRunning ? 26 : 15) + Math.sin(t * 36) * 5 + st.ship.hullTier * 1.1;
+        const flameHalfW = Math.max(2.6, Math.min(5.2, targetShipLen * 0.04));
+        for (const normX of hullMetrics.thrusters) {
+          const tx = normX * shipSize;
+          const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + flameLen);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.35, accent);
+          fg.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = fg;
           ctx.beginPath();
-          ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.ellipse(tx, sternY + flameLen * 0.44, flameHalfW, flameLen * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
+        const visualTiers = st.getEffectiveModuleVisualTiers();
+
+        if (hullImg) {
+          const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
+          for (const m of SHIP_MODULES) {
+            const vt = visualTiers[m.family] ?? 0;
+            if (vt > 0) {
+              const mImg = loadImg(`assets/baked/ship/mod_${m.family}_${vt}.webp`);
+              if (mImg) loadedMods.push({ family: m.family, tier: vt, img: mImg });
+            }
+          }
+          const shipSprite = getCrispShipComposite({
+            hullImg,
+            hullTier: st.ship.hullTier,
+            paintId: st.ship.paint,
+            paintFilter: paintDef?.canvasFilter ?? 'none',
+            modScale: moduleSpriteScale(st.ship.hullTier),
+            modules: loadedMods,
+            displayPx: shipSize,
+          });
+          ctx.drawImage(shipSprite, -shipSize / 2, -shipSize / 2, shipSize, shipSize);
         }
         ctx.restore();
-      } else if (cfg.mode === 'nanite_bio' && isRunning) {
-        // Sweeping emerald/cyan diagnostic repair beam across Flagship hull!
-        const sweepX = shipBaseX - 54 + ((t * 110) % 108);
+
+        // Overlay Effects ON Flagship for Shield/Reactor & Hull Nanite Repair skills!
+        if (cfg.mode === 'shield_reactor') {
+          ctx.save();
+          ctx.translate(shipBaseX, shipBaseY);
+          const r = 64 + Math.sin(t * 4.5) * 4 + (isRunning ? prog * 10 : 0);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = isRunning ? 3.2 : 1.8;
+          ctx.globalAlpha = isRunning ? 0.82 : 0.35;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = t * 0.7 + (k * Math.PI) / 3;
+            const hx = Math.cos(a) * r;
+            const hy = Math.sin(a) * r * 0.86;
+            if (k === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+
+          if (isRunning) {
+            const pulseR = ((t * 78) % 86) + 20;
+            ctx.globalAlpha = Math.max(0, 1 - pulseR / 106) * 0.7;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (cfg.mode === 'nanite_bio' && isRunning) {
+          // Sweeping emerald/cyan diagnostic repair beam across Flagship hull!
+          const sweepX = shipBaseX - 54 + ((t * 110) % 108);
+          ctx.save();
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 2.6;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(sweepX, shipBaseY - 46);
+          ctx.lineTo(sweepX, shipBaseY + 46);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (!hasDronesHere) {
+        // Subtle empty mooring beacon on the left side when Flagship is deployed elsewhere and no drones are here
         ctx.save();
-        ctx.strokeStyle = '#4ade80';
-        ctx.lineWidth = 2.6;
-        ctx.globalAlpha = 0.85;
+        ctx.translate(w * 0.25, h * 0.54);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.moveTo(sweepX, shipBaseY - 46);
-        ctx.lineTo(sweepX, shipBaseY + 46);
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '700 9.5px "Rajdhani", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
+        ctx.fillText('FLAGSHIP AWAY', 0, -4);
+        ctx.font = '600 8.5px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.68)';
+        ctx.fillText('Engage to recall', 0, 9);
         ctx.restore();
+      }
+
+      // ==================== LIVE ANIMATED DEPLOYED ESCORT DRONES ON THIS SKILL STAGE ====================
+      if (deployedHere.length > 0) {
+        const droneOffsets: Array<{ ox: number; oy: number; col: string }> = showFlagship
+          ? [
+              { ox: 64, oy: -54, col: '#34d399' },
+              { ox: 56, oy: 56, col: '#38bdf8' },
+              { ox: -42, oy: -66, col: '#f6c445' },
+            ]
+          : deployedHere.length === 1
+            ? [
+                { ox: 0, oy: 0, col: '#34d399' },
+                { ox: 0, oy: 0, col: '#38bdf8' },
+                { ox: 0, oy: 0, col: '#f6c445' },
+              ]
+            : [
+                { ox: 8, oy: -36, col: '#34d399' },
+                { ox: -16, oy: 36, col: '#38bdf8' },
+                { ox: 34, oy: 18, col: '#f6c445' },
+              ];
+        const anchorX = showFlagship ? shipBaseX : w * 0.28;
+        const anchorY = showFlagship ? shipBaseY : h * 0.54;
+        for (let di = 0; di < deployedHere.length; di++) {
+          const dr = deployedHere[di];
+          const off = droneOffsets[dr.slotIndex % droneOffsets.length];
+          const phase = t * 2.4 + dr.slotIndex * 2.1;
+          const dx = anchorX + off.ox + Math.cos(phase) * 14;
+          const dy = anchorY + off.oy + Math.sin(phase * 1.3) * 9;
+          const drProg = Math.min(1, dr.elapsed / Math.max(0.2, dr.duration));
+
+          // Live Emerald/Cyan Micro-Utility Laser Beam from Drone to Skill Target!
+          ctx.save();
+          const dBeamGrad = ctx.createLinearGradient(dx + 14, dy, targetBaseX - 10, targetBaseY);
+          dBeamGrad.addColorStop(0, '#ffffff');
+          dBeamGrad.addColorStop(0.25, off.col);
+          dBeamGrad.addColorStop(1, `${off.col}88`);
+          ctx.strokeStyle = dBeamGrad;
+          ctx.lineWidth = 2.6 + Math.sin(t * 26 + di) * 0.8;
+          ctx.globalAlpha = 0.82;
+          ctx.beginPath();
+          ctx.moveTo(dx + 14, dy);
+          ctx.lineTo(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10);
+          ctx.stroke();
+
+          // White-hot inner core beam
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.0;
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(dx + 14, dy);
+          ctx.lineTo(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10);
+          ctx.stroke();
+
+          // Impact shimmer bloom on target (cheap translucent circles — no shadowBlur!)
+          ctx.fillStyle = `${off.col}44`;
+          ctx.beginPath();
+          ctx.arc(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.beginPath();
+          ctx.arc(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (Math.random() < 0.10) {
+            burst(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, off.col, 1, 80);
+          }
+
+          // Drone Chassis, Thruster Plume & Live Cycle Progress Ring!
+          ctx.save();
+          ctx.translate(dx, dy);
+          // Ion micro-thruster trail pointing left
+          const tGrad = ctx.createLinearGradient(-12, 0, -28 - Math.sin(t * 32) * 4, 0);
+          tGrad.addColorStop(0, '#ffffff');
+          tGrad.addColorStop(0.45, off.col);
+          tGrad.addColorStop(1, 'rgba(52,211,153,0)');
+          ctx.fillStyle = tGrad;
+          ctx.beginPath();
+          ctx.ellipse(-18, 0, 9, 3.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cheap soft aura halo behind drone (replaces expensive shadowBlur!)
+          ctx.fillStyle = `${off.col}22`;
+          ctx.beginPath();
+          ctx.arc(0, 0, 19, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Outer faint progress track + glowing active cycle progress arc
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 21, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = off.col;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 21, -Math.PI / 2, -Math.PI / 2 + drProg * Math.PI * 2);
+          ctx.stroke();
+
+          // Sleek Armored Aerospace Hex-Wing Escort Drone Chassis (crisp 60fps vector hull)
+          // Swept twin thruster wings
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(-4, -12);
+          ctx.lineTo(-10, -9);
+          ctx.lineTo(-6, -3);
+          ctx.lineTo(-6, 3);
+          ctx.lineTo(-10, 9);
+          ctx.lineTo(-4, 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Armored central fuselage
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.moveTo(14, 0);
+          ctx.lineTo(4, -6);
+          ctx.lineTo(-9, -4);
+          ctx.lineTo(-11, 0);
+          ctx.lineTo(-9, 4);
+          ctx.lineTo(4, 6);
+          ctx.closePath();
+          ctx.fill();
+
+          // Glowing sensor core & forward utility emitter nozzle
+          ctx.fillStyle = off.col;
+          ctx.beginPath();
+          ctx.arc(2, 0, 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(13, 0, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp D#N telemetry tag below drone
+          ctx.font = '800 9.5px "Rajdhani", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = off.col;
+          ctx.fillText(`DRONE #${dr.slotIndex + 1}`, 0, 31);
+          ctx.restore();
+        }
       }
 
       // ==================== PHASE 3 INTERACTIVE SKILL STAGE DRIFT ANOMALY (OPTIONAL ACTIVE BONUS!) ====================

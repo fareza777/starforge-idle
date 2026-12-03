@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, Lock, Navigation, Pickaxe, Radar, ShieldAlert, Sparkles, CheckCircle2, Zap } from 'lucide-react';
-import { SECTORS } from '../data/combat';
+import { ENEMY_MAP, SECTORS } from '../data/combat';
 import { SECTOR_BONUSES } from '../data/starmapData';
 import { ITEMS } from '../data/skills';
 import { useGameStore } from '../store/useGameStore';
@@ -538,8 +538,9 @@ export const StarMapView: React.FC = () => {
         ctx.restore();
       }
 
-      // 6. Live Evolving 3D Flagship Orbiting Current Unlocked Sector (if in active Region!)
-      const liveStationId = Math.min(st.selectedSectorId, Math.min(25, st.highestSectorBossCleared + 1));
+      // 6. Live Evolving 3D Flagship Orbiting Current Active Sector (combat sector takes priority if fighting!)
+      const activeCombatSector = st.activeCombat ? ENEMY_MAP[st.activeCombat.enemyId]?.sectorId : undefined;
+      const liveStationId = Math.min(activeCombatSector ?? st.selectedSectorId, Math.min(25, st.highestSectorBossCleared + 1));
       if (liveStationId >= reg.minId && liveStationId <= reg.maxId) {
         const shipHull = HULL_TIERS[Math.min(HULL_TIERS.length - 1, st.ship.hullTier - 1)];
         const shipImg = loadImg(shipHull.asset);

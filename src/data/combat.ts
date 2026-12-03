@@ -369,6 +369,8 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
   // Every Hull Tier (T1..T10) & Boss milestone is genuinely challenging yet 100% beatable (Main Campaign ~45-75 hrs)!
   const baseScale = Math.pow(1.415, seed.id - 1);
   const defScale = Math.pow(1.35, seed.id - 1);
+  const stylePool: CombatStyle[] =
+    seed.id === 1 ? ['kinetic', 'energy'] : seed.id === 2 ? ['kinetic', 'energy', 'ordnance'] : STYLES;
   const enemies: EnemyDef[] = seed.enemyNames.map((ename, idx) => {
     const stepScale = Math.pow(1.18, idx);
     const totalScale = baseScale * stepScale;
@@ -387,12 +389,12 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       attackInterval: Number(Math.max(1.35, 2.65 - idx * 0.14).toFixed(2)),
       defense: Math.round(6 * defScale * stepScale),
       xpReward: Math.round(24 * Math.pow(1.40, seed.id - 1) * Math.pow(1.18, idx)),
-      creditsReward: Math.round(14 * Math.pow(1.42, seed.id - 1) * Math.pow(1.16, idx)),
+      creditsReward: Math.max(2, Math.round(3 * Math.pow(1.485, seed.id - 1) * Math.pow(1.12, idx))),
       asset: REGULAR_ASSETS[idx],
-      weakness: STYLES[(seed.id + idx) % STYLES.length],
+      weakness: stylePool[(seed.id + idx) % stylePool.length],
       drops: [
-        { itemId: 'salvage_scrap', chance: 0.72, minQty: 1, maxQty: 2 },
-        { itemId: seed.rareDropId, chance: 0.18 + idx * 0.04, minQty: 1, maxQty: 1 },
+        { itemId: 'salvage_scrap', chance: 0.45, minQty: 1, maxQty: 1 },
+        { itemId: seed.rareDropId, chance: 0.06 + idx * 0.015, minQty: 1, maxQty: 1 },
         {
           itemId:
             seed.id >= 22
@@ -406,9 +408,9 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
               : seed.id >= 5
               ? 'nano_repair_kit'
               : 'patch_gel',
-          chance: 0.25,
+          chance: 0.18,
           minQty: 1,
-          maxQty: 2,
+          maxQty: 1,
         },
       ],
     };
@@ -433,12 +435,12 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
     attackInterval: Number(Math.max(1.25, 2.20 - seed.id * 0.035).toFixed(2)),
     defense: Math.round(12 * defScale * 3.0),
     xpReward: Math.round(160 * Math.pow(1.42, seed.id - 1)),
-    creditsReward: Math.round(115 * Math.pow(1.44, seed.id - 1)),
+    creditsReward: Math.round(45 * Math.pow(1.50, seed.id - 1)),
     asset: seed.bossAsset,
     phases: seed.bossPhases,
-    weakness: STYLES[seed.id % STYLES.length],
+    weakness: stylePool[seed.id % stylePool.length],
     drops: [
-      { itemId: seed.rareDropId, chance: 1.0, minQty: 2, maxQty: 4 },
+      { itemId: seed.rareDropId, chance: 1.0, minQty: 1, maxQty: 3 },
       { itemId: seed.id >= 20 ? 'omega_blueprint' : 'boss_blueprint', chance: 0.45, minQty: 1, maxQty: 1 },
       { itemId: seed.id >= 12 ? 'precursor_cipher' : 'nav_data_core', chance: 0.70, minQty: 1, maxQty: 3 },
       { itemId: seed.id >= 18 ? 'omega_repair_swarm' : 'sovereign_nanites', chance: 0.35, minQty: 1, maxQty: 2 },
@@ -523,11 +525,13 @@ export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(
   [...ALL_ENEMIES, ...RIVAL_ENEMIES].map((e) => [e.id, e])
 );
 
-/** Phase III bosses re-tune their armor: the weakness rotates to the next combat style. */
+/** Phase III bosses re-tune their armor: the weakness rotates to the next unlocked combat style for that sector. */
 export function getEffectiveWeakness(enemy: EnemyDef, phaseIndex: number): CombatStyle {
   if (!enemy.isBoss || phaseIndex < 2) return enemy.weakness;
-  const idx = STYLES.indexOf(enemy.weakness);
-  return STYLES[(idx + 1) % STYLES.length];
+  const pool: CombatStyle[] =
+    enemy.sectorId === 1 ? ['kinetic', 'energy'] : enemy.sectorId === 2 ? ['kinetic', 'energy', 'ordnance'] : STYLES;
+  const idx = pool.indexOf(enemy.weakness);
+  return pool[((idx < 0 ? 0 : idx) + 1) % pool.length];
 }
 
 export const BOSS_CHARGE_INTERVAL_SEC = 9;

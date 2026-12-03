@@ -9,7 +9,7 @@ import {
   getEffectiveWeakness,
   SECTORS,
 } from '../../data/combat';
-import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, createInitialBossSubsystems } from '../../data/phase4Systems';
+import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, createInitialBossSubsystems, isCombatStyleUnlockedPure } from '../../data/phase4Systems';
 import { RARITY_META, SHIP_PART_BLUEPRINTS } from '../../data/shipParts';
 import { sfxEngine } from '../../audio/sfxEngine';
 import type { ActiveCombatState, GameState, StageLootDrop } from '../useGameStore';
@@ -27,7 +27,7 @@ const STYLE_SKILL: Record<string, string> = {
 /** Settings the combat step reads but never writes. */
 export type CombatSettings = Pick<
   GameState,
-  'combatStyle' | 'combatStance' | 'directives' | 'equippedRepairItemId' | 'autoRepairThresholdPct' | 'ascensionPerks' | 'autopilot'
+  'combatStyle' | 'combatStance' | 'directives' | 'equippedRepairItemId' | 'autoRepairThresholdPct' | 'ascensionPerks' | 'autopilot' | 'equippedParts' | 'ownedDroneCount'
 >;
 
 function logLine(c: ActiveCombatState, ctx: SimContext, text: string, color: string): void {
@@ -81,10 +81,20 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
     c.targetSubsystem = c.targetSubsystem ?? 'shield_core';
   }
 
-  // Tactical Autopilot Rule 1: Auto-Match Combat Style to Enemy/Boss current phase weakness
+  // Tactical Autopilot Rule 1: Auto-Match Combat Style to Enemy/Boss current phase weakness (only unlocked styles!)
   if (cfg.autopilot?.autoMatchWeakness) {
     const targetWeak = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
-    if (d.combatStyle !== targetWeak) {
+    const unlocked = isCombatStyleUnlockedPure(
+      {
+        skills: d.skills,
+        highestSectorBossCleared: d.highestSectorBossCleared,
+        equippedParts: cfg.equippedParts,
+        ship: d.ship,
+        ownedDroneCount: cfg.ownedDroneCount,
+      },
+      targetWeak
+    );
+    if (unlocked && d.combatStyle !== targetWeak) {
       d.combatStyle = targetWeak;
     }
   }
@@ -392,7 +402,7 @@ function progressBounty(d: SimDraft, ctx: SimContext, enemy: EnemyDef, gainedXp:
     enemyId: chosen,
     targetCount: 5 + Math.min(15, Math.floor(d.stats.totalEnemiesDefeated / 4)),
     currentCount: 0,
-    rewardCredits: Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 50) * 6),
+    rewardCredits: Math.max(20, Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 10) * 5)),
   };
 }
 

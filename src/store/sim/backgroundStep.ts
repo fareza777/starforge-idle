@@ -14,6 +14,8 @@ import {
 import { SimContext, SimDraft, grantSkillXp, pushPopup } from './draft';
 import { getActionModifiers, isSkillUnlockedPure, resolveRecipe } from './modifiers';
 import type { StepEnv } from './skillStep';
+import { uid } from './ids';
+import type { StageLootDrop } from '../useGameStore';
 
 const POPUP_TTL_MS = 3600;
 const STAGE_DROP_TTL_MS = 2100;
@@ -75,12 +77,22 @@ export function stepDrones(d: SimDraft, ctx: SimContext, env: StepEnv): void {
       continue;
     }
     const inv = { ...d.inventory };
+    const itemsConsumed: Record<string, number> = {};
+    const itemsGained: Record<string, number> = {};
     if (paid.cost && Math.random() >= mods.preserveChance) {
-      for (const c of paid.cost) inv[c.itemId] = Math.max(0, (inv[c.itemId] ?? 0) - c.qty);
+      for (const c of paid.cost) {
+        inv[c.itemId] = Math.max(0, (inv[c.itemId] ?? 0) - c.qty);
+        itemsConsumed[c.itemId] = (itemsConsumed[c.itemId] ?? 0) + c.qty;
+      }
     }
     if (act.outputItemId) {
       const q = (act.outputQty ?? 1) * (Math.random() < mods.doubleChance ? 2 : 1);
       inv[act.outputItemId] = (inv[act.outputItemId] ?? 0) + q;
+      itemsGained[act.outputItemId] = (itemsGained[act.outputItemId] ?? 0) + q;
+    }
+    if (act.bonusDropId && Math.random() < (act.bonusDropChance ?? 0) * env.shipStats.lootBonusMult) {
+      inv[act.bonusDropId] = (inv[act.bonusDropId] ?? 0) + 1;
+      itemsGained[act.bonusDropId] = (itemsGained[act.bonusDropId] ?? 0) + 1;
     }
     d.inventory = inv;
     const gXp = Math.round(act.xp * mods.xpMult);
@@ -99,7 +111,60 @@ export function stepDrones(d: SimDraft, ctx: SimContext, env: StepEnv): void {
     };
     if (sk.category === 'science') d.researchPoints += researchPointsForAction(act);
     d.stats = { ...d.stats, totalActionsCompleted: d.stats.totalActionsCompleted + 1, totalCreditsEarned: d.stats.totalCreditsEarned + gCr };
-    next.push({ ...dr, elapsed: overflow, duration: dur, sessionCycles: dr.sessionCycles + 1 });
+
+    const sessionItems = { ...(dr.sessionItems ?? {}) };
+    for (const [iid, q] of Object.entries(itemsGained)) sessionItems[iid] = (sessionItems[iid] ?? 0) + q;
+
+    let lastDrop = dr.lastDrop;
+    const itemEntries = Object.entries(itemsGained);
+    if (itemEntries.length > 0) {
+      const [firstIid, firstQty] = itemEntries[0];
+      const idef = ITEMS[firstIid];
+      if (idef) lastDrop = { itemId: firstIid, label: idef.name, qty: firstQty, color: idef.color };
+    }
+    if (!ctx.silent) {
+      d.telemetry = [
+        ...d.telemetry,
+        { timestamp: env.nowMs, xpGained: gXp, creditsGained: gCr, damageDealt: 0, itemsGained, itemsConsumed },
+      ];
+      const stageDrops: StageLootDrop[] = [];
+      const summaryParts: string[] = [];
+      for (const [iid, q] of itemEntries) {
+        const idef = ITEMS[iid];
+        if (!idef) continue;
+        stageDrops.push({
+          id: uid('ddrop'),
+          itemId: iid,
+          label: `D${dr.slotIndex + 1} · ${idef.name}`,
+          qty: q,
+          rarity: idef.rarity,
+          color: '#34d399',
+          source: 'skill',
+          skillId: sk.id,
+          timestamp: env.nowMs,
+        });
+        summaryParts.push(`+${q} ${idef.name}`);
+      }
+      if (gCr > 0) {
+        summaryParts.push(`+${gCr} CR`);
+      }
+      if (stageDrops.length > 0) {
+        d.stageLootDrops = [...d.stageLootDrops.slice(-18), ...stageDrops];
+      }
+      const msg = summaryParts.length > 0
+        ? `DRONE #${dr.slotIndex + 1}: ${summaryParts.join(', ')} (+${gXp} XP)`
+        : `DRONE #${dr.slotIndex + 1}: +${gXp} XP`;
+      pushPopup(d, ctx, msg, '#34d399', env.nowMs, 3);
+    }
+
+    next.push({
+      ...dr,
+      elapsed: overflow,
+      duration: dur,
+      sessionCycles: dr.sessionCycles + 1,
+      sessionItems,
+      lastDrop,
+    });
   }
   d.escortDrones = next;
 }

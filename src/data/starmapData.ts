@@ -65,7 +65,7 @@ export function createRandomAnomaly(highestUnlockedSector: number, nowMs: number
   const sectorId = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : 1 + Math.floor(Math.random() * maxSec);
 
   const roll = Math.random();
-  const tierScale = Math.pow(1.36, sectorId - 1);
+  const tierScale = Math.pow(1.40, sectorId - 1);
 
   if (roll < 0.36) {
     const itemPool =
@@ -82,7 +82,7 @@ export function createRandomAnomaly(highestUnlockedSector: number, nowMs: number
       subtitle: 'Unclaimed freighter cargo pod broadcasting an open salvage ping.',
       asset: 'assets/baked/starmap/anomaly_cache.webp',
       color: '#f6c445',
-      rewardCredits: Math.round(28 * tierScale),
+      rewardCredits: Math.round(18 * tierScale),
       rewardItemId: itemPool,
       rewardItemQty: 2 + Math.floor(sectorId / 5),
       rewardXp: Math.round(35 * tierScale),
@@ -105,7 +105,7 @@ export function createRandomAnomaly(highestUnlockedSector: number, nowMs: number
       subtitle: 'Transient sub-space aperture radiating harvestable exotic particles.',
       asset: 'assets/baked/starmap/anomaly_rift.webp',
       color: '#22d3ee',
-      rewardCredits: Math.round(22 * tierScale),
+      rewardCredits: Math.round(14 * tierScale),
       rewardItemId: itemPool,
       rewardItemQty: 1 + Math.floor(sectorId / 6),
       rewardXp: Math.round(55 * tierScale),
@@ -121,7 +121,7 @@ export function createRandomAnomaly(highestUnlockedSector: number, nowMs: number
     subtitle: 'Ancient navigation relay transmitting high-value telemetry ciphers.',
     asset: 'assets/baked/starmap/anomaly_signal.webp',
     color: '#34d399',
-    rewardCredits: Math.round(32 * tierScale),
+    rewardCredits: Math.round(22 * tierScale),
     rewardItemId: sectorId >= 16 ? 'precursor_cipher' : sectorId >= 8 ? 'xeno_relic' : 'nav_data_core',
     rewardItemQty: 1,
     rewardXp: Math.round(65 * tierScale),

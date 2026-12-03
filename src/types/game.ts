@@ -322,6 +322,8 @@ export interface EscortDroneSlot {
   elapsed: number;
   duration: number;
   sessionCycles: number;
+  sessionItems?: Record<string, number>;
+  lastDrop?: { itemId?: string; label: string; qty: number; color: string };
 }
 
 export interface UnchartedPlanetDef {

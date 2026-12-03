@@ -19,9 +19,9 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const credits = useGameStore((s) => s.credits);
   const inventory = useGameStore((s) => s.inventory);
   const skills = useGameStore((s) => s.skills);
-  const ship = useGameStore((s) => s.ship);
+  const hullTier = useGameStore((s) => s.ship.hullTier);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
-  const activeCombat = useGameStore((s) => s.activeCombat);
+  const inCombat = useGameStore((s) => Boolean(s.activeCombat));
   const sectorAnomalies = useGameStore((s) => s.sectorAnomalies);
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
@@ -38,7 +38,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
     highestSectorBossCleared,
     totalActions: stats.totalActionsCompleted,
     totalKills: stats.totalEnemiesDefeated,
-    hullTier: ship.hullTier,
+    hullTier,
     totalSkillLevel: getTotalSkillLevel(),
     inventory,
     equippedCount: Object.keys(equippedParts).length,
@@ -77,7 +77,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
       ? 100
       : Math.max(0, Math.min(100, ((curXp - prevReq) / Math.max(1, nextReq - prevReq)) * 100));
 
-  const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, ship.hullTier - 1)];
+  const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, hullTier - 1)];
   const today = new Date().toISOString().slice(0, 10);
   const dailyReady = lastDailyClaimDate !== today;
 
@@ -139,7 +139,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
           <div className="top-nav-label" style={{ fontSize: 13.5, fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 5 }}>
             {label}
-            {id === 'combat' && activeCombat && activeView !== 'combat' && (
+            {id === 'combat' && inCombat && activeView !== 'combat' && (
               <span className="live-combat-dot" title="Active Battle Running" />
             )}
             {id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap' && (
@@ -167,8 +167,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
               </span>
             )}
           </div>
-          <div className="top-nav-sub" style={{ fontSize: 11.5, fontWeight: 400, color: id === 'combat' && activeCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : id === 'missions' && storyOpsReady > 0 ? '#e9d5ff' : active ? '#f8fafc' : '#b4c6df' }}>
-            {id === 'combat' && activeCombat && activeView !== 'combat'
+          <div className="top-nav-sub" style={{ fontSize: 11.5, fontWeight: 400, color: id === 'combat' && inCombat ? '#fda4af' : id === 'starmap' && sectorAnomalies.length > 0 ? '#fde047' : id === 'missions' && storyOpsReady > 0 ? '#e9d5ff' : active ? '#f8fafc' : '#b4c6df' }}>
+            {id === 'combat' && inCombat && activeView !== 'combat'
               ? 'LIVE BATTLE'
               : id === 'starmap' && sectorAnomalies.length > 0 && activeView !== 'starmap'
               ? `${sectorAnomalies.length} ANOMALY!`
@@ -200,7 +200,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
         {navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
         {navBtn('combat', 'combat', 'Combat', '25 Zones', '#f45b69')}
-        {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${ship.hullTier} • 3D`, '#38bdf8')}
+        {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${hullTier} • 3D`, '#38bdf8')}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
         {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
         {navBtn('missions', 'missions', 'Story & Ops', '5-Act + Ops', '#c084fc')}

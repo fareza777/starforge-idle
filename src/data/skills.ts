@@ -50,7 +50,7 @@ export const ITEMS: Record<string, ItemDef> = {
   plasma_isotope: { id: 'plasma_isotope', name: 'Plasma Isotope', category: 'gas', rarity: 'rare', sellValue: 32, color: '#f472b6', description: 'Ionized nebula gas for directed-energy weapons.' },
   nebula_aether_gas: { id: 'nebula_aether_gas', name: 'Condensed Nebula Aether', category: 'gas', rarity: 'epic', sellValue: 75, color: '#c084fc', description: 'Hyper-compressed stellar dust rich in exotic catalysts.' },
   cryo_crystal: { id: 'cryo_crystal', name: 'Cryo-Ice Shard', category: 'gas', rarity: 'uncommon', sellValue: 8, color: '#67e8f9', description: 'Pure comet ice refined into reactor coolants.' },
-  salvage_scrap: { id: 'salvage_scrap', name: 'Derelict Hull Scrap', category: 'component', rarity: 'common', sellValue: 5, color: '#f59e0b', description: 'Recovered plates and wiring from abandoned freighters.' },
+  salvage_scrap: { id: 'salvage_scrap', name: 'Derelict Hull Scrap', category: 'component', rarity: 'common', sellValue: 3, color: '#f59e0b', description: 'Recovered plates and wiring from abandoned freighters.' },
   solar_cell_charge: { id: 'solar_cell_charge', name: 'Photonic Charge Cell', category: 'munition', rarity: 'uncommon', sellValue: 12, color: '#fde047', description: 'High-capacity energy cell used by Tactical Command directives.' },
   bio_algae: { id: 'bio_algae', name: 'Hydroponic Bio-Algae', category: 'ration', rarity: 'common', sellValue: 3, color: '#4ade80', description: 'Nutrient-dense shipboard biomass for crew rations and hull paste.' },
   antimatter_cell: { id: 'antimatter_cell', name: 'Contained Antimatter Cell', category: 'gas', rarity: 'epic', sellValue: 180, color: '#fb7185', description: 'Magnetically suspended antimatter powering capital lances.' },
@@ -81,8 +81,8 @@ export const ITEMS: Record<string, ItemDef> = {
   drone_chassis: { id: 'drone_chassis', name: 'Autonomous Drone Frame', category: 'component', rarity: 'epic', sellValue: 95, color: '#34d399', description: 'Modular robotic escort chassis deployed during combat & mining.' },
 
   // Consumable Hull Repair / Crew Rations (7 — scaled cleanly from Mk-I Shuttle to Mk-X Sovereign Ark!)
-  emergency_sealant: { id: 'emergency_sealant', name: 'Quick-Foam Hull Sealant', category: 'ration', rarity: 'common', sellValue: 5, healAmount: 28, color: '#a3e635', description: 'Fast-curing starter polymer foam. Restores 28 Hull HP.' },
-  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 8, healAmount: 75, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 75 Hull HP.' },
+  emergency_sealant: { id: 'emergency_sealant', name: 'Quick-Foam Hull Sealant', category: 'ration', rarity: 'common', sellValue: 3, healAmount: 28, color: '#a3e635', description: 'Fast-curing starter polymer foam. Restores 28 Hull HP.' },
+  patch_gel: { id: 'patch_gel', name: 'Hull Patch Gel', category: 'ration', rarity: 'common', sellValue: 5, healAmount: 75, color: '#4ade80', description: 'Quick-sealing hull repair paste. Restores 75 Hull HP.' },
   nano_repair_kit: { id: 'nano_repair_kit', name: 'Nano-Repair Capsule', category: 'ration', rarity: 'uncommon', sellValue: 22, healAmount: 280, color: '#22d3ee', description: 'Swarming micro-bots that mend armor mid-battle. Restores 280 Hull HP.' },
   cryo_med_pack: { id: 'cryo_med_pack', name: 'Cryo-Stabilizer Cell', category: 'ration', rarity: 'rare', sellValue: 58, healAmount: 1100, color: '#38bdf8', description: 'Emergency thermal & hull regeneration pack. Restores 1,100 Hull HP.' },
   aether_regen_pack: { id: 'aether_regen_pack', name: 'Aetherium Regen Injector', category: 'ration', rarity: 'epic', sellValue: 140, healAmount: 4500, color: '#2dd4bf', description: 'Resonant field reconstructor for heavy cruiser hulls. Restores 4,500 Hull HP.' },
@@ -577,6 +577,14 @@ const SKILL_BLUEPRINTS: SkillBlueprint[] = [
     unlockReq: { type: 'skill_level', skillId: 'micro_circuitry', level: 10, label: 'Micro-Circuitry Lv 10' },
     actionNames: ['Maintenance Spider-Bot', 'Ore Collector Drone', 'Escort Fighter Chassis', 'Shield Repair Drone', 'Heavy Gun-Drone', 'Sovereign Swarm Node'],
     outputs: ['drone_chassis', 'drone_chassis', 'drone_chassis', 'nano_repair_kit', 'drone_chassis', 'starforge_ingot'],
+    inputs: [
+      [{ itemId: 'ferrite_plate', qty: 6 }, { itemId: 'micro_processor', qty: 1 }],
+      [{ itemId: 'cobalt_steel_bar', qty: 3 }, { itemId: 'micro_processor', qty: 1 }],
+      [{ itemId: 'titanium_alloy', qty: 2 }, { itemId: 'micro_processor', qty: 1 }],
+      [{ itemId: 'bio_algae', qty: 4 }, { itemId: 'ferrite_plate', qty: 1 }],
+      [{ itemId: 'tungsten_plate', qty: 1 }, { itemId: 'micro_processor', qty: 1 }],
+      [{ itemId: 'starforge_core_ore', qty: 2 }],
+    ],
     baseSeconds: 2.9,
   },
   {
@@ -1017,7 +1025,7 @@ function expandActions(bp: SkillBlueprint): SkillActionDef[] {
       bp.category === 'extraction' || bp.category === 'fabrication'
         ? 0
         : bp.category === 'operations'
-        ? Math.max(1, Math.round(2 * Math.pow(1.38, tier)))
+        ? Math.max(1, Math.round(1.5 * Math.pow(1.38, tier)))
         : tier >= 3
         ? Math.max(1, Math.round(1 * Math.pow(1.36, tier - 2)))
         : 0;
@@ -1049,8 +1057,8 @@ function expandActions(bp: SkillBlueprint): SkillActionDef[] {
     const inVal = (inputs ?? []).reduce((s, c) => s + (ITEMS[c.itemId]?.sellValue ?? 0) * c.qty, 0);
     const netGainPerCycle = creditsReward + Math.max(0, outVal - inVal);
     const baseDuration = bp.baseSeconds + 0.65 + tier * 0.34;
-    // Cap Tier 0-2 raw net rate cleanly (~5,400 CR/hr max at Lv 1) while still scaling richly into higher tiers!
-    const earlyRateCap = 5400 * Math.pow(1.42, tier);
+    // Cap Tier 0-3 raw net rate tightly (~3,200 CR/hr max at Lv 1) while scaling richly into higher tiers!
+    const earlyRateCap = 3200 * Math.pow(1.44, tier);
     const minDurationForRate = tier <= 3 && netGainPerCycle > 0 ? (netGainPerCycle * 3600) / earlyRateCap : 0;
     const finalBaseTime = Number(Math.max(baseDuration, Math.min(18, minDurationForRate)).toFixed(2));
 

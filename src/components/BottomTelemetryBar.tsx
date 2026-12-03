@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Activity, BarChart3, Clock, GitBranch, TrendingUp } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { ITEMS, SKILL_MAP } from '../data/skills';
@@ -13,9 +13,12 @@ function formatEta(seconds: number): string {
 }
 
 export const BottomTelemetryBar: React.FC = () => {
-  const activeSkillTask = useGameStore((s) => s.activeSkillTask);
-  const activeCombat = useGameStore((s) => s.activeCombat);
-  const skills = useGameStore((s) => s.skills);
+  const activeSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
+  const activeActionId = useGameStore((s) => s.activeSkillTask?.actionId ?? null);
+  const activeDuration = useGameStore((s) => s.activeSkillTask?.duration ?? 0);
+  const combatEnemyId = useGameStore((s) => s.activeCombat?.enemyId ?? null);
+  const combatPaused = useGameStore((s) => Boolean(s.activeCombat?.paused));
+  const activeSkillSp = useGameStore((s) => (s.activeSkillTask ? s.skills[s.activeSkillTask.skillId] : undefined));
   const inventory = useGameStore((s) => s.inventory);
   const telemetry = useGameStore((s) => s.telemetry);
   const lootPopups = useGameStore((s) => s.lootPopups);
@@ -26,40 +29,50 @@ export const BottomTelemetryBar: React.FC = () => {
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
 
-  const now = Date.now();
-  const recent = telemetry.filter((e) => now - e.timestamp <= 600000);
-  const windowSec = Math.max(15, recent.length > 0 ? (now - recent[0].timestamp) / 1000 : 15);
-  const perHourMult = 3600 / windowSec;
+  const { xpPerHr, crPerHr, dps, perHourMult, topNetItems } = useMemo(() => {
+    const now = Date.now();
+    const recent = telemetry.filter((e) => now - e.timestamp <= 600000);
+    const windowSec = Math.max(15, recent.length > 0 ? (now - recent[0].timestamp) / 1000 : 15);
+    const mult = 3600 / windowSec;
 
-  const totalXp = recent.reduce((a, b) => a + b.xpGained, 0);
-  const totalCr = recent.reduce((a, b) => a + b.creditsGained, 0);
-  const totalDmg = recent.reduce((a, b) => a + b.damageDealt, 0);
-  const xpPerHr = Math.round(totalXp * perHourMult);
-  const crPerHr = Math.round(totalCr * perHourMult);
-  const dps = (totalDmg / windowSec).toFixed(1);
-
-  const netItems: Record<string, number> = {};
-  for (const e of recent) {
-    for (const [k, v] of Object.entries(e.itemsGained)) netItems[k] = (netItems[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(e.itemsConsumed)) netItems[k] = (netItems[k] ?? 0) - v;
-  }
+    let totalXp = 0;
+    let totalCr = 0;
+    let totalDmg = 0;
+    const netItems: Record<string, number> = {};
+    for (const e of recent) {
+      totalXp += e.xpGained;
+      totalCr += e.creditsGained;
+      totalDmg += e.damageDealt;
+      for (const [k, v] of Object.entries(e.itemsGained)) netItems[k] = (netItems[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(e.itemsConsumed)) netItems[k] = (netItems[k] ?? 0) - v;
+    }
+    return {
+      xpPerHr: Math.round(totalXp * mult),
+      crPerHr: Math.round(totalCr * mult),
+      dps: (totalDmg / windowSec).toFixed(1),
+      perHourMult: mult,
+      topNetItems: Object.entries(netItems)
+        .filter(([, v]) => v !== 0)
+        .slice(0, 3),
+    };
+  }, [telemetry]);
 
   let activeLabel = 'Idle • Select a Skill or Combat Target';
   let etaLabel = '';
   let depletionLabel = '';
 
-  if (activeCombat) {
-    const en = ENEMY_MAP[activeCombat.enemyId];
-    activeLabel = `Combat · ${en?.name ?? 'Hostile'}${activeCombat.paused ? ' (PAUSED)' : ''}`;
-  } else if (activeSkillTask) {
-    const sk = SKILL_MAP[activeSkillTask.skillId];
-    const act = sk?.actions.find((a) => a.id === activeSkillTask.actionId);
+  if (combatEnemyId) {
+    const en = ENEMY_MAP[combatEnemyId];
+    activeLabel = `Combat · ${en?.name ?? 'Hostile'}${combatPaused ? ' (PAUSED)' : ''}`;
+  } else if (activeSkillId && activeActionId) {
+    const sk = SKILL_MAP[activeSkillId];
+    const act = sk?.actions.find((a) => a.id === activeActionId);
     activeLabel = `${sk?.name ?? ''} · ${act?.name ?? ''}`;
     if (sk && act) {
-      const sp = skills[sk.id];
+      const sp = activeSkillSp;
       if (sp && sp.level < MAX_SKILL_LEVEL) {
         const remXp = Math.max(0, (XP_TABLE[sp.level + 1] ?? 0) - sp.xp);
-        const xpPerSec = act.xp / Math.max(0.5, activeSkillTask.duration);
+        const xpPerSec = act.xp / Math.max(0.5, activeDuration);
         etaLabel = `${formatEta(remXp / xpPerSec)} to Lv ${sp.level + 1}`;
       }
       if (act.inputs && act.inputs.length > 0) {
@@ -74,15 +87,11 @@ export const BottomTelemetryBar: React.FC = () => {
           }
         }
         if (Number.isFinite(minCycles)) {
-          depletionLabel = `${formatEta(minCycles * activeSkillTask.duration)} left (${limitingName})`;
+          depletionLabel = `${formatEta(minCycles * activeDuration)} left (${limitingName})`;
         }
       }
     }
   }
-
-  const topNetItems = Object.entries(netItems)
-    .filter(([, v]) => v !== 0)
-    .slice(0, 3);
 
   return (
     <>
@@ -150,23 +159,23 @@ export const BottomTelemetryBar: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, overflow: 'hidden' }}>
           <button
             onClick={() => {
-              if (activeCombat) setView('combat');
-              else if (activeSkillTask) selectSkill(activeSkillTask.skillId);
+              if (combatEnemyId) setView('combat');
+              else if (activeSkillId) selectSkill(activeSkillId);
             }}
-            title={activeCombat ? 'Click to return to Combat Arena' : activeSkillTask ? 'Click to view active Skill' : undefined}
+            title={combatEnemyId ? 'Click to return to Combat Arena' : activeSkillId ? 'Click to view active Skill' : undefined}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               padding: '3px 10px',
               borderRadius: 99,
-              cursor: activeCombat || activeSkillTask ? 'pointer' : 'default',
-              background: activeCombat
+              cursor: combatEnemyId || activeSkillId ? 'pointer' : 'default',
+              background: combatEnemyId
                 ? 'rgba(244, 91, 105, 0.24)'
-                : activeSkillTask
+                : activeSkillId
                 ? 'rgba(52, 211, 153, 0.22)'
                 : 'rgba(56, 189, 248, 0.14)',
-              border: `1.5px solid ${activeCombat ? '#f45b69' : activeSkillTask ? '#34d399' : 'rgba(56, 189, 248, 0.34)'}`,
+              border: `1.5px solid ${combatEnemyId ? '#f45b69' : activeSkillId ? '#34d399' : 'rgba(56, 189, 248, 0.34)'}`,
               color: '#ffffff',
               fontWeight: 700,
               fontFamily: 'inherit',
@@ -177,9 +186,9 @@ export const BottomTelemetryBar: React.FC = () => {
               maxWidth: 260,
             }}
           >
-            {activeCombat ? (
+            {combatEnemyId ? (
               <span className="live-combat-dot" />
-            ) : activeSkillTask ? (
+            ) : activeSkillId ? (
               <span className="live-skill-dot" />
             ) : (
               <Activity size={13} style={{ flexShrink: 0 }} />
@@ -203,7 +212,7 @@ export const BottomTelemetryBar: React.FC = () => {
             <strong style={{ color: '#ffffff' }}>{xpPerHr.toLocaleString()}</strong> XP/hr
           </span>
           <span style={{ color: '#f6c445', fontWeight: 700 }}>+{crPerHr.toLocaleString()} CR/hr</span>
-          {activeCombat && (
+          {combatEnemyId && (
             <span style={{ color: '#fda4af', fontWeight: 700 }}>DPS: {dps}/s</span>
           )}
           {topNetItems.map(([iid, net]) => {

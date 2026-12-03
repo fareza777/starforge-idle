@@ -1,13 +1,65 @@
-import React, { useState } from 'react';
-import { Play, Square, Compass, Zap, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Play, Square, Compass, Zap, Sparkles, Hammer, Lock } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
-import { SKILL_MAP } from '../data/skills';
+import { ITEMS, SKILL_MAP } from '../data/skills';
+import { ESCORT_DRONE_BLUEPRINTS } from '../data/phase4Systems';
 import { getActionModifiers } from '../store/sim/modifiers';
 import { ActionCard } from '../components/skill/ActionCard';
 import { MasteryPoolBar, RecipeToggle, ResearchPanel, VeinMeter } from '../components/skill/SkillSystemsPanels';
 import { BakedProgressBar } from '../components/BakedProgressBar';
 import { ItemBakedIcon, SkillIcon } from '../components/SkillIcon';
 import { SkillAnimationStage } from '../components/SkillAnimationStage';
+import { SkillActionDef, SkillDef } from '../types/game';
+
+/** Isolated 10Hz progress-bar cell so ticking `activeSkillTask.elapsed` NEVER re-renders SkillView or ActionCards! */
+const SkillCycleProgressCell: React.FC<{
+  skill: SkillDef;
+  activeAction: SkillActionDef | null;
+  standbyDuration: number;
+}> = React.memo(({ skill, activeAction, standbyDuration }) => {
+  const activeSkillTask = useGameStore((s) => (s.activeSkillTask?.skillId === skill.id ? s.activeSkillTask : null));
+  const activeVein = useGameStore((s) =>
+    skill.category === 'extraction' && activeAction ? s.veins[activeAction.id] : undefined
+  );
+  const isThisSkillActive = Boolean(activeSkillTask);
+  const now = Date.now();
+  const isPulsing = Boolean(activeSkillTask && activeSkillTask.pulseUntil > now);
+  const progress = activeSkillTask ? activeSkillTask.elapsed / Math.max(0.1, activeSkillTask.duration) : 0;
+  const veinRescanLeftSec =
+    isThisSkillActive && activeVein && activeVein.hp <= 0
+      ? Math.max(0, (activeVein.respawnUntil - now) / 1000)
+      : 0;
+  const isVeinRescanning = isThisSkillActive && Boolean(activeVein && activeVein.hp <= 0);
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: '#d5e2f2', marginBottom: 4 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: isThisSkillActive ? '#6ee7b7' : '#cbd5e1' }}>
+          <Zap size={13} color={isThisSkillActive ? '#34d399' : '#64748b'} />
+          {isThisSkillActive ? activeAction?.name : `${activeAction?.name ?? skill.name} (Standby)`}
+        </span>
+        <span style={{ color: '#f0be4a' }}>
+          {isThisSkillActive ? `${activeSkillTask?.duration.toFixed(2)}s` : `${standbyDuration.toFixed(2)}s`}
+        </span>
+      </div>
+      <BakedProgressBar
+        progress={isVeinRescanning ? Math.max(0.15, 1 - veinRescanLeftSec / 6) : isThisSkillActive ? progress : 0}
+        isCompletePulse={isThisSkillActive && isPulsing}
+        color={isVeinRescanning ? '#38bdf8' : skill.accent}
+        label={
+          isVeinRescanning
+            ? `RE-SCANNING DEPOSIT (${veinRescanLeftSec.toFixed(1)}s)...`
+            : isThisSkillActive
+            ? isPulsing
+              ? '100.0% SYNCED!'
+              : `${(progress * 100).toFixed(1)}%`
+            : 'STANDBY'
+        }
+        height={24}
+      />
+    </div>
+  );
+});
 
 const STAR_CONSTELLATION_NODES = [
   { id: 'orion_yield', name: 'Orion Belt Array', bonus: '+5% Double Resource Output / rank', x: 18, y: 30 },
@@ -28,10 +80,13 @@ const STAR_CONSTELLATION_NODES = [
  */
 export const SkillView: React.FC = () => {
   const [filter, setFilter] = useState<'available' | 'all' | 'locked'>('available');
+  const [droneTargetBySkill, setDroneTargetBySkill] = useState<Record<string, string>>({});
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
-  const skills = useGameStore((s) => s.skills);
+  const sp = useGameStore((s) => s.skills[s.selectedSkillId]);
   const inventory = useGameStore((s) => s.inventory);
-  const activeSkillTask = useGameStore((s) => s.activeSkillTask);
+  const activeTaskSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
+  const activeTaskActionId = useGameStore((s) => s.activeSkillTask?.actionId ?? null);
+  const activeReconStage = useGameStore((s) => s.activeSkillTask?.reconStage ?? 0);
   const starNodes = useGameStore((s) => s.starNodes);
   const researchNodes = useGameStore((s) => s.researchNodes);
   const isSkillUnlocked = useGameStore((s) => s.isSkillUnlocked);
@@ -43,18 +98,25 @@ export const SkillView: React.FC = () => {
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
   const resonanceCharge = useGameStore((s) => s.resonanceCharge);
   const triggerSkillResonance = useGameStore((s) => s.triggerSkillResonance);
-  const escortDrones = useGameStore((s) => s.escortDrones);
+  const credits = useGameStore((s) => s.credits);
+  const ownedDroneCount = useGameStore((s) => s.ownedDroneCount);
+  // Primitive drone signature ignoring 10Hz `elapsed` so SkillView NEVER re-renders 10×/sec!
+  const droneSig = useGameStore((s) =>
+    s.escortDrones
+      .map((d) => `${d.slotIndex}:${d.skillId}:${d.actionId}:${d.sessionCycles}:${d.lastDrop?.itemId ?? ''}:${d.lastDrop?.qty ?? 0}`)
+      .join('|')
+  );
+  const escortDrones = useMemo(() => useGameStore.getState().escortDrones, [droneSig]);
   const getMaxDroneSlots = useGameStore((s) => s.getMaxDroneSlots);
+  const buildEscortDrone = useGameStore((s) => s.buildEscortDrone);
   const assignDroneTask = useGameStore((s) => s.assignDroneTask);
   const stopDroneTask = useGameStore((s) => s.stopDroneTask);
-  const veins = useGameStore((s) => s.veins);
   const maxDroneSlots = getMaxDroneSlots();
 
   const skill = SKILL_MAP[selectedSkillId];
   if (!skill) return null;
 
   const unlocked = isSkillUnlocked(skill.id);
-  const sp = skills[skill.id];
   const rank = sp?.level ?? 1;
   const curXp = sp?.xp ?? 0;
   const prevReq = XP_TABLE[rank] ?? 0;
@@ -62,20 +124,15 @@ export const SkillView: React.FC = () => {
   const xpRatio = rank >= MAX_SKILL_LEVEL ? 1 : Math.max(0, Math.min(1, (curXp - prevReq) / Math.max(1, nextReq - prevReq)));
 
   const shipStats = getShipComputedStats();
-  const isThisSkillActive = activeSkillTask?.skillId === skill.id;
+  const isThisSkillActive = activeTaskSkillId === skill.id;
   const activeAction = isThisSkillActive
-    ? skill.actions.find((a) => a.id === activeSkillTask?.actionId) ?? null
+    ? skill.actions.find((a) => a.id === activeTaskActionId) ?? null
     : skill.actions[0];
-
-  const now = Date.now();
-  const isPulsing = Boolean(activeSkillTask && activeSkillTask.pulseUntil > now);
-  const progress = activeSkillTask ? activeSkillTask.elapsed / Math.max(0.1, activeSkillTask.duration) : 0;
-  const activeVein = skill.category === 'extraction' && activeAction ? veins[activeAction.id] : undefined;
-  const veinRescanLeftSec =
-    isThisSkillActive && activeVein && activeVein.hp <= 0
-      ? Math.max(0, (activeVein.respawnUntil - now) / 1000)
-      : 0;
-  const isVeinRescanning = isThisSkillActive && Boolean(activeVein && activeVein.hp <= 0);
+  const unlockedSkillActions = skill.actions.filter((a) => rank >= a.levelReq);
+  const selectedDroneActionId =
+    droneTargetBySkill[skill.id] && unlockedSkillActions.some((a) => a.id === droneTargetBySkill[skill.id])
+      ? droneTargetBySkill[skill.id]
+      : (activeAction && rank >= activeAction.levelReq ? activeAction.id : unlockedSkillActions[0]?.id ?? skill.actions[0]?.id);
 
   if (!unlocked) {
     return (
@@ -174,33 +231,12 @@ export const SkillView: React.FC = () => {
             flexShrink: 0,
           }}
         >
-          {/* Operation Cycle 100% Sync Bar */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: '#d5e2f2', marginBottom: 4 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: isThisSkillActive ? '#6ee7b7' : '#cbd5e1' }}>
-                <Zap size={13} color={isThisSkillActive ? '#34d399' : '#64748b'} />
-                {isThisSkillActive ? activeAction?.name : `${activeAction?.name ?? skill.name} (Standby)`}
-              </span>
-              <span style={{ color: '#f0be4a' }}>
-                {isThisSkillActive ? `${activeSkillTask?.duration.toFixed(2)}s` : `${(activeMods?.duration ?? activeAction?.baseTime ?? 0).toFixed(2)}s`}
-              </span>
-            </div>
-            <BakedProgressBar
-              progress={isVeinRescanning ? Math.max(0.15, 1 - veinRescanLeftSec / 6) : isThisSkillActive ? progress : 0}
-              isCompletePulse={isThisSkillActive && isPulsing}
-              color={isVeinRescanning ? '#38bdf8' : skill.accent}
-              label={
-                isVeinRescanning
-                  ? `RE-SCANNING DEPOSIT (${veinRescanLeftSec.toFixed(1)}s)...`
-                  : isThisSkillActive
-                  ? isPulsing
-                    ? '100.0% SYNCED!'
-                    : `${(progress * 100).toFixed(1)}%`
-                  : 'STANDBY'
-              }
-              height={24}
-            />
-          </div>
+          {/* Operation Cycle 100% Sync Bar (isolated 10Hz subcomponent) */}
+          <SkillCycleProgressCell
+            skill={skill}
+            activeAction={activeAction}
+            standbyDuration={activeMods?.duration ?? activeAction?.baseTime ?? 0}
+          />
 
           {/* System Rank XP Bar */}
           <div>
@@ -352,7 +388,7 @@ export const SkillView: React.FC = () => {
             <span className="font-display" style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8' }}>AUTOMATED RECON STAGES</span>
             <div style={{ display: 'flex', gap: 6, fontSize: 11.5, fontWeight: 700 }}>
               {['1. Scan', '2. Track', '3. Intercept'].map((stLabel, idx) => {
-                const curStage = isThisSkillActive ? activeSkillTask?.reconStage ?? 0 : -1;
+                const curStage = isThisSkillActive ? activeReconStage : -1;
                 const active = curStage === idx;
                 return (
                   <span key={stLabel} style={{ padding: '3px 9px', borderRadius: 4, background: active ? 'rgba(16, 185, 129, 0.45)' : 'rgba(8, 14, 28, 0.85)', border: `1px solid ${active ? '#34d399' : 'rgba(56,189,248,0.22)'}`, color: '#fff' }}>
@@ -364,21 +400,88 @@ export const SkillView: React.FC = () => {
           </div>
         )}
 
-        {/* Parallel Automated Escort Drone Multi-Tasking Strip */}
+        {/* Parallel Automated Escort Drone Hangar & Fabrication Strip */}
         <div className="baked-panel" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="font-display" style={{ fontSize: 13, fontWeight: 800, color: '#34d399', letterSpacing: '0.06em' }}>
-              PARALLEL ESCORT DRONES ({escortDrones.length}/{maxDroneSlots}):
+              ESCORT DRONES ({escortDrones.length}/{ownedDroneCount} ACTIVE • {maxDroneSlots}/3 BAYS):
             </span>
+            {maxDroneSlots > 0 && ownedDroneCount > 0 && unlockedSkillActions.length > 0 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#cbd5e1', fontWeight: 700 }}>
+                <span>Target:</span>
+                <select
+                  value={selectedDroneActionId}
+                  onChange={(e) => setDroneTargetBySkill((prev) => ({ ...prev, [skill.id]: e.target.value }))}
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: 5,
+                    background: 'rgba(8, 15, 29, 0.92)',
+                    border: '1px solid rgba(52, 211, 153, 0.45)',
+                    color: '#ffffff',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    maxWidth: 210,
+                  }}
+                >
+                  {unlockedSkillActions.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} (R{a.levelReq})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {maxDroneSlots === 0 ? (
               <span style={{ fontSize: 12, color: '#cbd5e1' }}>
-                Reach Asteroid Mining Rank 5 (or Clear S01 Boss) to unlock your 1st Parallel Drone!
+                Reach Asteroid Mining Rank 5 (or Clear S01 Boss) to unlock Drone Bay #1 for fabrication!
               </span>
             ) : (
               Array.from({ length: maxDroneSlots }, (_, idx) => {
+                const bp = ESCORT_DRONE_BLUEPRINTS[idx];
+                const isBuilt = idx < ownedDroneCount;
                 const dr = escortDrones.find((d) => d.slotIndex === idx);
                 const dSk = dr ? SKILL_MAP[dr.skillId] : null;
                 const dAct = dSk?.actions.find((a) => a.id === dr?.actionId);
+
+                if (!isBuilt && bp) {
+                  const isNextToBuild = idx === ownedDroneCount;
+                  const canAfford =
+                    isNextToBuild &&
+                    credits >= bp.creditsCost &&
+                    bp.materials.every((m) => (inventory[m.itemId] ?? 0) >= m.qty);
+                  const costLabel = `${bp.creditsCost.toLocaleString()} CR + ${bp.materials
+                    .map((m) => `${m.qty}× ${ITEMS[m.itemId]?.name ?? m.itemId}`)
+                    .join(', ')}`;
+                  return (
+                    <button
+                      key={idx}
+                      disabled={!canAfford}
+                      onClick={() => buildEscortDrone(idx)}
+                      title={`Fabricate ${bp.name} — Cost: ${costLabel}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 10px',
+                        borderRadius: 5,
+                        cursor: canAfford ? 'pointer' : 'not-allowed',
+                        opacity: canAfford ? 1 : 0.68,
+                        background: canAfford ? 'rgba(246, 196, 69, 0.22)' : 'rgba(10, 18, 34, 0.82)',
+                        border: `1.5px solid ${canAfford ? '#f6c445' : 'rgba(148,163,184,0.3)'}`,
+                        color: canAfford ? '#fde68a' : '#cbd5e1',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                      }}
+                    >
+                      <Hammer size={12} color={canAfford ? '#f6c445' : '#94a3b8'} />
+                      <span>
+                        Build Drone #{idx + 1} ({bp.creditsCost.toLocaleString()} CR
+                        {bp.materials.map((m) => ` • ${inventory[m.itemId] ?? 0}/${m.qty} ${ITEMS[m.itemId]?.name?.split(' ')[0] ?? m.itemId}`).join('')})
+                      </span>
+                    </button>
+                  );
+                }
+
                 return (
                   <div
                     key={idx}
@@ -399,6 +502,21 @@ export const SkillView: React.FC = () => {
                       <>
                         <span className="live-skill-dot" />
                         <span>D{idx + 1}: {dSk.shortName} · {dAct?.name} ({dr.sessionCycles})</span>
+                        {dr.lastDrop && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: '#6ee7b7', background: 'rgba(6, 12, 24, 0.72)', padding: '1px 5px', borderRadius: 4 }}>
+                            {dr.lastDrop.itemId && <ItemBakedIcon itemId={dr.lastDrop.itemId} size={13} />}
+                            +{dr.lastDrop.qty}
+                          </span>
+                        )}
+                        {(dr.skillId !== skill.id || dr.actionId !== selectedDroneActionId) && selectedDroneActionId && (
+                          <button
+                            onClick={() => assignDroneTask(idx, skill.id, selectedDroneActionId)}
+                            style={{ background: 'rgba(56,189,248,0.18)', border: '1px solid rgba(56,189,248,0.45)', borderRadius: 4, color: '#7dd3fc', cursor: 'pointer', fontWeight: 800, padding: '1px 5px', fontSize: 10.5 }}
+                            title="Reassign this drone to the selected Target operation above"
+                          >
+                            Move Here
+                          </button>
+                        )}
                         <button
                           onClick={() => stopDroneTask(idx)}
                           style={{ background: 'none', border: 'none', color: '#fda4af', cursor: 'pointer', fontWeight: 800, padding: '0 2px', fontSize: 12 }}
@@ -409,10 +527,10 @@ export const SkillView: React.FC = () => {
                       </>
                     ) : (
                       <button
-                        onClick={() => activeAction && assignDroneTask(idx, skill.id, activeAction.id)}
-                        disabled={!activeAction || rank < activeAction.levelReq}
+                        onClick={() => selectedDroneActionId && assignDroneTask(idx, skill.id, selectedDroneActionId)}
+                        disabled={!selectedDroneActionId}
                         style={{ background: 'none', border: 'none', color: '#7dd3fc', cursor: 'pointer', fontWeight: 800, padding: 0, fontSize: 12 }}
-                        title="Deploy Drone to run this skill in parallel while you do Combat or another Skill!"
+                        title="Deploy fabricated Escort Drone to the selected Target operation above!"
                       >
                         + Deploy Drone #{idx + 1} Here
                       </button>
@@ -421,9 +539,14 @@ export const SkillView: React.FC = () => {
                 );
               })
             )}
+            {maxDroneSlots < 3 && (
+              <span style={{ fontSize: 11, color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Lock size={11} /> Next Bay: {ESCORT_DRONE_BLUEPRINTS[maxDroneSlots]?.unlockHint}
+              </span>
+            )}
           </div>
-          <span style={{ fontSize: 12, color: '#9fb4d1' }}>
-            Drones farm continuously even while you battle Bosses!
+          <span style={{ fontSize: 11.5, color: '#9fb4d1' }}>
+            Fabricated drones fly live on the Skill Stage &amp; farm even during Combat!
           </span>
         </div>
 
@@ -440,7 +563,7 @@ export const SkillView: React.FC = () => {
                   : undefined
               }
             >
-              <ActionCard skill={skill} action={act} rank={rank} />
+              <ActionCard skill={skill} action={act} rank={rank} shipStats={shipStats} />
             </div>
           ))}
         </div>

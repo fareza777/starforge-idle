@@ -69,6 +69,8 @@ import {
   buildAutoChainQueue,
   createInitialArmadaState,
   createInitialBossSubsystems,
+  ESCORT_DRONE_BLUEPRINTS,
+  isCombatStyleUnlockedPure,
   isReactorGridCellUnlocked,
   previewSubComponentCraft,
   REACTOR_GRID_MODULE_MAP,
@@ -256,7 +258,8 @@ export interface GameState {
   equippedParts: Partial<Record<ShipModuleFamily, string>>; // slot -> OwnedShipPart.uid
   loadoutPresets: ShipLoadoutPreset[];
 
-  // Parallel Automated Escort Drones (1..3 simultaneous background tasks!)
+  // Parallel Automated Escort Drones (1..3 simultaneous background tasks — fabricated/commissioned before deployment!)
+  ownedDroneCount: number;
   escortDrones: EscortDroneSlot[];
 
   // Active Tactile Super-Triggers & Visual Juice
@@ -338,6 +341,7 @@ export interface GameState {
   // Derived Helpers
   isSkillUnlocked: (skillId: string) => boolean;
   isEnemyUnlocked: (enemyId: string) => boolean;
+  isCombatStyleUnlocked: (style: CombatStyle) => boolean;
   getShipComputedStats: () => ShipComputedStats;
   getTotalSkillLevel: () => number;
   getUnlockedSkillCount: () => number;
@@ -386,6 +390,7 @@ export interface GameState {
   applyLoadoutPreset: (idx: number) => void;
 
   // Parallel Escort Drones, Bursts, Uncharted Planets, Expeditions & Ascension
+  buildEscortDrone: (slotIndex: number) => boolean;
   assignDroneTask: (slotIndex: number, skillId: string, actionId: string) => void;
   stopDroneTask: (slotIndex: number) => void;
   triggerCombatOverdrive: () => void;
@@ -506,7 +511,7 @@ function createInitialModules(): Record<ShipModuleFamily, number> {
 
 export function getModuleCost(family: ShipModuleFamily, currentLevel: number) {
   const def = SHIP_MODULES.find((m) => m.family === family)!;
-  const credits = Math.round(def.baseCredits * Math.pow(1.36, currentLevel));
+  const credits = Math.round(def.baseCredits * Math.pow(1.42, currentLevel));
   const alloyQty = Math.max(2, Math.round(def.baseAlloyCost * Math.pow(1.18, currentLevel)));
   return { credits, alloyItemId: def.alloyItemId, alloyQty };
 }
@@ -608,6 +613,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   equippedParts: { turret: 'starter_turret_1', mining: 'starter_mining_1' },
   loadoutPresets: createInitialPresets(),
 
+  ownedDroneCount: 0,
   escortDrones: [],
   overdriveCharge: 40,
   resonanceCharge: 40,
@@ -631,7 +637,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     enemyId: 's1_e1',
     targetCount: 5,
     currentCount: 0,
-    rewardCredits: 95,
+    rewardCredits: 35,
   },
 
   skills: createInitialSkills(),
@@ -724,6 +730,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const prevEnemy = sector.enemies[enemy.orderIndex - 1];
     return (st.enemyKillCounts[prevEnemy.id] ?? 0) >= 1;
   },
+
+  isCombatStyleUnlocked: (style: CombatStyle) => isCombatStyleUnlockedPure(get(), style),
 
   getShipComputedStats: () => computeShipStats(get()),
 
@@ -945,6 +953,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   setCombatStyle: (combatStyle) => {
+    if (!get().isCombatStyleUnlocked(combatStyle)) return;
     sfxEngine.playClick();
     set({ combatStyle });
   },
@@ -1265,9 +1274,38 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().saveGame();
   },
 
-  assignDroneTask: (slotIndex, skillId, actionId) => {
+  buildEscortDrone: (slotIndex) => {
     const st = get();
     const maxSlots = st.getMaxDroneSlots();
+    if (slotIndex < 0 || slotIndex >= maxSlots) return false;
+    if (slotIndex !== st.ownedDroneCount) return false;
+    const bp = ESCORT_DRONE_BLUEPRINTS[slotIndex];
+    if (!bp) return false;
+    if (st.credits < bp.creditsCost) return false;
+    for (const m of bp.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+    const nextInv = { ...st.inventory };
+    for (const m of bp.materials) {
+      nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    }
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - bp.creditsCost,
+      inventory: nextInv,
+      ownedDroneCount: st.ownedDroneCount + 1,
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `ESCORT DRONE #${slotIndex + 1} FABRICATED: ${bp.name}!`, color: bp.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  assignDroneTask: (slotIndex, skillId, actionId) => {
+    const st = get();
+    const maxSlots = Math.min(st.getMaxDroneSlots(), st.ownedDroneCount);
     if (slotIndex < 0 || slotIndex >= maxSlots) return;
     const sk = SKILL_MAP[skillId];
     const act = sk?.actions.find((a) => a.id === actionId);
@@ -1565,7 +1603,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       skills: createInitialSkills(),
       activeSkillTask: null,
       activeCombat: null,
-      escortDrones: [],
+      ownedDroneCount: 0,
+  escortDrones: [],
       selectedSectorId: 1,
       highestSectorBossCleared: 0,
       enemyKillCounts: {},
@@ -1879,8 +1918,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const itemId = activeAct?.outputItemId;
     const itemVal = itemId ? (ITEMS[itemId]?.sellValue ?? 3) : 3;
     const credits = Math.max(
-      8,
-      Math.round(((activeAct?.creditsReward ?? 0) * 1.5 + itemVal * 1.1) * shipStats.lootBonusMult)
+      5,
+      Math.round(((activeAct?.creditsReward ?? 0) * 1.1 + itemVal * 0.85) * shipStats.lootBonusMult)
     );
     const inv = { ...st.inventory };
     if (itemId) inv[itemId] = (inv[itemId] ?? 0) + qty;
@@ -2295,13 +2334,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     const popups = [...st.lootPopups];
     if (choice && !st.story.stasisChoice) {
       nextChoice = choice;
-      bonusCr = 15000;
+      bonusCr = 4500;
       popups.push({
         id: uid('pop'),
         text:
           choice === 'colony_recovery'
-            ? 'EXECUTIVE ORDER: COLONY ARKS PRESERVED (+20% XP & LOOT, +15,000 CR)'
-            : 'EXECUTIVE ORDER: ARMADA OVERCLOCKED (+20% ATK & SHIELD, +15,000 CR)',
+            ? 'EXECUTIVE ORDER: COLONY ARKS PRESERVED (+20% XP & LOOT, +4,500 CR)'
+            : 'EXECUTIVE ORDER: ARMADA OVERCLOCKED (+20% ATK & SHIELD, +4,500 CR)',
         color: choice === 'colony_recovery' ? '#34d399' : '#f45b69',
         createdAt: Date.now(),
       });
@@ -2959,7 +2998,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       equippedParts: starterEquipped,
       loadoutPresets: createInitialPresets().map((pr) => ({ ...pr, paint: config.paint })),
 
-      escortDrones: [],
+      ownedDroneCount: 0,
+  escortDrones: [],
       overdriveCharge: 40,
       resonanceCharge: 40,
       screenShakeUntil: 0,
@@ -2974,7 +3014,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       combatStyle: config.doctrine === 'vanguard' ? 'kinetic' : config.doctrine === 'aegis' ? 'energy' : 'kinetic',
       combatStance: config.doctrine === 'aegis' ? 'defensive' : 'balanced',
       directives: { precisionLock: false, aegisHarmonic: false, salvageOverride: false },
-      bounty: { enemyId: 's1_e1', targetCount: 5, currentCount: 0, rewardCredits: 95 },
+      bounty: { enemyId: 's1_e1', targetCount: 5, currentCount: 0, rewardCredits: 35 },
 
       skills: createInitialSkills(),
       activeSkillTask: null,
@@ -3056,6 +3096,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       ownedParts: st.ownedParts,
       equippedParts: st.equippedParts,
       loadoutPresets: st.loadoutPresets,
+      ownedDroneCount: st.ownedDroneCount,
       escortDrones: st.escortDrones,
       exploredPlanets: st.exploredPlanets,
       planetCooldowns: st.planetCooldowns,
@@ -3163,6 +3204,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         ownedParts: loadedParts,
         equippedParts: loadedEquipped,
         loadoutPresets: Array.isArray(data.loadoutPresets) && data.loadoutPresets.length === 3 ? data.loadoutPresets : createInitialPresets(),
+        ownedDroneCount: Math.max(
+          Number(data.ownedDroneCount ?? 0),
+          Array.isArray(data.escortDrones) ? data.escortDrones.length : 0
+        ),
         escortDrones: Array.isArray(data.escortDrones) ? data.escortDrones : [],
         exploredPlanets: Array.isArray(data.exploredPlanets) ? data.exploredPlanets : [],
         planetCooldowns: data.planetCooldowns ?? {},
