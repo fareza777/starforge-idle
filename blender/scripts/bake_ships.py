@@ -228,6 +228,15 @@ def build_hull_tier(tier: int):
         add_box("CargoClamp", (0.76, 0.52, 0.18), loc=(0, -0.85, 0.52), mat=m_sec, bevel=0.016, outline=ol * 0.65)
         add_cockpit(0.75, w=0.34, l=0.58, z=0.36)
         for sx in (-1, 1):
+            # Structural wing-root web: welds the core, cargo boom and thruster pod into one airframe
+            r1 = wing_chord(sx * 0.66, 0.95, -1.42, -0.02, 0.24)
+            t1 = wing_chord(sx * 1.62, 0.62, -1.38, -0.02, 0.18)
+            if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+            add_tapered_wing(f"WingRoot_{sx}", r1, t1, mat=m_sec, bevel=0.012, outline=ol * 0.82)
+            for sy in (0.28, -0.92):
+                add_box(f"RootStrut_{sx}_{sy}", (0.78, 0.18, 0.16), loc=(sx * 1.04, sy, 0.12), mat=m_dark, bevel=0.014, outline=ol * 0.62)
+                add_box(f"StrutCap_{sx}_{sy}", (0.20, 0.22, 0.20), loc=(sx * 0.74, sy, 0.14), mat=m_trim, bevel=0.012)
+            add_box(f"RootConduit_{sx}", (0.06, 1.05, 0.06), loc=(sx * 1.04, -0.32, 0.16), mat=m_glow, bevel=0.006)
             # Twin forward industrial cargo pincers + stubby stabilizer pods
             add_box(f"Boom_{sx}", (0.34, 1.68, 0.26), loc=(sx * 1.18, 0.45, 0.00), mat=m_sec, bevel=0.02, outline=ol * 0.80)
             add_box(f"PincerTip_{sx}", (0.24, 0.78, 0.20), loc=(sx * 1.05, 1.62, -0.02), rot=(0, 0, sx * math.radians(14)), mat=m_trim, bevel=0.016, outline=ol * 0.74)
@@ -421,6 +430,11 @@ def build_hull_tier(tier: int):
                 (3.15, oct_section(0.10, 0.08, 0.06)),
             ]
             add_lofted_hull(f"TridentProng_{sx}", prong, loc=(sx * 1.65, 0, 0.00), mat=m_sec, bevel=0.016, outline=ol * 0.88)
+            # Armored inter-hull web: joins each siege prong to the center hull along its full length
+            w1 = wing_chord(sx * 0.62, 2.05, -1.25, 0.0, 0.22)
+            w2 = wing_chord(sx * 1.48, 2.35, -1.10, 0.0, 0.18)
+            if sx < 0: w1, w2 = list(reversed(w1)), list(reversed(w2))
+            add_tapered_wing(f"ProngWeb_{sx}", w1, w2, mat=m_dark, bevel=0.010, outline=ol * 0.70)
             add_box(f"ProngEdge_{sx}", (0.14, 3.85, 0.14), loc=(sx * 1.65, 0.65, 0.34), mat=m_trim, bevel=0.012)
             add_box(f"ProngGlow_{sx}", (0.07, 2.45, 0.07), loc=(sx * 1.38, 0.95, 0.24), mat=m_glow, bevel=0.006)
             # Swept armored dagger wings
@@ -512,6 +526,41 @@ def build_hull_tier(tier: int):
     render_to(os.path.join(OUT_DIR, f"hull_t{tier}.png"))
 
 
+def build_escort_drone(name, dx, dy, z, level, m_steel, m_dark, m_gold, m_glow, ol):
+    """Autonomous escort drone: lofted armored fuselage, sensor turret, swept winglets, twin drives."""
+    X90 = (math.radians(90), 0, 0)
+    body = [
+        (-0.24, oct_section(0.075, 0.050, 0.040)),
+        (-0.10, oct_section(0.110, 0.075, 0.055)),
+        (0.10, oct_section(0.095, 0.065, 0.050)),
+        (0.26, oct_section(0.040, 0.030, 0.025)),
+    ]
+    add_lofted_hull(f"{name}_Body", body, loc=(dx, dy, z), mat=m_steel, bevel=0.006, outline=ol * 0.55)
+    add_box(f"{name}_Spine", (0.05, 0.30, 0.03), loc=(dx, dy - 0.02, z + 0.075), mat=m_gold, bevel=0.004)
+    # Forward sensor turret with glowing optic lens
+    add_cylinder(f"{name}_SensorRing", 0.055, 0.05, 14, loc=(dx, dy + 0.16, z + 0.035), mat=m_dark, bevel=0.004)
+    add_cylinder(f"{name}_Lens", 0.034, 0.03, 14, loc=(dx, dy + 0.20, z + 0.04), rot=X90, mat=m_glow, bevel=0.002)
+    for sx in (-1, 1):
+        r1 = wing_chord(sx * 0.07, 0.04, -0.16, 0.0, 0.035)
+        t1 = wing_chord(sx * (0.28 + level * 0.02), -0.10, -0.22, -0.02, 0.018)
+        if sx < 0: r1, t1 = list(reversed(r1)), list(reversed(t1))
+        add_tapered_wing(f"{name}_Wing_{sx}", r1, t1, loc=(dx, dy, z), mat=m_dark, bevel=0.003, outline=ol * 0.45)
+        wx = dx + sx * (0.28 + level * 0.02)
+        add_cylinder(f"{name}_TipPod_{sx}", 0.026, 0.16, 10, loc=(wx, dy - 0.15, z - 0.02), rot=X90, mat=m_gold, bevel=0.003)
+        add_box(f"{name}_TipLight_{sx}", (0.02, 0.03, 0.02), loc=(wx, dy - 0.06, z - 0.02), mat=m_glow, bevel=0.0)
+        # Twin rear drives with glowing exhaust cores
+        add_cylinder(f"{name}_Drive_{sx}", 0.042, 0.14, 12, loc=(dx + sx * 0.06, dy - 0.27, z), rot=X90, mat=m_dark, bevel=0.004)
+        add_cylinder(f"{name}_Exhaust_{sx}", 0.028, 0.02, 12, loc=(dx + sx * 0.06, dy - 0.345, z), rot=X90, mat=m_glow, bevel=0.0)
+    # Ventral micro-cannon and dorsal datalink mast
+    add_cylinder(f"{name}_Gun", 0.014, 0.22 + level * 0.03, 8, loc=(dx, dy + 0.14, z - 0.05), rot=X90, mat=m_steel, bevel=0.0)
+    add_cylinder(f"{name}_Mast", 0.008, 0.10, 6, loc=(dx, dy - 0.12, z + 0.12), mat=m_steel, bevel=0.0)
+    add_box(f"{name}_MastTip", (0.02, 0.02, 0.02), loc=(dx, dy - 0.12, z + 0.175), mat=m_glow, bevel=0.0)
+    if level >= 3:
+        # Elite drones carry a twin micro-missile rack
+        for sx in (-1, 1):
+            add_box(f"{name}_Rack_{sx}", (0.05, 0.14, 0.035), loc=(dx + sx * 0.16, dy - 0.02, z + 0.02), mat=m_gold, bevel=0.004)
+
+
 def build_modular_attachment(family: str, level: int):
     ship_scene()
     ol = 0.038
@@ -586,9 +635,7 @@ def build_modular_attachment(family: str, level: int):
         if level >= 3:
             offsets += [(-1.75, 1.48), (1.75, 1.48)]
         for i, (dx, dy) in enumerate(offsets):
-            add_cone(f"DroneHull_{i}", radius1=0.16, radius2=0.03, depth=0.42, vertices=6, loc=(dx, dy, 0.28), rot=(math.radians(-90), 0, 0), mat=m_steel, bevel=0.012, outline=ol * 0.7)
-            add_box(f"DroneWing_{i}", (0.44, 0.16, 0.06), loc=(dx, dy - 0.06, 0.26), mat=m_gold, bevel=0.008)
-            add_cylinder(f"DroneCore_{i}", radius=0.075, depth=0.14, vertices=12, loc=(dx, dy - 0.18, 0.28), rot=(math.radians(90), 0, 0), mat=m_glow, bevel=0.006)
+            build_escort_drone(f"Drone_{i}", dx, dy, 0.28, level, m_steel, m_dark, m_gold, m_glow, ol)
 
     elif family == "lance":
         # NEW! Axial Plasma Lance Spine (long dorsal forward accelerator cannon!)

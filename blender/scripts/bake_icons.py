@@ -28,7 +28,6 @@ from bake_utils import (
 )
 
 BASE_ICON_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "public", "assets", "baked", "icons"))
-SKILL_DIR = os.path.join(BASE_ICON_DIR, "skills")
 NAV_DIR = os.path.join(BASE_ICON_DIR, "nav")
 ITEM_DIR = os.path.join(BASE_ICON_DIR, "items")
 
@@ -321,59 +320,6 @@ def build_melvor_icon(archetype: str, primary_hex: str, secondary_hex="#364156",
         add_cylinder("HubW", 0.42, 0.46, 8, loc=(0, 0, 0.14), mat=m_main, bevel=0.02, outline=ol * 0.85)
 
 
-SKILL_SPECS = [
-    ("kinetic_ballistics", "turret", "#f97316"),
-    ("directed_energy", "laser", "#06b6d4"),
-    ("ordnance_missiles", "missile", "#ef4444"),
-    ("drone_warfare", "drone", "#10b981"),
-    ("hull_integrity", "hull_plate", "#e11d48"),
-    ("deflector_shields", "shield", "#2563eb"),
-    ("evasive_piloting", "thruster", "#0ea5e9"),
-    ("electronic_warfare", "radar", "#9333ea"),
-    ("bounty_hunting", "target", "#f59e0b"),
-    ("tactical_command", "star_medal", "#eab308"),
-    ("asteroid_mining", "asteroid", "#f59e0b"),
-    ("gas_siphoning", "gas_canister", "#3b82f6"),
-    ("ice_harvesting", "crystal", "#06b6d4"),
-    ("wreckage_salvaging", "wrench", "#f97316"),
-    ("deep_scavenging", "crate", "#eab308"),
-    ("solar_skimming", "orbit", "#f59e0b"),
-    ("core_drilling", "turret", "#ea580c"),
-    ("exo_botany", "vial", "#22c55e"),
-    ("nebula_condensing", "gas_canister", "#ec4899"),
-    ("graviton_trapping", "orbit", "#a855f7"),
-    ("ore_refining", "crucible", "#f97316"),
-    ("hull_forging", "ingot", "#3b82f6"),
-    ("weaponry_assembly", "turret", "#e11d48"),
-    ("shield_engineering", "shield", "#0284c7"),
-    ("thruster_propulsion", "thruster", "#0ea5e9"),
-    ("reactor_physics", "orbit", "#eab308"),
-    ("micro_circuitry", "chip", "#14b8a6"),
-    ("munitions_synthesis", "missile", "#e11d48"),
-    ("robotics_drones", "drone", "#10b981"),
-    ("bio_ration_synthesis", "vial", "#22c55e"),
-    ("cryo_chemistry", "crystal", "#0ea5e9"),
-    ("nanotech_assembly", "chip", "#10b981"),
-    ("star_cartography", "orbit", "#6366f1"),
-    ("exo_geology", "asteroid", "#ea580c"),
-    ("signal_decryption", "blueprint", "#06b6d4"),
-    ("quantum_computing", "chip", "#0284c7"),
-    ("wormhole_navigation", "orbit", "#9333ea"),
-    ("telemetry_radar", "radar", "#0ea5e9"),
-    ("xeno_archaeology", "trophy", "#f59e0b"),
-    ("warp_mechanics", "thruster", "#6366f1"),
-    ("colony_logistics", "tower", "#10b981"),
-    ("deep_recon", "target", "#14b8a6"),
-    ("trade_brokerage", "coin", "#f59e0b"),
-    ("cargo_logistics", "crate", "#ea580c"),
-    ("smuggler_interception", "target", "#e11d48"),
-    ("fleet_diplomacy", "star_medal", "#3b82f6"),
-    ("crew_training", "ship_icon", "#0ea5e9"),
-    ("ship_maintenance", "gear", "#06b6d4"),
-    ("research_lab", "vial", "#9333ea"),
-    ("citadel_construction", "tower", "#f59e0b"),
-]
-
 NAV_SPECS = [
     ("combat", "target", "#ef4444"),
     ("shipyard", "ship_icon", "#0ea5e9"),
@@ -469,11 +415,9 @@ ITEM_SPECS = [
 
 
 def bake_all_icons():
-    total = len(SKILL_SPECS) + len(NAV_SPECS) + len(ITEM_SPECS)
+    # Skill icons are baked by bake_skill_icons.py (one unique hero object per skill).
+    total = len(NAV_SPECS) + len(ITEM_SPECS)
     print(f"=== BAKING {total} ULTRA-SHARP 256px CEL-SHADED + INK-OUTLINED 3D ICONS ===")
-    for idx, (sid, arch, col) in enumerate(SKILL_SPECS):
-        build_melvor_icon(arch, col, seed=100 + idx)
-        render_to(os.path.join(SKILL_DIR, f"{sid}.png"))
     for idx, (nid, arch, col) in enumerate(NAV_SPECS):
         build_melvor_icon(arch, col, seed=300 + idx)
         render_to(os.path.join(NAV_DIR, f"{nid}.png"))

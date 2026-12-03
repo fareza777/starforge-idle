@@ -366,16 +366,7 @@ def add_module_detail(family, level, m_steel, m_dark, m_accent, m_glow):
                 add_box(f"RadBarTip_{sx}", (0.05, 0.05, 0.05), loc=(sx * 0.45, -0.78, 0.62), mat=m_glow, bevel=0.0)
 
     elif family == "drone":
-        offsets = [(-2.25, 0.35), (2.25, 0.35)]
-        if L >= 2:
-            offsets += [(-2.55, -0.85), (2.55, -0.85)]
-        if L >= 3:
-            offsets += [(-1.75, 1.48), (1.75, 1.48)]
-        for i, (dx, dy) in enumerate(offsets):
-            add_box(f"DrnCanopy_{i}", (0.06, 0.12, 0.04), loc=(dx, dy + 0.06, 0.34), mat=m_glow, bevel=0.0)
-            for ex in (-1, 1):
-                add_cylinder(f"DrnPod_{i}_{ex}", 0.035, 0.16, 8, loc=(dx + ex * 0.13, dy - 0.12, 0.27), rot=X90, mat=m_dark, bevel=0.0)
-                add_box(f"DrnTip_{i}_{ex}", (0.03, 0.08, 0.05), loc=(dx + ex * 0.23, dy - 0.06, 0.27), mat=m_steel, bevel=0.0)
+        pass  # escort drones are fully modeled in bake_ships.build_escort_drone
 
     elif family == "lance":
         bl = 1.65 + L * 0.25
