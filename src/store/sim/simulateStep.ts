@@ -5,6 +5,7 @@ import { stepActiveSkill, StepEnv } from './skillStep';
 import { stepCombat } from './combatStep';
 import { checkAchievements, pruneTransient, stepAnomalies, stepDrones, stepEconomy, stepLogistics, stepPassiveRegen } from './backgroundStep';
 import { stepStrongholds } from './strongholdStep';
+import { stepEndgame } from './endgameStep';
 import { getLogisticsSlotCount } from './modifiers';
 
 /**
@@ -30,6 +31,7 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
     unlockedHulls: st.unlockedHulls,
     armada: st.armada,
     reactorGrid: st.reactorGrid,
+    endgame: d.endgame,
     story: st.story,
   });
   const env: StepEnv = {
@@ -49,6 +51,7 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
   stepDrones(d, ctx, env);
   stepEconomy(d, ctx, env);
   stepStrongholds(d, ctx, env);
+  stepEndgame(d, ctx, env);
   if (d.logisticsRoutes.length > 0) {
     stepLogistics(d, ctx, env, getLogisticsSlotCount({ skills: d.skills, highestSectorBossCleared: d.highestSectorBossCleared, ship: d.ship, researchNodes: st.researchNodes }));
   }

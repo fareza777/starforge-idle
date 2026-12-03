@@ -9,6 +9,7 @@ import {
   BossGauntletState,
   BossSubsystemId,
   BossSubsystemState,
+  ChallengeProtocolId,
   CombatEventVfx,
   CombatStance,
   CombatStyle,
@@ -19,8 +20,10 @@ import {
   GuidedOnboardingStepId,
   LootPopup,
   MainViewMode,
+  MegastructureId,
   NewCampaignConfig,
   OwnedShipPart,
+  Phase6EndgameState,
   RadioSpeakerId,
   ReactorGridCellKind,
   ReactorGridState,
@@ -49,6 +52,18 @@ import {
   STRONGHOLD_PLANETS,
 } from '../data/phase5Stronghold';
 import { createSiegeWave } from './sim/strongholdStep';
+import {
+  CHALLENGE_PROTOCOL_MAP,
+  createDeepVoidEncounter,
+  createInitialPhase6State,
+  decodeBlueprintShareCode,
+  encodeBlueprintShareCode,
+  getMegastructureStageCost,
+  MASTERY_WEB_NODE_MAP,
+  MEGASTRUCTURE_MAP,
+  SharedBlueprintCard,
+} from '../data/phase6Endgame';
+import { computeCitadelPower, createEndlessDefenseWave } from './sim/endgameStep';
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
@@ -337,6 +352,9 @@ export interface GameState {
   // Phase 5: Planetary Landing & 3D Hex-Grid Stronghold Builder
   stronghold: StrongholdSystemState;
 
+  // Phase 6: 3D Orbital Megastructures, Deep-Void S26+, Endless Defense, Mastery Web & Share Codes
+  endgame: Phase6EndgameState;
+
   // Telemetry & Live FX
   telemetry: TelemetryEntry[];
   lootPopups: LootPopup[];
@@ -475,6 +493,20 @@ export interface GameState {
   collectStrongholdBuffer: (planetId: string) => boolean;
   triggerStrongholdSiege: (planetId: string) => boolean;
   fireStrongholdOrbitalStrike: (planetId: string) => boolean;
+
+  // Phase 6 Endgame Actions
+  buildMegastructureStage: (id: MegastructureId) => boolean;
+  setDeepVoidDepth: (depth: number) => void;
+  launchDeepVoidSortie: (depth?: number) => boolean;
+  startEndlessDefense: () => boolean;
+  stopEndlessDefense: () => void;
+  triggerCitadelOvercharge: () => boolean;
+  triggerAetherBarrage: () => boolean;
+  unlockMasteryWebNode: (nodeId: string) => boolean;
+  respecMasteryWeb: () => void;
+  toggleChallengeProtocol: (protocolId: ChallengeProtocolId) => boolean;
+  generateBlueprintShareCode: () => string;
+  inspectBlueprintShareCode: (code: string) => SharedBlueprintCard | null;
   claimFactionStep: (stepId: string) => boolean;
   decodeBlackBox: (boxId: string) => boolean;
   engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
@@ -708,6 +740,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
   showTelemetryModal: false,
   stronghold: createInitialStrongholdState(),
+  endgame: createInitialPhase6State(1),
 
   telemetry: [],
   lootPopups: [],
@@ -1062,6 +1095,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       inventory: nextInv,
       unlockedHulls: nextUnlocked,
       armada: { ...st.armada, roster: nextRoster },
+      endgame: {
+        ...st.endgame,
+        hullRegistry: st.endgame.hullRegistry.some((h) => h.hullTier === nextTier.tier)
+          ? st.endgame.hullRegistry
+          : [...st.endgame.hullRegistry, { hullTier: nextTier.tier, hullName: nextTier.name, commissionedAt: Date.now() }],
+      },
       ship: {
         ...st.ship,
         hullTier: nextTier.tier,
@@ -1729,6 +1768,15 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   buyMarketItem: (itemId, qty, sectorId) => {
     const st = get();
+    if (st.endgame?.activeProtocols?.includes('proto_pure_barter')) {
+      set({
+        lootPopups: [
+          ...st.lootPopups.slice(-4),
+          { id: uid('pop'), text: 'PURE BARTER PROTOCOL ACTIVE: Cash market purchases are disabled!', color: '#f45b69', createdAt: Date.now() },
+        ],
+      });
+      return;
+    }
     const item = ITEMS[itemId];
     if (!item || qty <= 0) return;
     const unitCost =
@@ -3261,6 +3309,308 @@ export const useGameStore = create<GameState>((set, get) => ({
     return true;
   },
 
+  // ==================== PHASE 6: MEGASTRUCTURES, DEEP-VOID S26+, ENDLESS DEFENSE, MASTERY WEB & SHARE CODES ====================
+
+  buildMegastructureStage: (id) => {
+    const st = get();
+    const def = MEGASTRUCTURE_MAP[id];
+    if (!def) return false;
+    if (st.highestSectorBossCleared < def.minSectorCleared && st.ship.hullTier < def.minHullTier) return false;
+    const curStage = st.endgame.megastructures[id] ?? 0;
+    const cost = getMegastructureStageCost(id, curStage);
+    if (st.credits < cost.credits) return false;
+    for (const m of cost.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const m of cost.materials) {
+      nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    }
+    const nextStage = curStage + 1;
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - cost.credits,
+      inventory: nextInv,
+      endgame: {
+        ...st.endgame,
+        megastructures: { ...st.endgame.megastructures, [id]: nextStage },
+        masteryCoresTotal: st.endgame.masteryCoresTotal + 1,
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `MEGASTRUCTURE COMPLETE: ${def.shortName} ${cost.nextStageLabel} (+1 Mastery Core)!`,
+          color: def.accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  setDeepVoidDepth: (depth) => {
+    const st = get();
+    const maxAllowed = Math.max(1, st.endgame.deepVoidMaxDepth + 1);
+    const clamped = Math.max(1, Math.min(maxAllowed, Math.floor(depth)));
+    set({ endgame: { ...st.endgame, deepVoidSelectedDepth: clamped } });
+  },
+
+  launchDeepVoidSortie: (depth) => {
+    const st = get();
+    const d = Math.max(1, Math.min(st.endgame.deepVoidMaxDepth + 1, Math.floor(depth ?? st.endgame.deepVoidSelectedDepth)));
+    const boss = createDeepVoidEncounter(d);
+    const stats = st.getShipComputedStats();
+    const bossRushHpMult = st.endgame.activeProtocols.includes('proto_boss_rush') ? 1.35 : 1.0;
+    const effMaxHp = Math.round(boss.maxHp * bossRushHpMult);
+    sfxEngine.playWeaponFire(true);
+    set({
+      activeView: 'combat',
+      activeSkillTask: null,
+      bossGauntlet: null,
+      endgame: { ...st.endgame, deepVoidSelectedDepth: d },
+      activeCombat: {
+        enemyId: boss.id,
+        paused: false,
+        enemyHp: effMaxHp,
+        enemyMaxHp: effMaxHp,
+        enemyShield: boss.maxShield,
+        enemyMaxShield: boss.maxShield,
+        enemyPhaseIndex: 0,
+        respawnTimer: 0,
+        respawnDuration: 3.0,
+        sessionKills: 0,
+        sessionCredits: 0,
+        sessionItems: {},
+        playerAttackElapsed: 0,
+        playerAttackInterval: stats.attackInterval,
+        playerPulseUntil: 0,
+        enemyAttackElapsed: 0,
+        enemyAttackInterval: boss.attackInterval,
+        enemyPulseUntil: 0,
+        bossChargeIn: 8,
+        bossCharging: false,
+        bossChargeElapsed: 0,
+        bossChargeWindup: 2.5,
+        parried: false,
+        enemyStunUntil: 0,
+        targetSubsystem: 'hull',
+        subsystems: createInitialBossSubsystems(effMaxHp),
+        parryChain: 0,
+        parryBuffUntil: 0,
+        combatLog: [
+          {
+            id: uid('clog'),
+            text: `DEEP-VOID SORTIE S${25 + d}: ${boss.name} emerged from the rift!`,
+            color: '#c084fc',
+            time: new Date().toLocaleTimeString(),
+          },
+        ],
+      },
+    });
+    return true;
+  },
+
+  startEndlessDefense: () => {
+    const st = get();
+    if (st.endgame.activeEndless) return false;
+    const stats = st.getShipComputedStats();
+    const now = Date.now();
+    const { citadelMaxHp, citadelMaxShield } = computeCitadelPower(
+      { ...st } as unknown as Parameters<typeof computeCitadelPower>[0],
+      { dtSec: 0.1, nowMs: now, shipStats: stats, researchNodes: st.researchNodes, burstChargeMult: 1, autoAdvanceQueue: true }
+    );
+    const wave1 = createEndlessDefenseWave(1, citadelMaxHp, citadelMaxShield, null);
+    sfxEngine.playWeaponFire(true);
+    set({
+      endgame: { ...st.endgame, activeEndless: wave1 },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: 'ENDLESS ORBITAL DEFENSE ENGAGED — DEFEND THE STARFORGE CITADEL!', color: '#38bdf8', createdAt: now },
+      ],
+    });
+    return true;
+  },
+
+  stopEndlessDefense: () => {
+    const st = get();
+    if (!st.endgame.activeEndless) return;
+    const best = Math.max(st.endgame.endlessBestWave, st.endgame.activeEndless.wave - 1);
+    sfxEngine.playClick();
+    set({
+      endgame: { ...st.endgame, endlessBestWave: best, activeEndless: null },
+    });
+    get().saveGame();
+  },
+
+  triggerCitadelOvercharge: () => {
+    const st = get();
+    const cur = st.endgame.activeEndless;
+    const now = Date.now();
+    if (!cur || cur.overchargeReadyAt > now) return false;
+    const boostShd = Math.round(cur.citadelMaxShield * 0.28);
+    sfxEngine.playUpgrade();
+    set({
+      endgame: {
+        ...st.endgame,
+        activeEndless: {
+          ...cur,
+          citadelShield: Math.min(cur.citadelMaxShield, cur.citadelShield + boostShd),
+          overchargeUntil: now + 6000,
+          overchargeReadyAt: now + 12000,
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `CITADEL OVERCHARGE: +${boostShd.toLocaleString()} Shield & +50% DPS (6s)!`, color: '#38bdf8', createdAt: now },
+      ],
+    });
+    return true;
+  },
+
+  triggerAetherBarrage: () => {
+    const st = get();
+    const cur = st.endgame.activeEndless;
+    const now = Date.now();
+    if (!cur || cur.barrageReadyAt > now) return false;
+    const stats = st.getShipComputedStats();
+    const { citadelDps } = computeCitadelPower(
+      { ...st } as unknown as Parameters<typeof computeCitadelPower>[0],
+      { dtSec: 0.1, nowMs: now, shipStats: stats, researchNodes: st.researchNodes, burstChargeMult: 1, autoAdvanceQueue: true }
+    );
+    let rem = Math.max(cur.enemyMaxHp, citadelDps * 6);
+    let remEnemies = cur.enemiesRemaining;
+    let curHp = cur.enemyHp;
+    let kills = 0;
+    while (rem > 0 && remEnemies > 0) {
+      if (rem >= curHp) {
+        rem -= curHp;
+        remEnemies -= 1;
+        kills += 1;
+        curHp = remEnemies > 0 ? cur.enemyMaxHp : 0;
+      } else {
+        curHp -= rem;
+        rem = 0;
+      }
+    }
+    sfxEngine.playExplosion();
+    set({
+      screenShakeUntil: now + 220,
+      endgame: {
+        ...st.endgame,
+        activeEndless: {
+          ...cur,
+          enemiesRemaining: remEnemies,
+          enemyHp: curHp,
+          barrageReadyAt: now + 15000,
+        },
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `AETHER BARRAGE: ${kills} Hostile Capital${kills === 1 ? '' : 's'} Vaporized!`, color: '#f6c445', createdAt: now },
+      ],
+    });
+    return true;
+  },
+
+  unlockMasteryWebNode: (nodeId) => {
+    const st = get();
+    const node = MASTERY_WEB_NODE_MAP[nodeId];
+    if (!node) return false;
+    if (st.endgame.unlockedMasteryNodes.includes(nodeId)) return false;
+    for (const req of node.requires) {
+      if (!st.endgame.unlockedMasteryNodes.includes(req)) return false;
+    }
+    const spent = st.endgame.unlockedMasteryNodes.reduce((acc, id) => acc + (MASTERY_WEB_NODE_MAP[id]?.costCores ?? 0), 0);
+    const available = st.endgame.masteryCoresTotal - spent;
+    if (available < node.costCores) return false;
+
+    sfxEngine.playUpgrade();
+    set({
+      endgame: {
+        ...st.endgame,
+        unlockedMasteryNodes: [...st.endgame.unlockedMasteryNodes, nodeId],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `MASTERY UNLOCKED: ${node.name}!`, color: node.accent, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  respecMasteryWeb: () => {
+    const st = get();
+    if (st.endgame.unlockedMasteryNodes.length === 0) return;
+    sfxEngine.playClick();
+    set({
+      endgame: { ...st.endgame, unlockedMasteryNodes: [] },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: 'ENGINEERING MASTERY WEB RESET — All Mastery Cores Refunded!', color: '#38bdf8', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  toggleChallengeProtocol: (protocolId) => {
+    const st = get();
+    if (!CHALLENGE_PROTOCOL_MAP[protocolId] || st.activeCombat) return false;
+    const has = st.endgame.activeProtocols.includes(protocolId);
+    const next = has
+      ? st.endgame.activeProtocols.filter((id) => id !== protocolId)
+      : [...st.endgame.activeProtocols, protocolId];
+    sfxEngine.playClick();
+    set({
+      endgame: { ...st.endgame, activeProtocols: next },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        {
+          id: uid('pop'),
+          text: `${has ? 'DEACTIVATED' : 'ACTIVATED'}: ${CHALLENGE_PROTOCOL_MAP[protocolId].name}`,
+          color: CHALLENGE_PROTOCOL_MAP[protocolId].accent,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  generateBlueprintShareCode: () => {
+    const st = get();
+    const partsMap: Partial<Record<ShipModuleFamily, string>> = {};
+    for (const [fam, pUid] of Object.entries(st.equippedParts)) {
+      const owned = st.ownedParts.find((p) => p.uid === pUid);
+      if (owned) partsMap[fam as ShipModuleFamily] = owned.blueprintId;
+    }
+    const colonies = Object.values(st.stronghold.colonies).filter((c) => c.landed).length;
+    return encodeBlueprintShareCode({
+      v: 1,
+      name: st.ship.name,
+      reg: st.ship.registryCode,
+      hull: st.ship.hullTier,
+      paint: st.ship.paint,
+      doctrine: st.ship.doctrine,
+      parts: partsMap,
+      grid: st.reactorGrid.cells,
+      mastery: st.endgame.unlockedMasteryNodes,
+      protocols: st.endgame.activeProtocols,
+      megas: st.endgame.megastructures,
+      colonies,
+      sector: st.highestSectorBossCleared,
+      voidDepth: st.endgame.deepVoidMaxDepth,
+      endlessWave: st.endgame.endlessBestWave,
+    });
+  },
+
+  inspectBlueprintShareCode: (code) => {
+    return decodeBlueprintShareCode(code);
+  },
+
   startNewCampaign: (slotId, config) => {
     const doc = DOCTRINE_MAP[config.doctrine] ?? DOCTRINE_MAP.prospector;
     const now = Date.now();
@@ -3420,6 +3770,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       },
       showTelemetryModal: false,
   stronghold: createInitialStrongholdState(),
+  endgame: createInitialPhase6State(1),
       telemetry: [],
       lootPopups: [],
       stageLootDrops: [],
@@ -3506,6 +3857,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       autoChainQueue: st.autoChainQueue,
       autopilot: st.autopilot,
       stronghold: st.stronghold,
+      endgame: st.endgame,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -3682,6 +4034,19 @@ export const useGameStore = create<GameState>((set, get) => ({
           ...(data.autopilot ?? {}),
         },
         showTelemetryModal: false,
+        endgame: (() => {
+          const base = createInitialPhase6State(loadedShip.hullTier);
+          if (!data.endgame) return base;
+          return {
+            ...base,
+            ...data.endgame,
+            megastructures: { ...base.megastructures, ...(data.endgame.megastructures ?? {}) },
+            unlockedMasteryNodes: Array.isArray(data.endgame.unlockedMasteryNodes) ? data.endgame.unlockedMasteryNodes : [],
+            activeProtocols: Array.isArray(data.endgame.activeProtocols) ? data.endgame.activeProtocols : [],
+            hullRegistry: Array.isArray(data.endgame.hullRegistry) && data.endgame.hullRegistry.length > 0 ? data.endgame.hullRegistry : base.hullRegistry,
+            activeEndless: null,
+          };
+        })(),
         stronghold: (() => {
           const base = createInitialStrongholdState();
           if (!data.stronghold) return base;

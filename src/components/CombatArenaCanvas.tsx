@@ -3,7 +3,8 @@ import { useGameStore } from '../store/useGameStore';
 import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from '../data/shipEvolution';
 import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
-import { ENEMY_MAP, SECTORS } from '../data/combat';
+import { SECTORS } from '../data/combat';
+import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { SKILL_MAP } from '../data/skills';
 import { BOSS_SUBSYSTEMS, computeArmadaBonuses } from '../data/phase4Systems';
 
@@ -284,8 +285,8 @@ export const CombatArenaCanvas: React.FC = () => {
       const t = visualTime;
 
       const st = useGameStore.getState();
-      const enemy = st.activeCombat ? ENEMY_MAP[st.activeCombat.enemyId] : null;
-      const sector = SECTORS.find((s) => s.id === (enemy?.sectorId ?? st.selectedSectorId)) ?? SECTORS[0];
+      const enemy = st.activeCombat ? resolveCombatEnemy(st.activeCombat.enemyId) : null;
+      const sector = SECTORS.find((s) => s.id === (enemy?.sectorId ?? st.selectedSectorId)) ?? SECTORS[SECTORS.length - 1];
 
       const w = cssW;
       const h = cssH;

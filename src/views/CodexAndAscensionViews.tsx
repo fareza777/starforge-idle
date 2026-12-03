@@ -7,6 +7,7 @@ import { HULL_TIERS } from '../data/shipEvolution';
 import { PART_BLUEPRINT_MAP, RARITY_META, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
+import { EndgameHubView } from './EndgameHubView';
 
 /**
  * GALACTIC 3D CODEX & COLLECTION MUSEUM:
@@ -168,8 +169,9 @@ export const CodexView: React.FC = () => {
 
 /**
  * HORIZON PROTOCOL ASCENSION (PRESTIGE TREE) & DEEP-SPACE ARMADA EXPEDITIONS BOARD:
+ * Hosted inside the unified Phase 6 Endgame & Ascension Command Center!
  */
-export const AscensionView: React.FC = () => {
+const AscensionLegacyBoard: React.FC = () => {
   const highestSectorBossCleared = useGameStore((s) => s.highestSectorBossCleared);
   const ascensionCount = useGameStore((s) => s.ascensionCount);
   const quantumPoints = useGameStore((s) => s.quantumPoints);
@@ -325,4 +327,8 @@ export const AscensionView: React.FC = () => {
       </div>
     </div>
   );
+};
+
+export const AscensionView: React.FC = () => {
+  return <EndgameHubView ascensionContent={<AscensionLegacyBoard />} />;
 };

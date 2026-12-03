@@ -4,6 +4,7 @@ import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { SKILL_MAP } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { getStoryOpsReadyBreakdown } from '../data/storyPhase2';
+import { MASTERY_WEB_NODE_MAP } from '../data/phase6Endgame';
 import { NavBakedIcon, SkillIcon } from './SkillIcon';
 
 interface TopHeaderBarProps {
@@ -28,6 +29,14 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const strongholdSiegeActive = useGameStore((s) =>
     Object.values(s.stronghold.colonies).some((c) => Boolean(c.activeSiege))
   );
+  const endlessDefenseRunning = useGameStore((s) => Boolean(s.endgame.activeEndless));
+  const unspentMasteryCores = useGameStore((s) => {
+    const spent = s.endgame.unlockedMasteryNodes.reduce(
+      (sum, id) => sum + (MASTERY_WEB_NODE_MAP[id]?.costCores ?? 1),
+      0
+    );
+    return Math.max(0, s.endgame.masteryCoresTotal - spent);
+  });
   const sectorAnomalies = useGameStore((s) => s.sectorAnomalies);
   const lastDailyClaimDate = useGameStore((s) => s.lastDailyClaimDate);
   const setShowDailyModal = useGameStore((s) => s.setShowDailyModal);
@@ -101,7 +110,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
       : activeView === 'codex'
       ? 'Galactic 3D Codex'
       : activeView === 'ascension'
-      ? 'Expeditions & Ascension'
+      ? 'Endgame & Ascension Hub'
       : activeView === 'cargo'
       ? 'Cargo Hold'
       : activeView === 'market'
@@ -274,9 +283,40 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
 
       {/* Right Utility Controls — always visible, never clipped */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-        <button className="top-util-btn" onClick={() => setView('ascension')} title="Armada Expeditions & Horizon Ascension" style={{ ...utilBtnStyle, borderColor: activeView === 'ascension' ? '#f59e0b' : 'rgba(148,178,214,0.28)' }}>
+        <button
+          className="top-util-btn"
+          onClick={() => setView('ascension')}
+          title="Endgame Hub — Orbital Megastructures, Deep-Void S26+, Endless Defense, Mastery Web & Ascension"
+          style={{
+            ...utilBtnStyle,
+            borderColor: activeView === 'ascension' ? '#f59e0b' : endlessDefenseRunning ? '#f43f5e' : unspentMasteryCores > 0 ? '#34d399' : 'rgba(148,178,214,0.28)',
+            boxShadow: endlessDefenseRunning ? '0 0 10px rgba(244, 63, 94, 0.4)' : undefined,
+          }}
+        >
           <NavBakedIcon id="slot_drone" size={20} />
-          <span className="top-util-label">Armada</span>
+          <span className="top-util-label">Endgame</span>
+          {endlessDefenseRunning ? (
+            <span className="live-combat-dot" title="Endless Orbital Defense Active" />
+          ) : unspentMasteryCores > 0 ? (
+            <span
+              title={`${unspentMasteryCores} Unspent Engineering Mastery Core(s)`}
+              style={{
+                minWidth: 16,
+                height: 16,
+                padding: '0 4px',
+                borderRadius: 99,
+                background: '#10b981',
+                color: '#ffffff',
+                fontSize: 10,
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {unspentMasteryCores}
+            </span>
+          ) : null}
         </button>
         <button className="top-util-btn" onClick={() => setView('codex')} title="Galactic 3D Codex & Milestones" style={{ ...utilBtnStyle, borderColor: activeView === 'codex' ? '#38bdf8' : 'rgba(148,178,214,0.28)' }}>
           <NavBakedIcon id="mastery" size={20} />

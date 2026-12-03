@@ -603,3 +603,57 @@ export interface StrongholdSystemState {
   colonies: Record<string, PlanetStrongholdState>;
   discoveredSurfaceLore: string[];
 }
+
+// ==================== PHASE 6: MEGASTRUCTURES, DEEP-VOID S26+, ENDLESS DEFENSE, MASTERY WEB & SHARE CODES ====================
+
+export type MegastructureId = 'dyson_swarm' | 'orbital_shipyard' | 'hyper_relay';
+
+export type ChallengeProtocolId =
+  | 'proto_pure_barter'
+  | 'proto_glass_cannon'
+  | 'proto_boss_rush'
+  | 'proto_light_hull';
+
+export interface EndlessDefenseState {
+  wave: number;
+  enemiesRemaining: number;
+  enemiesTotal: number;
+  enemyHp: number;
+  enemyMaxHp: number;
+  enemyDps: number;
+  citadelHp: number;
+  citadelMaxHp: number;
+  citadelShield: number;
+  citadelMaxShield: number;
+  overchargeUntil: number;
+  overchargeReadyAt: number;
+  barrageReadyAt: number;
+  creditsEarned: number;
+  coresEarned: number;
+}
+
+export interface HullRegistryEntry {
+  hullTier: number;
+  hullName: string;
+  commissionedAt: number;
+}
+
+export interface Phase6EndgameState {
+  /** Stage 0..5 + infinite Overclock (stage 6 = OC+1, etc.) */
+  megastructures: Record<MegastructureId, number>;
+  /** Deep-Void S26+ infinite depth progression */
+  deepVoidMaxDepth: number;
+  deepVoidSelectedDepth: number;
+  deepVoidClears: number;
+  voidEssence: number;
+  /** Endless Orbital Defense state & record */
+  endlessBestWave: number;
+  endlessMilestoneClaimed: number; // highest multiple of 5 claimed
+  activeEndless: EndlessDefenseState | null;
+  /** Engineering Mastery Web */
+  masteryCoresTotal: number;
+  unlockedMasteryNodes: string[];
+  /** Veteran Identity & NG+ Challenge Protocols */
+  activeProtocols: ChallengeProtocolId[];
+  hullRegistry: HullRegistryEntry[];
+}

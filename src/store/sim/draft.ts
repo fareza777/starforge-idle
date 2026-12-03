@@ -39,6 +39,8 @@ export const DRAFT_KEYS = [
   'bossGauntlet',
   'clearedGauntletIds',
   'stronghold',
+  'endgame',
+  'quantumPoints',
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

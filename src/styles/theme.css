@@ -1544,3 +1544,25 @@ body.theme-light-command .stronghold-world-bar button:not(.baked-btn) span {
 body.theme-light-command .stronghold-inspector .melvor-well {
   background: rgba(235, 243, 253, 0.92) !important;
 }
+
+/* Phase 6 Endgame Hub Light Command polish */
+body.theme-light-command .endgame-hub .endgame-tab-btn {
+  background: rgba(241, 246, 253, 0.96) !important;
+  color: #0c1829 !important;
+  border-color: rgba(15, 52, 96, 0.24) !important;
+}
+body.theme-light-command .endgame-hub .endgame-tab-btn:hover {
+  background: #e2edf9 !important;
+}
+body.theme-light-command .endgame-hub .endgame-web-stage {
+  background: radial-gradient(circle at 50% 50%, rgba(16, 34, 66, 0.95), rgba(5, 10, 22, 0.98)) !important;
+}
+body.theme-light-command .endgame-hub .endgame-web-stage > div:first-child span {
+  color: #e2e8f0 !important;
+}
+body.theme-light-command .endgame-hub input,
+body.theme-light-command .endgame-hub textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 52, 96, 0.32) !important;
+}

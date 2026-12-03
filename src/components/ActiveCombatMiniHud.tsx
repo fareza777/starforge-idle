@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Crosshair, ExternalLink, Pause, Play, X } from 'lucide-react';
 import { MAX_SKILL_LEVEL, useGameStore, XP_TABLE } from '../store/useGameStore';
-import { ENEMY_MAP } from '../data/combat';
+import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { ITEMS, SKILL_MAP } from '../data/skills';
 import { ItemBakedIcon, NavBakedIcon, SkillIcon } from './SkillIcon';
 
@@ -60,7 +60,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
 
   // ==================== MODE A: LIVE COMBAT MINI-HUD ====================
   if (showCombatHud && activeCombat) {
-    const enemy = ENEMY_MAP[activeCombat.enemyId];
+    const enemy = resolveCombatEnemy(activeCombat.enemyId);
     if (!enemy) return null;
 
     const shipStats = getShipComputedStats();

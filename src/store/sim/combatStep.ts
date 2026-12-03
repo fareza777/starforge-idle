@@ -10,6 +10,7 @@ import {
   SECTORS,
 } from '../../data/combat';
 import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, createInitialBossSubsystems, isCombatStyleUnlockedPure } from '../../data/phase4Systems';
+import { computeMegastructureBonuses, createDeepVoidEncounter, getProtocolRewardMult, parseDeepVoidDepth } from '../../data/phase6Endgame';
 import { RARITY_META, SHIP_PART_BLUEPRINTS } from '../../data/shipParts';
 import { sfxEngine } from '../../audio/sfxEngine';
 import type { ActiveCombatState, GameState, StageLootDrop } from '../useGameStore';
@@ -35,10 +36,17 @@ function logLine(c: ActiveCombatState, ctx: SimContext, text: string, color: str
   c.combatLog = [{ id: uid('clog'), text, color, time: new Date().toLocaleTimeString() }, ...c.combatLog.slice(0, 24)];
 }
 
+export function resolveCombatEnemy(enemyId: string): EnemyDef | null {
+  if (ENEMY_MAP[enemyId]) return ENEMY_MAP[enemyId];
+  const depth = parseDeepVoidDepth(enemyId);
+  if (depth !== null) return createDeepVoidEncounter(depth);
+  return null;
+}
+
 export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings): void {
   const active = d.activeCombat;
   if (!active || active.paused) return;
-  const enemy = ENEMY_MAP[active.enemyId];
+  const enemy = resolveCombatEnemy(active.enemyId);
   if (!enemy) return;
   const { dtSec, shipStats } = env;
   const c: ActiveCombatState = { ...active, playerAttackInterval: shipStats.attackInterval };
@@ -53,7 +61,7 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
     c.playerAttackElapsed = 0;
     c.enemyAttackElapsed = 0;
     if (c.respawnTimer <= 0) {
-      const next = ENEMY_MAP[c.enemyId] ?? enemy;
+      const next = resolveCombatEnemy(c.enemyId) ?? enemy;
       c.enemyHp = next.maxHp;
       c.enemyMaxHp = next.maxHp;
       c.enemyShield = next.maxShield;
@@ -139,6 +147,9 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
   const weakness = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
   const weaknessMult = activeStyle === weakness ? 1.25 : 1.0;
   const bossMult = enemy.isBoss ? 1 + (env.researchNodes.res_boss_analysis ?? 0) * 0.06 : 1;
+  const voidDmgMult = parseDeepVoidDepth(enemy.id) !== null
+    ? 1 + computeMegastructureBonuses(d.endgame?.megastructures).deepVoidDmgPct
+    : 1;
 
   // Phase 4: Boss Subsystem break modifiers & Perfect Parry Chain counter-strike buff!
   const shieldCoreBroken = Boolean(c.subsystems?.shield_core.destroyed);
@@ -151,7 +162,7 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
   const critDmgMult = isCrit ? (thrustersBroken ? 1.85 : 1.65) : 1.0;
   const effectiveEnemyDef = shieldCoreBroken ? enemy.defense * 0.85 : enemy.defense;
 
-  const rawDmg = shipStats.attackPower * weaknessMult * bossMult * parryAtkMult * (0.88 + Math.random() * 0.24) * critDmgMult;
+  const rawDmg = shipStats.attackPower * weaknessMult * bossMult * voidDmgMult * parryAtkMult * (0.88 + Math.random() * 0.24) * critDmgMult;
   const dmg = Math.max(1, Math.round(rawDmg - effectiveEnemyDef * 0.22));
 
   // Focus damage against targeted Boss Subsystem (while full damage still chips Boss Shield/Hull)
@@ -218,7 +229,8 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
 function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): void {
   const { nowMs, shipStats } = env;
   if (!ctx.silent) sfxEngine.playExplosion();
-  const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult);
+  const bossRushCrMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.45 : 1.0;
+  const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult * bossRushCrMult);
   const gainedXp = Math.round(enemy.xpReward * shipStats.xpMult);
   d.credits += gainedCr;
 
@@ -312,7 +324,37 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
 
   if (enemy.isBoss && !enemy.isRival) rollBossPart(d, ctx, enemy, wasFirstKill, nowMs);
 
-  // Live Ace Rival duels are clean 1v1 victories — conclude duel cleanly instead of looping respawn!
+  // Live Ace Rival duels & Deep-Void S26+ Sorties conclude cleanly upon victory!
+  const voidDepth = parseDeepVoidDepth(enemy.id);
+  if (voidDepth !== null && d.endgame) {
+    const protoMult = getProtocolRewardMult(d.endgame.activeProtocols);
+    const isNewRecord = voidDepth > d.endgame.deepVoidMaxDepth;
+    const essenceGain = Math.max(2, Math.round((2 + voidDepth * 1.4) * protoMult));
+    const qpGain = Math.max(1, Math.round((1 + Math.floor(voidDepth / 4)) * protoMult));
+    const coreGain = isNewRecord && (voidDepth === 1 || voidDepth % 2 === 0) ? Math.max(1, Math.round(1 * protoMult)) : 0;
+    d.quantumPoints += qpGain;
+    d.endgame = {
+      ...d.endgame,
+      deepVoidMaxDepth: Math.max(d.endgame.deepVoidMaxDepth, voidDepth),
+      deepVoidSelectedDepth: Math.max(d.endgame.deepVoidSelectedDepth, voidDepth + 1),
+      deepVoidClears: d.endgame.deepVoidClears + 1,
+      voidEssence: d.endgame.voidEssence + essenceGain,
+      masteryCoresTotal: d.endgame.masteryCoresTotal + coreGain,
+    };
+    pushPopup(
+      d,
+      ctx,
+      `DEEP-VOID DEPTH ${voidDepth} CLEARED! +${essenceGain} Void Essence, +${qpGain} QP${coreGain > 0 ? `, +${coreGain} Mastery Core!` : '!'}`,
+      '#c084fc',
+      nowMs,
+      5
+    );
+    c.enemyHp = 0;
+    c.enemyShield = 0;
+    d.activeCombat = null;
+    return;
+  }
+
   if (enemy.isRival) {
     c.enemyHp = 0;
     c.enemyShield = 0;
@@ -525,8 +567,9 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   c.parryChain = 0;
   const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
   const weaponPenalty = weaponBroken ? 0.75 : 1.0;
+  const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
   const stanceMult = cfg.combatStance === 'defensive' ? 0.5 : 1;
-  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * weaponPenalty * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
+  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
   const res = damageShip(d, ctx, env, cfg, dmg);
   if (!ctx.silent) {
     d.screenShakeUntil = nowMs + 380;
@@ -557,7 +600,8 @@ function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSett
   }
   const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
   const weaponPenalty = c.subsystems?.weapon_array.destroyed ? 0.75 : 1.0;
-  const rawEDmg = enemy.attackPower * phaseBoost * weaponPenalty * (0.85 + Math.random() * 0.3);
+  const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
+  const rawEDmg = enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * (0.85 + Math.random() * 0.3);
   const finalDmg = Math.max(1, Math.round(rawEDmg - shipStats.defense * 0.25));
   const res = damageShip(d, ctx, env, cfg, finalDmg);
   if (!ctx.silent) sfxEngine.playEnemyHit();

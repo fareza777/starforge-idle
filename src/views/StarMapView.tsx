@@ -883,6 +883,22 @@ export const StarMapView: React.FC = () => {
                 <Radar size={13} /> Scan S{String(sectorAnomalies[0].sectorId).padStart(2, '0')}
               </button>
             )}
+            <button
+              onClick={() => setView('ascension')}
+              style={{
+                padding: '5px 11px',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                clipPath: 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
+                background: 'rgba(126, 34, 206, 0.28)',
+                border: '1px solid rgba(192, 132, 252, 0.65)',
+                color: '#f3e8ff',
+              }}
+              title="Open Phase 6 Endgame Hub (Megastructures, Deep-Void S26+, Citadel & Mastery Web)"
+            >
+              Deep-Void S26+ ✦
+            </button>
           </div>
         </div>
 

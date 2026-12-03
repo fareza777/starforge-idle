@@ -18,6 +18,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
+import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { ENEMY_MAP, SECTORS, getEffectiveWeakness } from '../data/combat';
 import { ITEMS } from '../data/skills';
 import { HULL_TIERS } from '../data/shipEvolution';
@@ -109,7 +110,7 @@ export const CombatView: React.FC = () => {
   const shipStats = getShipComputedStats();
   const safeTier = Math.max(1, Math.min(HULL_TIERS.length, Math.round(ship.hullTier || 1)));
   const hullDef = HULL_TIERS[safeTier - 1];
-  const activeEnemy = activeCombat ? ENEMY_MAP[activeCombat.enemyId] : null;
+  const activeEnemy = activeCombat ? resolveCombatEnemy(activeCombat.enemyId) : null;
   const now = Date.now();
   const weakness = activeEnemy ? getEffectiveWeakness(activeEnemy, activeCombat?.enemyPhaseIndex ?? 0) : null;
   const parryWindow = Boolean(activeCombat?.bossCharging && activeCombat.respawnTimer <= 0);

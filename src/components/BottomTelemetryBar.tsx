@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Activity, BarChart3, Clock, GitBranch, TrendingUp } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { ITEMS, SKILL_MAP } from '../data/skills';
-import { ENEMY_MAP } from '../data/combat';
+import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { TelemetryDashboardModal } from './TelemetryDashboardModal';
 
 function formatEta(seconds: number): string {
@@ -62,7 +62,7 @@ export const BottomTelemetryBar: React.FC = () => {
   let depletionLabel = '';
 
   if (combatEnemyId) {
-    const en = ENEMY_MAP[combatEnemyId];
+    const en = resolveCombatEnemy(combatEnemyId);
     activeLabel = `Combat · ${en?.name ?? 'Hostile'}${combatPaused ? ' (PAUSED)' : ''}`;
   } else if (activeSkillId && activeActionId) {
     const sk = SKILL_MAP[activeSkillId];
