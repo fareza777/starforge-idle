@@ -204,14 +204,15 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
         )
     )
   );
-  const shieldRegenPerSec = Math.max(
-    1,
-    Math.round(
-      maxShield *
-        (0.012 + mShield * 0.0012 + mReactor * 0.0008 + (st.directives.aegisHarmonic ? 0.015 : 0)) *
-        (1 + (doc?.shieldRegenPct ?? 0) + gridB.shieldRegenPct + webB.shieldRegenPct)
-    )
+  const baseRegenRate = Math.min(
+    0.024,
+    0.005 + mShield * 0.00045 + mReactor * 0.00035 + (st.directives.aegisHarmonic ? 0.006 : 0)
   );
+  const finalRegenRate = Math.min(
+    0.038,
+    baseRegenRate * (1 + (doc?.shieldRegenPct ?? 0) + gridB.shieldRegenPct + webB.shieldRegenPct)
+  );
+  const shieldRegenPerSec = Math.max(1, Math.round(maxShield * finalRegenRate));
 
   let attackPower = Math.max(
     4,

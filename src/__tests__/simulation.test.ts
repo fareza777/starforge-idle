@@ -106,6 +106,7 @@ describe('boss siege strike', () => {
     useGameStore.setState({
       activeCombat: { ...c, enemyHp: Math.round(boss.maxHp * 0.6), enemyShield: 0, enemyPhaseIndex: 1, bossCharging: true, bossChargeElapsed: 2.5, bossChargeWindup: 2.6, parried: parry, playerAttackElapsed: 0, playerAttackInterval: 99 },
       ship: { ...useGameStore.getState().ship, currentShield: 0, currentHp: 120 },
+      autoRepairThresholdPct: 0,
     });
     const st = useGameStore.getState();
     const d = createDraft(st);

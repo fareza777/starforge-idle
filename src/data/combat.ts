@@ -366,15 +366,23 @@ const REGULAR_ASSETS = [
 
 export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
   // Mathematically calibrated 25-Sector progression (S01 -> S25):
-  // Every Hull Tier (T1..T10) & Boss milestone is genuinely challenging yet 100% beatable (Main Campaign ~45-75 hrs)!
-  const baseScale = Math.pow(1.415, seed.id - 1);
-  const defScale = Math.pow(1.35, seed.id - 1);
+  // Tapered 2-stage exponential matches player's real power curve (rapid slot/module expansion S01-S12,
+  // followed by Hull T6-T10 + Legendary/Megastructure scaling S13-S25) so EVERY Sector Boss S01-S25 is
+  // dangerous if AFK/undergeared, tense & winnable with tactics, and richly rewards every single upgrade!
+  const sIdx = seed.id - 1;
+  const earlyExp = Math.min(sIdx, 11);
+  const lateExp = Math.max(0, sIdx - 11);
+  const midRampHp = 1 + Math.max(0, seed.id - 3) * 0.045;
+  const midRampAtk = 1 + Math.max(0, seed.id - 3) * 0.03;
+  const baseScale = Math.pow(1.47, earlyExp) * Math.pow(1.365, lateExp) * (1 + Math.max(0, seed.id - 4) * 0.03);
+  const mobAtkScale = Math.pow(1.43, earlyExp) * Math.pow(1.345, lateExp) * (1 + Math.max(0, seed.id - 4) * 0.025);
+  const defScale = Math.pow(1.40, earlyExp) * Math.pow(1.33, lateExp);
   const stylePool: CombatStyle[] =
     seed.id === 1 ? ['kinetic', 'energy'] : seed.id === 2 ? ['kinetic', 'energy', 'ordnance'] : STYLES;
   const enemies: EnemyDef[] = seed.enemyNames.map((ename, idx) => {
     const stepScale = Math.pow(1.18, idx);
     const totalScale = baseScale * stepScale;
-    const lvl = Math.min(100, Math.max(1, Math.round((seed.id - 1) * 4 + idx * 0.7 + 1)));
+    const lvl = Math.min(100, Math.max(1, Math.round(sIdx * 4 + idx * 0.7 + 1)));
     return {
       id: `s${seed.id}_e${idx + 1}`,
       sectorId: seed.id,
@@ -385,11 +393,11 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       level: lvl,
       maxHp: Math.round(70 * totalScale),
       maxShield: Math.round(24 * totalScale),
-      attackPower: Math.round(10 * Math.pow(1.36, seed.id - 1) * Math.pow(1.14, idx)),
-      attackInterval: Number(Math.max(1.35, 2.65 - idx * 0.14).toFixed(2)),
+      attackPower: Math.round(10 * mobAtkScale * Math.pow(1.14, idx)),
+      attackInterval: Number(Math.max(1.30, 2.65 - idx * 0.14).toFixed(2)),
       defense: Math.round(6 * defScale * stepScale),
-      xpReward: Math.round(24 * Math.pow(1.40, seed.id - 1) * Math.pow(1.18, idx)),
-      creditsReward: Math.max(2, Math.round(3 * Math.pow(1.485, seed.id - 1) * Math.pow(1.12, idx))),
+      xpReward: Math.round(24 * Math.pow(1.40, sIdx) * Math.pow(1.18, idx)),
+      creditsReward: Math.max(2, Math.round(3 * Math.pow(1.445, sIdx) * Math.pow(1.12, idx))),
       asset: REGULAR_ASSETS[idx],
       weakness: stylePool[(seed.id + idx) % stylePool.length],
       drops: [
@@ -418,8 +426,9 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
 
   // Multi-Phase Sector Boss (Enemy #7) — S25 Omega Emperor carries Final Boss Prestige Scaling
   const omegaHpMult = seed.id === 25 ? 1.45 : 1.0;
-  const omegaAtkMult = seed.id === 25 ? 1.30 : 1.0;
-  const bossScale = baseScale * 4.6 * omegaHpMult;
+  const omegaAtkMult = seed.id === 25 ? 1.28 : 1.0;
+  const bossScale = Math.pow(1.515, earlyExp) * Math.pow(1.375, lateExp) * midRampHp * 4.6 * omegaHpMult;
+  const bossAtkScale = Math.pow(1.465, earlyExp) * Math.pow(1.355, lateExp) * midRampAtk * omegaAtkMult;
   const bossLvl = Math.min(100, seed.id * 4);
   enemies.push({
     id: `s${seed.id}_boss`,
@@ -430,12 +439,12 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
     title: seed.bossTitle,
     level: bossLvl,
     maxHp: Math.round(200 * bossScale),
-    maxShield: Math.round(85 * bossScale),
-    attackPower: Math.round(18 * Math.pow(1.385, seed.id - 1) * omegaAtkMult),
-    attackInterval: Number(Math.max(1.25, 2.20 - seed.id * 0.035).toFixed(2)),
+    maxShield: Math.round(92 * bossScale),
+    attackPower: Math.round(18 * bossAtkScale),
+    attackInterval: Number(Math.max(1.18, 2.20 - seed.id * 0.04).toFixed(2)),
     defense: Math.round(12 * defScale * 3.0),
-    xpReward: Math.round(160 * Math.pow(1.42, seed.id - 1)),
-    creditsReward: Math.round(45 * Math.pow(1.50, seed.id - 1)),
+    xpReward: Math.round(160 * Math.pow(1.42, sIdx)),
+    creditsReward: Math.round(45 * Math.pow(1.475, sIdx)),
     asset: seed.bossAsset,
     phases: seed.bossPhases,
     weakness: stylePool[seed.id % stylePool.length],
@@ -534,7 +543,7 @@ export function getEffectiveWeakness(enemy: EnemyDef, phaseIndex: number): Comba
   return pool[((idx < 0 ? 0 : idx) + 1) % pool.length];
 }
 
-export const BOSS_CHARGE_INTERVAL_SEC = 9;
+export const BOSS_CHARGE_INTERVAL_SEC = 8.5;
 export const BOSS_CHARGE_BASE_WINDUP_SEC = 2.6;
-export const BOSS_CHARGE_DAMAGE_MULT = 2.6;
+export const BOSS_CHARGE_DAMAGE_MULT = 2.95;
 export const BOSS_PARRY_STUN_MS = 2200;

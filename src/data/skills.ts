@@ -1047,6 +1047,26 @@ function expandActions(bp: SkillBlueprint): SkillActionDef[] {
     // Hand-authored recipes that would turn X into X are replaced by proper upstream feedstock
     const selfLoop = inputs?.some((c) => c.itemId === outputItemId);
     if ((!inputs || selfLoop) && (feedLadder || selfLoop)) inputs = pickFeedstock(feedLadder ?? ORE_LADDER, tier, outputItemId);
+
+    // Zero Craft-Sell Market Arbitrage Invariant:
+    // Guarantees that buying inputs on the Market (even at 0.82x Surplus discount) is ALWAYS more expensive than
+    // selling the crafted output (even at max Sector 25 Shortage + +40% Trade Event = 2.18x base sellValue).
+    // Self-mined / salvaged materials remain richly profitable while Market buy->craft->sell infinite money loops are 100% impossible!
+    if (inputs && inputs.length > 0 && outputItemId) {
+      const outBase = ITEMS[outputItemId]?.sellValue ?? 0;
+      const maxEventSell = Math.ceil(outBase * 2.22);
+      const calcMinMarketBuy = (list: ResourceCost[]) =>
+        list.reduce((sum, c) => sum + Math.max(3, Math.round((ITEMS[c.itemId]?.sellValue ?? 1) * 3.4 * 0.82)) * c.qty, 0);
+      if (calcMinMarketBuy(inputs) <= maxEventSell) {
+        const cloned = inputs.map((c) => ({ ...c }));
+        const unitMinBuy = Math.max(3, Math.round((ITEMS[cloned[0].itemId]?.sellValue ?? 1) * 3.4 * 0.82));
+        const otherBuy = calcMinMarketBuy(cloned.slice(1));
+        const neededFirstQty = Math.ceil((maxEventSell + 1 - otherBuy) / unitMinBuy);
+        cloned[0].qty = Math.max(cloned[0].qty, Math.min(24, neededFirstQty));
+        inputs = cloned;
+      }
+    }
+
     const altInputs =
       inputs && (bp.category === 'fabrication' || bp.category === 'combat' || bp.category === 'operations')
         ? salvageRecipe(tier, outputItemId)

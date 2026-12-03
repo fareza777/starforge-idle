@@ -3243,6 +3243,17 @@ export const useGameStore = create<GameState>((set, get) => ({
     const col = st.stronghold.colonies[planetId];
     const now = Date.now();
     if (!planet || !col || !col.landed || col.activeSiege || col.repairUntil > now) return false;
+    // Anti-spam economy guardrail: 90s rearm window after repelling a Siege (during first 90s of 5m Overdrive)
+    const cooldownLeftSec = Math.ceil((col.overdriveUntil - 210_000 - now) / 1000);
+    if (cooldownLeftSec > 0) {
+      set({
+        lootPopups: [
+          ...st.lootPopups.slice(-4),
+          { id: uid('pop'), text: `Stronghold Turrets Rearming — Next Manual Siege in ${cooldownLeftSec}s.`, color: '#f59e0b', createdAt: now },
+        ],
+      });
+      return false;
+    }
     const stats = computeStrongholdStats(col, now, st.getShipComputedStats().actionSpeedMult);
     const waveNum = col.siegeWavesCleared + 1;
     const siege = createSiegeWave(planetId, waveNum, stats.maxShield, now);
@@ -3416,6 +3427,16 @@ export const useGameStore = create<GameState>((set, get) => ({
   startEndlessDefense: () => {
     const st = get();
     if (st.endgame.activeEndless) return false;
+    // Economy & progression gate: Starforge Orbital Citadel unlocks after clearing Sector 03 Boss!
+    if (st.highestSectorBossCleared < 3) {
+      set({
+        lootPopups: [
+          ...st.lootPopups.slice(-4),
+          { id: uid('pop'), text: 'Clear Sector 03 Boss to commission the Starforge Orbital Citadel!', color: '#f45b69', createdAt: Date.now() },
+        ],
+      });
+      return false;
+    }
     const stats = st.getShipComputedStats();
     const now = Date.now();
     const { citadelMaxHp, citadelMaxShield } = computeCitadelPower(

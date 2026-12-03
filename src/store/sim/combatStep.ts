@@ -117,6 +117,11 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
     }
   }
 
+  // Boss Shield Core Harmonic Pulse: while shields remain active & Shield Core is unbroken, Boss recharges 1.6% Max Shield/sec!
+  if (enemy.isBoss && c.subsystems && !c.subsystems.shield_core.destroyed && c.enemyMaxShield > 0 && c.enemyShield > 0 && c.enemyShield < c.enemyMaxShield) {
+    c.enemyShield = Math.min(c.enemyMaxShield, c.enemyShield + c.enemyMaxShield * 0.016 * dtSec);
+  }
+
   playerAttack(d, ctx, env, cfg, c, enemy);
   if (!d.activeCombat) return;
   if (c.respawnTimer > 0) {
@@ -145,7 +150,8 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
 
   const activeStyle = d.combatStyle ?? cfg.combatStyle;
   const weakness = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
-  const weaknessMult = activeStyle === weakness ? 1.25 : 1.0;
+  // Adaptive Boss Deflector: matching weakness deals 1.30x; ignoring a Boss's weakness suffers 0.84x glancing deflection!
+  const weaknessMult = activeStyle === weakness ? 1.30 : enemy.isBoss ? 0.84 : 1.0;
   const bossMult = enemy.isBoss ? 1 + (env.researchNodes.res_boss_analysis ?? 0) * 0.06 : 1;
   const voidDmgMult = parseDeepVoidDepth(enemy.id) !== null
     ? 1 + computeMegastructureBonuses(d.endgame?.megastructures).deepVoidDmgPct
@@ -199,12 +205,19 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
 
   if (enemy.isBoss && enemy.phases) {
     const pct = nextEHp / c.enemyMaxHp;
+    const coreIntact = Boolean(c.subsystems && !c.subsystems.shield_core.destroyed);
     if (pct <= 0.33 && c.enemyPhaseIndex < 2) {
       c.enemyPhaseIndex = 2;
+      if (coreIntact && c.enemyMaxShield > 0) {
+        nextEShield = Math.min(c.enemyMaxShield, nextEShield + Math.round(c.enemyMaxShield * 0.15));
+      }
       pushVfx(d, ctx, { kind: 'boss_phase', value: `${enemy.phases[2]} — WEAKNESS SHIFTED`, color: '#f43f5e', timestamp: nowMs });
     } else if (pct <= 0.66 && c.enemyPhaseIndex < 1) {
       c.enemyPhaseIndex = 1;
       c.bossChargeIn = 2.5; // first Siege Strike comes quickly after the phase change
+      if (coreIntact && c.enemyMaxShield > 0) {
+        nextEShield = Math.min(c.enemyMaxShield, nextEShield + Math.round(c.enemyMaxShield * 0.15));
+      }
       pushVfx(d, ctx, { kind: 'boss_phase', value: enemy.phases[1], color: '#fbbf24', timestamp: nowMs });
     }
   }
@@ -565,7 +578,7 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
 
   // Unparried Siege Strike resets Parry Chain
   c.parryChain = 0;
-  const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
+  const phaseBoost = 1 + c.enemyPhaseIndex * 0.24;
   const weaponPenalty = weaponBroken ? 0.75 : 1.0;
   const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
   const stanceMult = cfg.combatStance === 'defensive' ? 0.5 : 1;
@@ -598,7 +611,7 @@ function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSett
     d.activeCombat = c;
     return;
   }
-  const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
+  const phaseBoost = 1 + c.enemyPhaseIndex * 0.24;
   const weaponPenalty = c.subsystems?.weapon_array.destroyed ? 0.75 : 1.0;
   const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
   const rawEDmg = enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * (0.85 + Math.random() * 0.3);

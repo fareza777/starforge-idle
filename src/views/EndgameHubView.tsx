@@ -64,6 +64,7 @@ const EndlessDefenseLivePanel: React.FC = () => {
   const activeProtocols = useGameStore((s) => s.endgame.activeProtocols);
   const megastructures = useGameStore((s) => s.endgame.megastructures);
   const colonies = useGameStore((s) => s.stronghold.colonies);
+  const highestSectorBossCleared = useGameStore((s) => s.highestSectorBossCleared);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
   const startEndlessDefense = useGameStore((s) => s.startEndlessDefense);
   const stopEndlessDefense = useGameStore((s) => s.stopEndlessDefense);
@@ -238,6 +239,16 @@ const EndlessDefenseLivePanel: React.FC = () => {
             >
               Withdraw Citadel Fleet (Bank All Rewards)
             </button>
+          </div>
+        ) : highestSectorBossCleared < 3 ? (
+          <div
+            className="baked-card"
+            style={{ padding: 11, borderColor: '#f45b69', display: 'flex', alignItems: 'center', gap: 8, color: '#fda4af', fontSize: 12, fontWeight: 700 }}
+          >
+            <Lock size={15} />
+            <span>
+              Clear the <strong>Sector 03 Boss</strong> to commission the Starforge Orbital Citadel and unlock Endless Defense! (Progress: S{highestSectorBossCleared}/3)
+            </span>
           </div>
         ) : (
           <button

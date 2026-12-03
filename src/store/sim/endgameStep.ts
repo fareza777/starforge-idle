@@ -13,10 +13,10 @@ export function createEndlessDefenseWave(
   citadelMaxShield: number,
   prev?: EndlessDefenseState | null
 ): EndlessDefenseState {
-  const scale = Math.pow(1.20, Math.max(0, wave - 1));
+  const scale = Math.pow(1.24, Math.max(0, wave - 1));
   const enemiesTotal = Math.min(14, 4 + Math.floor(wave * 0.6));
-  const enemyMaxHp = Math.round(280 * scale);
-  const enemyDps = Number((22 * Math.pow(1.16, Math.max(0, wave - 1))).toFixed(1));
+  const enemyMaxHp = Math.round(480 * scale);
+  const enemyDps = Number((34 * Math.pow(1.20, Math.max(0, wave - 1))).toFixed(1));
   return {
     wave,
     enemiesRemaining: enemiesTotal,
@@ -73,7 +73,7 @@ export function stepEndgame(d: SimDraft, ctx: SimContext, env: StepEnv): void {
   if (cur.enemiesRemaining <= 0) {
     const clearedWave = cur.wave;
     const protoMult = getProtocolRewardMult(eg.activeProtocols);
-    const waveCr = Math.round(95 * Math.pow(1.16, clearedWave - 1) * protoMult);
+    const waveCr = Math.round(35 * Math.pow(1.14, clearedWave - 1) * protoMult);
     d.credits += waveCr;
     d.stats = { ...d.stats, totalCreditsEarned: d.stats.totalCreditsEarned + waveCr };
     cur.creditsEarned += waveCr;
