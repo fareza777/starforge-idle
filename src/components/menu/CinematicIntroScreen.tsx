@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FastForward, Radio, Volume2, VolumeX } from 'lucide-react';
 import { CINEMATIC_SCENES } from '../../data/campaignSetup';
 import { useGameStore } from '../../store/useGameStore';
-import { sfxEngine } from '../../audio/sfxEngine';
 import { shipAiVoice } from '../../audio/shipAiVoice';
 
 interface WordTiming {
@@ -22,25 +20,21 @@ interface CinematicIntroScreenProps {
   actionLabel?: string;
 }
 
-const SCENE_END_BREATH_SEC = 0.75;
+const SCENE_END_BREATH_SEC = 0.85;
 
 /**
- * 4-scene cinematic story intro with studio English male narration (MP3),
- * forced-alignment word-level subtitle synchronization, smooth Ken Burns camera motion,
- * and zero audio cutoff between scenes.
+ * Pure Hollywood Widescreen Cinematic Intro:
+ *   - 2.39:1 anamorphic matte letterbox bars, zero technical HUD boxes, zero debug chrome.
+ *   - Smooth Ken Burns motion + velvet scene dissolves + subtle dust particles.
+ *   - Studio English male narration (ElevenLabs MP3) locked 1:1 with clean theatrical subtitles.
+ *   - Silent standard controls: Esc skips, Space/Enter/Right/Click advances cleanly.
  */
-export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
-  onComplete,
-  actionLabel = 'Skip Intro',
-}) => {
+export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({ onComplete }) => {
   const sfxEnabled = useGameStore((s) => s.sfxEnabled);
   const volume = useGameStore((s) => s.volume);
   const [sceneIdx, setSceneIdx] = useState(0);
   const [audioTimeSec, setAudioTimeSec] = useState(0);
   const [sceneProgress, setSceneProgress] = useState(0);
-  const [voiceMuted, setVoiceMuted] = useState(!sfxEnabled);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [timingsMap, setTimingsMap] = useState<Record<string, SceneTimingEntry>>({});
 
   const particleCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -51,7 +45,7 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
   const scene = CINEMATIC_SCENES[sceneIdx] ?? CINEMATIC_SCENES[0];
   const sceneTiming = timingsMap[scene.voiceKey];
 
-  // Load exact forced-alignment word timings once
+  // Load forced-alignment word timings once
   useEffect(() => {
     let active = true;
     fetch('assets/audio/vo/intro_timings.json')
@@ -84,14 +78,12 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
       audioRef.current = null;
     }
     shipAiVoice.stop();
-    setIsSpeaking(false);
   }, []);
 
   const finish = useCallback(() => {
     if (doneRef.current) return;
     doneRef.current = true;
     stopActiveAudio();
-    sfxEngine.playClick();
     onComplete();
   }, [onComplete, stopActiveAudio]);
 
@@ -106,30 +98,16 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
     }
   }, [sceneIdx, finish, stopActiveAudio]);
 
-  // Keep live audio mute/volume synchronized without restarting playback
-  useEffect(() => {
-    const a = audioRef.current;
-    if (a) {
-      a.muted = voiceMuted;
-      a.volume = Math.max(0.2, Math.min(1, volume * 1.4));
-    }
-  }, [voiceMuted, volume]);
-
-  // Play studio male VO MP3 for the active scene and lock progress + advance strictly to it
+  // Play studio ElevenLabs narration locked 1:1 to Ken Burns & subtitles
   useEffect(() => {
     stopActiveAudio();
     setAudioTimeSec(0);
     setSceneProgress(0);
-    setAutoplayBlocked(false);
-
-    if (!voiceMuted) {
-      sfxEngine.playRadioStatic();
-    }
 
     const audio = new Audio(scene.voiceSrc);
     audio.preload = 'auto';
-    audio.muted = voiceMuted;
-    audio.volume = Math.max(0.2, Math.min(1, volume * 1.4));
+    audio.muted = !sfxEnabled;
+    audio.volume = Math.max(0.25, Math.min(1, volume * 1.4));
     audioRef.current = audio;
 
     let audioActive = false;
@@ -147,36 +125,27 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
 
     audio.onended = () => {
       audioEnded = true;
-      setIsSpeaking(false);
       setSceneProgress(1);
       scheduleNextAfterBreath();
     };
 
     audio.onerror = () => {
       audioActive = false;
-      setIsSpeaking(false);
     };
 
-    const startPlay = () => {
+    const playTimer = window.setTimeout(() => {
       const p = audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
           if (audioRef.current !== audio) return;
           audioActive = true;
-          setAutoplayBlocked(false);
-          setIsSpeaking(!audio.muted);
         }).catch(() => {
           if (audioRef.current !== audio) return;
           audioActive = false;
-          setAutoplayBlocked(true);
-          setIsSpeaking(false);
           fallbackStart = performance.now();
         });
       }
-    };
-
-    // Tiny 85ms delay lets the radio squelch open before the narrator speaks
-    const playTimer = window.setTimeout(startPlay, 85);
+    }, 180);
 
     const tick = (now: number) => {
       if (audioRef.current !== audio) return;
@@ -189,9 +158,7 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
         const ct = audio.currentTime;
         setAudioTimeSec(ct);
         setSceneProgress(Math.min(1, ct / Math.max(1, expectedDur)));
-        setIsSpeaking(!audio.muted);
       } else if (!audioActive && !audioEnded) {
-        // Fallback wall-clock sync only if autoplay was blocked or file errored
         const elapsed = Math.max(0, (now - fallbackStart) / 1000);
         setAudioTimeSec(elapsed);
         const p = Math.min(1, elapsed / Math.max(1, expectedDur));
@@ -212,23 +179,9 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
       stopActiveAudio();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sceneIdx, scene.voiceSrc]);
+  }, [sceneIdx, scene.voiceSrc, sfxEnabled, volume]);
 
-  const handleUnlockAudio = () => {
-    const a = audioRef.current;
-    if (!a) return;
-    setVoiceMuted(false);
-    a.muted = false;
-    a.volume = Math.max(0.2, Math.min(1, volume * 1.4));
-    a.play()
-      .then(() => {
-        setAutoplayBlocked(false);
-        setIsSpeaking(true);
-      })
-      .catch(() => {});
-  };
-
-  // Keyboard shortcuts (Esc to skip, Space/Enter/Right to advance)
+  // Standard silent cinema keyboard shortcuts (Esc skips, Space/Enter/Right advances)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -243,20 +196,20 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [finish, advanceScene]);
 
-  // Subtle floating dust / spark overlay over the cinematic artwork
+  // Subtle atmospheric cinema dust motes
   useEffect(() => {
     const canvas = particleCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const motes = Array.from({ length: 54 }, () => ({
+    const motes = Array.from({ length: 42 }, () => ({
       x: Math.random(),
       y: Math.random(),
-      vx: -0.008 - Math.random() * 0.018,
-      vy: (Math.random() - 0.5) * 0.01,
-      size: 0.9 + Math.random() * 1.9,
-      alpha: 0.16 + Math.random() * 0.42,
+      vx: -0.005 - Math.random() * 0.012,
+      vy: (Math.random() - 0.5) * 0.007,
+      size: 0.7 + Math.random() * 1.5,
+      alpha: 0.10 + Math.random() * 0.28,
     }));
 
     let rafId = 0;
@@ -285,7 +238,7 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
         if (m.x < 0) m.x = 1;
         if (m.y < 0) m.y = 1;
         if (m.y > 1) m.y = 0;
-        ctx.fillStyle = scene.accent;
+        ctx.fillStyle = '#e2edf8';
         ctx.globalAlpha = m.alpha;
         ctx.beginPath();
         ctx.arc(m.x * w, m.y * h, m.size, 0, Math.PI * 2);
@@ -300,40 +253,54 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
-  }, [scene.accent]);
+  }, []);
 
-  // Smooth Ken Burns transform locked to audio progress
+  // Smooth Ken Burns camera pan & zoom
   const kb = scene.kenBurns;
   const scale = kb.startScale + (kb.endScale - kb.startScale) * sceneProgress;
   const tx = kb.startX + (kb.endX - kb.startX) * sceneProgress;
   const ty = kb.startY + (kb.endY - kb.startY) * sceneProgress;
 
-  const sceneOpacity =
-    sceneProgress < 0.04
-      ? Math.max(0.15, sceneProgress / 0.04)
-      : 1;
+  // Ephemeral theatrical title card fades gently in at scene start, then vanishes into pure film
+  const titleOpacity =
+    audioTimeSec < 0.35
+      ? Math.max(0, audioTimeSec / 0.35)
+      : audioTimeSec < 3.4
+      ? 1
+      : Math.max(0, 1 - (audioTimeSec - 3.4) / 1.1);
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 110, background: '#03060c', overflow: 'hidden' }}>
-      {/* Full-bleed AAA Cinematic Artwork Layers */}
+    <div
+      onClick={advanceScene}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 110,
+        background: '#000000',
+        overflow: 'hidden',
+        cursor: 'default',
+        userSelect: 'none',
+      }}
+    >
+      {/* Full-Bleed Anamorphic Artwork Layers with Velvet Crossfade */}
       {CINEMATIC_SCENES.map((sc, idx) => {
         const active = idx === sceneIdx;
         return (
           <img
             key={sc.id}
             src={sc.artworkSrc}
-            alt={sc.title}
+            alt=""
             style={{
               position: 'absolute',
               inset: 0,
               width: '100%',
               height: '100%',
               objectFit: 'cover',
-              opacity: active ? sceneOpacity : 0,
+              opacity: active ? 1 : 0,
               transform: active
                 ? `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) scale(${scale.toFixed(4)})`
-                : 'scale(1.04)',
-              transition: 'opacity 550ms ease',
+                : 'scale(1.06)',
+              transition: 'opacity 1100ms ease-in-out',
               willChange: 'transform, opacity',
               pointerEvents: 'none',
             }}
@@ -341,267 +308,124 @@ export const CinematicIntroScreen: React.FC<CinematicIntroScreenProps> = ({
         );
       })}
 
-      {/* Atmospheric vignette */}
+      {/* Soft Cinema Vignette & Lower Subtitle Legibility Scrim (No Boxes, No Borders) */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
           background:
-            'linear-gradient(180deg, rgba(3, 6, 14, 0.78) 0%, rgba(3, 6, 14, 0.14) 24%, rgba(3, 6, 14, 0.18) 56%, rgba(3, 6, 14, 0.95) 100%)',
+            'radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.52) 100%), linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.88) 88%, rgba(0, 0, 0, 0.96) 100%)',
           pointerEvents: 'none',
         }}
       />
 
-      {/* Ambient embers / space dust */}
+      {/* Floating Atmospheric Space Dust */}
       <canvas
         ref={particleCanvasRef}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
       />
 
-      {/* Aerospace Frame Border */}
+      {/* Top & Bottom 2.39:1 Hollywood Cinema Letterbox Bars */}
       <div
         style={{
           position: 'absolute',
-          inset: 14,
-          border: `1px solid ${scene.accent}22`,
+          top: 0,
+          left: 0,
+          right: 0,
+          height: '8.5vh',
+          background: '#000000',
+          zIndex: 3,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: '8.5vh',
+          background: '#000000',
+          zIndex: 3,
           pointerEvents: 'none',
         }}
       />
 
-      {/* Top HUD Telemetry & Controls */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 22,
-          left: 26,
-          right: 26,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 14,
-          zIndex: 4,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span
+      {/* Ephemeral Theatrical Chapter Title (Fades In, Then Vanishes Cleanly) */}
+      {titleOpacity > 0.01 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '13.5vh',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 4,
+            opacity: titleOpacity,
+            textAlign: 'center',
+            pointerEvents: 'none',
+            width: 'min(90vw, 860px)',
+          }}
+        >
+          <div
             className="font-display"
             style={{
-              fontSize: 12,
-              fontWeight: 800,
-              letterSpacing: '0.14em',
-              color: scene.accent,
-              padding: '4px 11px',
-              borderRadius: 4,
-              background: 'rgba(6, 12, 24, 0.82)',
-              border: `1px solid ${scene.accent}66`,
+              fontSize: 'clamp(22px, 2.5vw, 34px)',
+              fontWeight: 600,
+              letterSpacing: '0.32em',
+              color: '#f8fafc',
+              textShadow: '0 4px 28px rgba(0, 0, 0, 0.95)',
+              textTransform: 'uppercase',
             }}
           >
-            {scene.tag}
-          </span>
-          <span
-            style={{
-              fontSize: 11.5,
-              color: '#cbd5e1',
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textShadow: '0 1px 6px rgba(0,0,0,0.85)',
-            }}
-          >
-            {scene.coords}
-          </span>
+            {scene.title}
+          </div>
         </div>
+      )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {autoplayBlocked && (
-            <button
-              className="baked-btn baked-btn-gold"
-              style={{ padding: '5px 11px', fontSize: 11.5 }}
-              onClick={handleUnlockAudio}
-            >
-              <Volume2 size={13} /> Enable Narration Audio
-            </button>
-          )}
-          <button
-            className="baked-btn baked-btn-primary"
-            style={{ padding: '5px 11px', fontSize: 11.5 }}
-            onClick={() => {
-              if (autoplayBlocked) {
-                handleUnlockAudio();
-              } else {
-                setVoiceMuted((v) => !v);
-              }
-            }}
-            title="Toggle Command Voice-Over"
-          >
-            {voiceMuted ? <VolumeX size={13} /> : <Volume2 size={13} />} {voiceMuted ? 'VO Muted' : 'Command VO'}
-          </button>
-          <button
-            className="baked-btn baked-btn-gold"
-            style={{ padding: '5px 12px', fontSize: 11.5 }}
-            onClick={finish}
-          >
-            <FastForward size={13} /> {actionLabel} <span className="keycap">ESC</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Bottom Cinematic Narrative & Exact Word-Synced Justified Subtitles */}
+      {/* Pure Theatrical Movie Subtitles (Zero Box, Zero Card, Zero Border) */}
       <div
         style={{
           position: 'absolute',
           left: '50%',
-          bottom: 24,
+          bottom: '10.8vh',
           transform: 'translateX(-50%)',
-          width: 'min(92vw, 840px)',
+          width: 'min(86vw, 860px)',
           zIndex: 4,
+          pointerEvents: 'none',
+          textAlign: 'center',
         }}
       >
-        <div
+        <p
           style={{
-            padding: '18px 24px 16px',
-            borderRadius: 8,
-            background: 'linear-gradient(180deg, rgba(6, 12, 24, 0.86), rgba(4, 8, 16, 0.95))',
-            border: `1px solid ${scene.accent}55`,
-            boxShadow: `0 16px 48px rgba(0, 0, 0, 0.74), inset 0 1px 0 ${scene.accent}33`,
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
+            margin: 0,
+            fontSize: 'clamp(16px, 1.45vw, 20.5px)',
+            lineHeight: 1.64,
+            fontWeight: 500,
+            letterSpacing: '0.015em',
+            color: '#f4f7fb',
+            textShadow: '0 2px 10px rgba(0, 0, 0, 0.98), 0 0 24px rgba(0, 0, 0, 0.92)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '3px 9px',
-                  borderRadius: 4,
-                  background: `${scene.accent}22`,
-                  border: `1px solid ${scene.accent}55`,
-                  color: scene.accent,
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  flexShrink: 0,
-                }}
-              >
-                <Radio size={11} />
-                SCENE {sceneIdx + 1}/{CINEMATIC_SCENES.length}
-                {isSpeaking && !voiceMuted && (
-                  <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 1.5, height: 10, marginLeft: 2 }}>
-                    {[0, 1, 2, 3].map((b) => {
-                      const h = 3 + Math.abs(Math.sin(audioTimeSec * 11 + b * 1.4)) * 7;
-                      return (
-                        <span
-                          key={b}
-                          style={{
-                            width: 2,
-                            height: `${h.toFixed(1)}px`,
-                            background: scene.accent,
-                            borderRadius: 1,
-                          }}
-                        />
-                      );
-                    })}
-                  </span>
-                )}
-              </span>
-              <div
-                className="font-display"
-                style={{
-                  fontSize: 23,
-                  fontWeight: 800,
-                  letterSpacing: '0.09em',
-                  color: '#ffffff',
-                  textShadow: `0 0 20px ${scene.accent}66`,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {scene.title}
-              </div>
-            </div>
-
-            <button
-              className="baked-btn baked-btn-primary"
-              style={{ padding: '5px 12px', fontSize: 11.5, flexShrink: 0 }}
-              onClick={advanceScene}
-            >
-              {sceneIdx + 1 >= CINEMATIC_SCENES.length ? 'Configure Flagship' : 'Next'} <ChevronRight size={13} />
-            </button>
-          </div>
-
-          {/* Exact millisecond-synced justified subtitle text */}
-          <p
-            className="text-justified"
-            style={{
-              margin: 0,
-              fontSize: 15.5,
-              lineHeight: 1.72,
-              color: '#dbe7f5',
-              textShadow: '0 1px 4px rgba(0,0,0,0.65)',
-            }}
-          >
-            {sceneTiming && sceneTiming.words.length > 0
-              ? sceneTiming.words.map((wt, idx) => {
-                  const spoken = audioTimeSec >= wt.s - 0.04;
-                  const active = audioTimeSec >= wt.s - 0.04 && audioTimeSec <= wt.e + 0.12;
-                  return (
-                    <React.Fragment key={`${scene.id}_${idx}`}>
-                      <span
-                        style={{
-                          color: active ? '#ffffff' : spoken ? '#e6f0fb' : '#7b90ae',
-                          textShadow: active ? `0 0 12px ${scene.accent}` : 'none',
-                          transition: 'color 90ms linear',
-                        }}
-                      >
-                        {wt.w}
-                      </span>
-                      {idx < sceneTiming.words.length - 1 ? ' ' : ''}
-                    </React.Fragment>
-                  );
-                })
-              : scene.subtitle}
-          </p>
-
-          {/* 4-segment interactive timeline bar */}
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${CINEMATIC_SCENES.length}, 1fr)`, gap: 7, marginTop: 4 }}>
-            {CINEMATIC_SCENES.map((sc, i) => {
-              const fill = i < sceneIdx ? 100 : i === sceneIdx ? sceneProgress * 100 : 0;
-              return (
-                <div
-                  key={sc.id}
-                  onClick={() => {
-                    sfxEngine.playClick();
-                    setAudioTimeSec(0);
-                    setSceneProgress(0);
-                    setSceneIdx(i);
-                  }}
-                  title={sc.title}
-                  style={{
-                    height: 5,
-                    borderRadius: 99,
-                    background: 'rgba(148, 163, 184, 0.24)',
-                    overflow: 'hidden',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${fill.toFixed(1)}%`,
-                      height: '100%',
-                      background: sc.accent,
-                      boxShadow: i === sceneIdx ? `0 0 8px ${sc.accent}` : 'none',
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
+          {sceneTiming && sceneTiming.words.length > 0
+            ? sceneTiming.words.map((wt, idx) => {
+                const spoken = audioTimeSec >= wt.s - 0.04;
+                const active = audioTimeSec >= wt.s - 0.04 && audioTimeSec <= wt.e + 0.14;
+                return (
+                  <React.Fragment key={`${scene.id}_${idx}`}>
+                    <span
+                      style={{
+                        color: active ? '#ffffff' : spoken ? '#eef4fb' : 'rgba(203, 213, 225, 0.56)',
+                        transition: 'color 120ms ease',
+                      }}
+                    >
+                      {wt.w}
+                    </span>
+                    {idx < sceneTiming.words.length - 1 ? ' ' : ''}
+                  </React.Fragment>
+                );
+              })
+            : scene.subtitle}
+        </p>
       </div>
     </div>
   );
