@@ -9,6 +9,7 @@ import {
   getEffectiveWeakness,
   SECTORS,
 } from '../../data/combat';
+import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, createInitialBossSubsystems } from '../../data/phase4Systems';
 import { RARITY_META, SHIP_PART_BLUEPRINTS } from '../../data/shipParts';
 import { sfxEngine } from '../../audio/sfxEngine';
 import type { ActiveCombatState, GameState, StageLootDrop } from '../useGameStore';
@@ -26,7 +27,7 @@ const STYLE_SKILL: Record<string, string> = {
 /** Settings the combat step reads but never writes. */
 export type CombatSettings = Pick<
   GameState,
-  'combatStyle' | 'combatStance' | 'directives' | 'equippedRepairItemId' | 'autoRepairThresholdPct' | 'ascensionPerks'
+  'combatStyle' | 'combatStance' | 'directives' | 'equippedRepairItemId' | 'autoRepairThresholdPct' | 'ascensionPerks' | 'autopilot'
 >;
 
 function logLine(c: ActiveCombatState, ctx: SimContext, text: string, color: string): void {
@@ -54,14 +55,48 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
     if (c.respawnTimer <= 0) {
       const next = ENEMY_MAP[c.enemyId] ?? enemy;
       c.enemyHp = next.maxHp;
+      c.enemyMaxHp = next.maxHp;
       c.enemyShield = next.maxShield;
+      c.enemyMaxShield = next.maxShield;
+      c.enemyAttackInterval = next.attackInterval;
       c.enemyPhaseIndex = 0;
       c.bossCharging = false;
       c.bossChargeIn = BOSS_CHARGE_INTERVAL_SEC;
       c.parried = false;
+      if (next.isBoss) {
+        c.subsystems = createInitialBossSubsystems(next.maxHp);
+        c.targetSubsystem = 'shield_core';
+      } else {
+        c.subsystems = undefined;
+        c.targetSubsystem = 'hull';
+      }
     }
     d.activeCombat = c;
     return;
+  }
+
+  // Ensure bosses always have initialized subsystems (backward-compatible with older activeCombat objects)
+  if (enemy.isBoss && !c.subsystems) {
+    c.subsystems = createInitialBossSubsystems(enemy.maxHp);
+    c.targetSubsystem = c.targetSubsystem ?? 'shield_core';
+  }
+
+  // Tactical Autopilot Rule 1: Auto-Match Combat Style to Enemy/Boss current phase weakness
+  if (cfg.autopilot?.autoMatchWeakness) {
+    const targetWeak = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
+    if (d.combatStyle !== targetWeak) {
+      d.combatStyle = targetWeak;
+    }
+  }
+
+  // Tactical Autopilot Rule 2: Auto-Cycle Boss Subsystems (Shield Core -> Weapon Array -> Thrusters -> Hull)
+  if (enemy.isBoss && c.subsystems && cfg.autopilot?.autoTargetSubsystem) {
+    const curSub = c.targetSubsystem ?? 'shield_core';
+    if (curSub !== 'hull' && c.subsystems[curSub]?.destroyed) {
+      const order: Array<'shield_core' | 'weapon_array' | 'thrusters'> = ['shield_core', 'weapon_array', 'thrusters'];
+      const nextAlive = order.find((k) => !c.subsystems![k].destroyed);
+      c.targetSubsystem = nextAlive ?? 'hull';
+    }
   }
 
   playerAttack(d, ctx, env, cfg, c, enemy);
@@ -90,21 +125,56 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
     d.inventory = { ...d.inventory, solar_cell_charge: Math.max(0, (d.inventory.solar_cell_charge ?? 0) - 1) };
   }
 
+  const activeStyle = d.combatStyle ?? cfg.combatStyle;
   const weakness = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
-  const weaknessMult = cfg.combatStyle === weakness ? 1.25 : 1.0;
+  const weaknessMult = activeStyle === weakness ? 1.25 : 1.0;
   const bossMult = enemy.isBoss ? 1 + (env.researchNodes.res_boss_analysis ?? 0) * 0.06 : 1;
-  const isCrit = Math.random() < shipStats.critChance;
-  const rawDmg = shipStats.attackPower * weaknessMult * bossMult * (0.88 + Math.random() * 0.24) * (isCrit ? 1.65 : 1.0);
-  const dmg = Math.max(1, Math.round(rawDmg - enemy.defense * 0.22));
+
+  // Phase 4: Boss Subsystem break modifiers & Perfect Parry Chain counter-strike buff!
+  const shieldCoreBroken = Boolean(c.subsystems?.shield_core.destroyed);
+  const thrustersBroken = Boolean(c.subsystems?.thrusters.destroyed);
+  const parryActive = (c.parryBuffUntil ?? 0) > nowMs;
+  const parryAtkMult = parryActive ? 1 + Math.min(5, c.parryChain ?? 0) * 0.12 : 1;
+
+  const effectiveCritChance = Math.min(0.92, shipStats.critChance + (thrustersBroken ? 0.14 : 0));
+  const isCrit = Math.random() < effectiveCritChance;
+  const critDmgMult = isCrit ? (thrustersBroken ? 1.85 : 1.65) : 1.0;
+  const effectiveEnemyDef = shieldCoreBroken ? enemy.defense * 0.85 : enemy.defense;
+
+  const rawDmg = shipStats.attackPower * weaknessMult * bossMult * parryAtkMult * (0.88 + Math.random() * 0.24) * critDmgMult;
+  const dmg = Math.max(1, Math.round(rawDmg - effectiveEnemyDef * 0.22));
+
+  // Focus damage against targeted Boss Subsystem (while full damage still chips Boss Shield/Hull)
+  const targetSub = enemy.isBoss ? (c.targetSubsystem ?? 'hull') : 'hull';
+  const shieldPenMult = targetSub === 'shield_core' ? 1.45 : 1.0;
 
   let remDmg = dmg;
   let nextEShield = c.enemyShield;
   if (nextEShield > 0) {
-    const absorbed = Math.min(nextEShield, remDmg);
+    const shieldHit = Math.round(remDmg * shieldPenMult);
+    const absorbed = Math.min(nextEShield, shieldHit);
     nextEShield -= absorbed;
-    remDmg -= absorbed;
+    remDmg = Math.max(0, Math.round((shieldHit - absorbed) / shieldPenMult));
   }
   const nextEHp = Math.max(0, c.enemyHp - remDmg);
+
+  if (enemy.isBoss && c.subsystems && targetSub !== 'hull' && !c.subsystems[targetSub].destroyed) {
+    const prevSub = c.subsystems[targetSub];
+    const subDmg = Math.max(1, Math.round(dmg * 0.85));
+    const nextSubHp = Math.max(0, prevSub.hp - subDmg);
+    const justBroken = nextSubHp <= 0;
+    c.subsystems = {
+      ...c.subsystems,
+      [targetSub]: { ...prevSub, hp: nextSubHp, destroyed: justBroken },
+    };
+    if (justBroken) {
+      const meta = BOSS_SUBSYSTEM_MAP[targetSub];
+      if (targetSub === 'shield_core') nextEShield = 0; // shattering Shield Core strips remaining deflector!
+      pushVfx(d, ctx, { kind: 'boss_phase', value: `${meta.name.toUpperCase()} SHATTERED!`, color: meta.color, timestamp: nowMs });
+      logLine(c, ctx, `SUBSYSTEM DESTROYED: ${meta.name} — ${meta.effectBroken}`, meta.color);
+      if (!ctx.silent) sfxEngine.playExplosion();
+    }
+  }
 
   if (enemy.isBoss && enemy.phases) {
     const pct = nextEHp / c.enemyMaxHp;
@@ -240,6 +310,52 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
     return;
   }
 
+  // Phase 4: Boss Gauntlet (5-Boss Region Rush) — advance seamlessly to next boss wave or award Gauntlet Victory!
+  if (d.bossGauntlet) {
+    const gDef = BOSS_GAUNTLET_MAP[d.bossGauntlet.gauntletId];
+    const nextWave = d.bossGauntlet.waveIndex + 1;
+    if (gDef && nextWave < d.bossGauntlet.bossIds.length) {
+      const nextBoss = ENEMY_MAP[d.bossGauntlet.bossIds[nextWave]];
+      if (nextBoss) {
+        d.bossGauntlet = { ...d.bossGauntlet, waveIndex: nextWave };
+        c.enemyId = nextBoss.id;
+        c.enemyHp = 0;
+        c.enemyMaxHp = nextBoss.maxHp;
+        c.enemyShield = 0;
+        c.enemyMaxShield = nextBoss.maxShield;
+        c.enemyAttackInterval = nextBoss.attackInterval;
+        c.enemyPhaseIndex = 0;
+        c.playerAttackElapsed = 0;
+        c.enemyAttackElapsed = 0;
+        c.bossCharging = false;
+        c.respawnDuration = 2.0;
+        c.respawnTimer = 2.0;
+        pushPopup(d, ctx, `GAUNTLET WAVE ${nextWave + 1}/${gDef.bossIds.length}: ${nextBoss.name} INBOUND!`, gDef.accent, nowMs, 4);
+        logLine(c, ctx, `Gauntlet Wave ${nextWave}/${gDef.bossIds.length} cleared! Next Boss: ${nextBoss.name}.`, gDef.accent);
+        return;
+      }
+    } else if (gDef) {
+      // Gauntlet Complete!
+      const isFirst = !d.clearedGauntletIds.includes(gDef.id);
+      const bonusCr = isFirst ? gDef.firstClearCredits : gDef.repeatCredits;
+      d.credits += bonusCr;
+      d.stats = { ...d.stats, totalCreditsEarned: d.stats.totalCreditsEarned + bonusCr };
+      const inv2 = { ...d.inventory };
+      for (const r of gDef.rewardItems) inv2[r.itemId] = (inv2[r.itemId] ?? 0) + r.qty;
+      d.inventory = inv2;
+      if (isFirst) {
+        d.clearedGauntletIds = [...d.clearedGauntletIds, gDef.id];
+        if (!d.discoveredBlueprints.includes(gDef.firstClearBlueprintId)) {
+          d.discoveredBlueprints = [...d.discoveredBlueprints, gDef.firstClearBlueprintId];
+        }
+      }
+      pushPopup(d, ctx, `BOSS GAUNTLET CLEARED: ${gDef.name}! +${bonusCr.toLocaleString()} CR`, '#f6c445', nowMs, 5);
+      d.bossGauntlet = null;
+      d.activeCombat = null;
+      return;
+    }
+  }
+
   if (wasFirstKill && (cfg.ascensionPerks?.asc_auto_advance ?? 0) > 0 && !enemy.isBoss) {
     const nextEn = SECTORS.find((s) => s.id === enemy.sectorId)?.enemies[enemy.orderIndex + 1];
     if (nextEn) {
@@ -337,13 +453,15 @@ function damageShip(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSetti
 function emergencyWarp(d: SimDraft, ctx: SimContext, env: StepEnv, c: ActiveCombatState): void {
   logLine(c, ctx, 'Hull critical! Emergency Warp engaged — retreated safely to Drydock.', '#f43f5e');
   d.ship = { ...d.ship, currentHp: Math.round(env.shipStats.maxHp * 0.5), currentShield: env.shipStats.maxShield };
+  d.bossGauntlet = null;
   d.activeCombat = null;
 }
 
-/** Boss Siege Strike: telegraphed heavy hit; Shield Surge during the wind-up parries it. Returns true when it consumed this step. */
+/** Boss Siege Strike: telegraphed heavy hit; Shield Surge during the wind-up parries it and builds Perfect Parry Chains. */
 function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): boolean {
   const { dtSec, nowMs, shipStats } = env;
-  const windup = BOSS_CHARGE_BASE_WINDUP_SEC + (env.researchNodes.res_boss_analysis ?? 0) * 0.4;
+  const weaponBroken = Boolean(c.subsystems?.weapon_array.destroyed);
+  const windup = BOSS_CHARGE_BASE_WINDUP_SEC + (env.researchNodes.res_boss_analysis ?? 0) * 0.4 + (weaponBroken ? 0.75 : 0);
   if (!c.bossCharging) {
     c.bossChargeIn = (c.bossChargeIn ?? BOSS_CHARGE_INTERVAL_SEC) - dtSec;
     if (c.bossChargeIn > 0) return false;
@@ -357,6 +475,13 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   }
 
   c.bossChargeElapsed = (c.bossChargeElapsed ?? 0) + dtSec;
+  // Tactical Autopilot Rule 3: Auto-Parry Assist (triggers near end of windup when Overdrive >= 50%)
+  if (cfg.autopilot?.autoParryAssist && !c.parried && d.overdriveCharge >= 50 && c.bossChargeElapsed >= (c.bossChargeWindup ?? windup) * 0.65) {
+    d.overdriveCharge = Math.max(0, d.overdriveCharge - 50);
+    c.parried = true;
+    pushVfx(d, ctx, { kind: 'shield_absorb', value: 'AUTOPILOT PARRY ENGAGED!', color: '#38bdf8', timestamp: nowMs });
+  }
+
   if (c.bossChargeElapsed < (c.bossChargeWindup ?? windup)) {
     d.activeCombat = c;
     return true;
@@ -367,17 +492,31 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   c.enemyAttackElapsed = 0;
   if (c.parried) {
     c.parried = false;
-    c.enemyStunUntil = nowMs + BOSS_PARRY_STUN_MS;
-    d.overdriveCharge = Math.min(100, d.overdriveCharge + 25);
-    pushVfx(d, ctx, { kind: 'shield_absorb', value: 'PARRY! BOSS STUNNED', color: '#38bdf8', timestamp: nowMs });
-    logLine(c, ctx, `Parried ${enemy.name}'s Siege Strike — boss stunned!`, '#38bdf8');
+    const nextChain = Math.min(5, (c.parryChain ?? 0) + 1);
+    c.parryChain = nextChain;
+    c.parryBuffUntil = nowMs + 8500;
+    c.enemyStunUntil = nowMs + BOSS_PARRY_STUN_MS + (nextChain - 1) * 450;
+    d.overdriveCharge = Math.min(100, d.overdriveCharge + 25 + nextChain * 5);
+    // Perfect Parry Counter-Shockwave damages boss immediately!
+    const counterDmg = Math.max(10, Math.round(shipStats.attackPower * (0.9 + nextChain * 0.25)));
+    c.enemyHp = Math.max(1, c.enemyHp - counterDmg);
+    pushVfx(d, ctx, {
+      kind: 'shield_absorb',
+      value: nextChain > 1 ? `PARRY CHAIN ×${nextChain}! COUNTER -${counterDmg}` : `PERFECT PARRY! COUNTER -${counterDmg}`,
+      color: '#38bdf8',
+      timestamp: nowMs,
+    });
+    logLine(c, ctx, `Perfect Parry Chain ×${nextChain} vs ${enemy.name}! +${nextChain * 12}% Counter ATK (8.5s) & -${counterDmg} shockwave.`, '#38bdf8');
     d.activeCombat = c;
     return true;
   }
 
+  // Unparried Siege Strike resets Parry Chain
+  c.parryChain = 0;
   const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
+  const weaponPenalty = weaponBroken ? 0.75 : 1.0;
   const stanceMult = cfg.combatStance === 'defensive' ? 0.5 : 1;
-  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
+  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * weaponPenalty * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
   const res = damageShip(d, ctx, env, cfg, dmg);
   if (!ctx.silent) {
     d.screenShakeUntil = nowMs + 380;
@@ -407,7 +546,8 @@ function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSett
     return;
   }
   const phaseBoost = 1 + c.enemyPhaseIndex * 0.18;
-  const rawEDmg = enemy.attackPower * phaseBoost * (0.85 + Math.random() * 0.3);
+  const weaponPenalty = c.subsystems?.weapon_array.destroyed ? 0.75 : 1.0;
+  const rawEDmg = enemy.attackPower * phaseBoost * weaponPenalty * (0.85 + Math.random() * 0.3);
   const finalDmg = Math.max(1, Math.round(rawEDmg - shipStats.defense * 0.25));
   const res = damageShip(d, ctx, env, cfg, finalDmg);
   if (!ctx.silent) sfxEngine.playEnemyHit();

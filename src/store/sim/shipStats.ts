@@ -1,8 +1,19 @@
-import { CombatStance, CombatStyle, FleetEmblemId, OwnedShipPart, ShipModuleFamily, StartingDoctrineId, StasisVaultChoice } from '../../types/game';
+import {
+  ArmadaState,
+  CombatStance,
+  CombatStyle,
+  FleetEmblemId,
+  OwnedShipPart,
+  ReactorGridState,
+  ShipModuleFamily,
+  StartingDoctrineId,
+  StasisVaultChoice,
+} from '../../types/game';
 import { HULL_TIERS } from '../../data/shipEvolution';
 import { SECTOR_BONUSES } from '../../data/starmapData';
 import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP } from '../../data/shipParts';
 import { DOCTRINE_MAP, EMBLEM_MAP } from '../../data/campaignSetup';
+import { computeArmadaBonuses, computeReactorGridBonuses } from '../../data/phase4Systems';
 import { SkillProgress } from '../../types/game';
 
 /** Everything the flagship stat sheet depends on (a structural subset of GameState). */
@@ -21,6 +32,9 @@ export interface ShipStatsInput {
   ownedParts: OwnedShipPart[];
   enemyKillCounts: Record<string, number>;
   ascensionPerks: Record<string, number>;
+  unlockedHulls?: number[];
+  armada?: ArmadaState;
+  reactorGrid?: ReactorGridState;
 }
 
 export interface ShipComputedStats {
@@ -94,21 +108,22 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     const part = (st.ownedParts ?? []).find((p) => p.uid === pUid);
     if (!part) continue;
     const bp = PART_BLUEPRINT_MAP[part.blueprintId];
-    if (!bp) continue;
+    const pStats = part.customStats ?? bp?.stats;
+    if (!pStats) continue;
     equippedFamilies.add(fam as ShipModuleFamily);
     const em = 1 + (part.enhanceLevel ?? 0) * 0.14;
-    eqAtkFlat += (bp.stats.attackFlat ?? 0) * em;
-    eqAtkPct += (bp.stats.attackPct ?? 0) * em;
-    eqHpFlat += (bp.stats.hpFlat ?? 0) * em;
-    eqHpPct += (bp.stats.hpPct ?? 0) * em;
-    eqShdFlat += (bp.stats.shieldFlat ?? 0) * em;
-    eqShdPct += (bp.stats.shieldPct ?? 0) * em;
-    eqDefFlat += (bp.stats.defenseFlat ?? 0) * em;
-    eqCritPct += (bp.stats.critPct ?? 0) * em;
-    eqSpdPct += (bp.stats.speedPct ?? 0) * em;
-    eqXpPct += (bp.stats.xpPct ?? 0) * em;
-    eqLootPct += (bp.stats.lootPct ?? 0) * em;
-    eqDoublePct += (bp.stats.doubleOutputPct ?? 0) * em;
+    eqAtkFlat += (pStats.attackFlat ?? 0) * em;
+    eqAtkPct += (pStats.attackPct ?? 0) * em;
+    eqHpFlat += (pStats.hpFlat ?? 0) * em;
+    eqHpPct += (pStats.hpPct ?? 0) * em;
+    eqShdFlat += (pStats.shieldFlat ?? 0) * em;
+    eqShdPct += (pStats.shieldPct ?? 0) * em;
+    eqDefFlat += (pStats.defenseFlat ?? 0) * em;
+    eqCritPct += (pStats.critPct ?? 0) * em;
+    eqSpdPct += (pStats.speedPct ?? 0) * em;
+    eqXpPct += (pStats.xpPct ?? 0) * em;
+    eqLootPct += (pStats.lootPct ?? 0) * em;
+    eqDoublePct += (pStats.doubleOutputPct ?? 0) * em;
   }
   for (const syn of MODULAR_SYNERGIES) {
     if (syn.requiredFamilies.every((f) => equippedFamilies.has(f))) {
@@ -152,26 +167,30 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
   const stasisXp = stasis === 'colony_recovery' ? 0.20 : 0;
   const stasisLoot = stasis === 'colony_recovery' ? 0.20 : 0;
 
+  // Phase 4: Armada Formation + Wingman Escorts & Internal Hull Reactor Grid Adjacency Bonuses!
+  const armadaB = computeArmadaBonuses(st.armada, st.unlockedHulls ?? [st.ship.hullTier], st.ship.hullTier);
+  const gridB = computeReactorGridBonuses(st.reactorGrid, st.ship.hullTier);
+
   const maxHp = Math.round(
     (hull.bonuses.maxHp + hullSkill * 12 + eqHpFlat) *
       (1 + mArmor * 0.07 + mPointDef * 0.05 + eqHpPct + ascFire + (doc?.hpPct ?? 0) + (emb?.hpPct ?? 0) + (secBonus.hpMult ?? 0))
   );
   const maxShield = Math.round(
     (hull.bonuses.maxShield + shieldSkill * 7 + eqShdFlat) *
-      (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (doc?.shieldPct ?? 0) + (emb?.shieldPct ?? 0) + stasisShd + (secBonus.shieldMult ?? 0))
+      (1 + mShield * 0.08 + starShield * 0.05 + eqShdPct + ascFire + (doc?.shieldPct ?? 0) + (emb?.shieldPct ?? 0) + stasisShd + armadaB.shieldPct + gridB.shieldPct + (secBonus.shieldMult ?? 0))
   );
   const shieldRegenPerSec = Math.max(
     1,
     Math.round(
       maxShield *
         (0.012 + mShield * 0.0012 + mReactor * 0.0008 + (st.directives.aegisHarmonic ? 0.015 : 0)) *
-        (1 + (doc?.shieldRegenPct ?? 0))
+        (1 + (doc?.shieldRegenPct ?? 0) + gridB.shieldRegenPct)
     )
   );
 
   let attackPower = Math.round(
-    (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3 + eqAtkFlat) *
-      (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (doc?.attackPct ?? 0) + (emb?.attackPct ?? 0) + stasisAtk + (secBonus.atkMult ?? 0))
+    (hull.bonuses.attackBonus + weaponSkill * 2.6 + mDrone * 2 + mLance * 3 + eqAtkFlat + armadaB.wingmanAttackFlat) *
+      (1 + mTurret * 0.06 + mMissile * 0.04 + mLance * 0.07 + eqAtkPct + starVega * 0.05 + milestoneBonus + bossMasteryAtk + ascFire + (doc?.attackPct ?? 0) + (emb?.attackPct ?? 0) + stasisAtk + armadaB.attackPct + gridB.attackPct + (secBonus.atkMult ?? 0))
   );
   if (st.combatStance === 'overcharge') attackPower = Math.round(attackPower * 1.15);
   if (st.combatStance === 'defensive') attackPower = Math.round(attackPower * 0.88);
@@ -179,11 +198,11 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     attackPower = Math.round(attackPower * 1.15);
   }
 
-  let defense = Math.round(hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6 + eqDefFlat);
+  let defense = Math.round((hull.tier * 4 + hullSkill * 1.0 + pilotSkill * 0.8 + mArmor * 4 + mPointDef * 6 + eqDefFlat) * (1 + armadaB.defensePct + gridB.defensePct));
   if (st.combatStance === 'defensive') defense = Math.round(defense * 1.30);
   if (st.combatStance === 'overcharge') defense = Math.round(defense * 0.85);
 
-  const critChance = Math.min(0.75, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + eqCritPct + (doc?.critPct ?? 0) + (emb?.critPct ?? 0) + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
+  const critChance = Math.min(0.80, 0.06 + mMissile * 0.015 + mCapacitor * 0.018 + mCloaking * 0.012 + eqCritPct + armadaB.critPct + gridB.critPct + (doc?.critPct ?? 0) + (emb?.critPct ?? 0) + radarSkill * 0.002 + (st.combatStance === 'evasive' ? 0.05 : 0));
   const actionSpeedMult =
     1 +
     hull.bonuses.actionSpeedPct / 100 +
@@ -193,6 +212,8 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     eqSpdPct +
     milestoneBonus +
     ascSpd +
+    armadaB.actionSpeedPct +
+    gridB.actionSpeedPct +
     (doc?.actionSpeedPct ?? 0) +
     (emb?.actionSpeedPct ?? 0) +
     (propulsionSkill - 1) * 0.003 +
@@ -200,7 +221,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     starSpeed * 0.03 +
     (secBonus.actionSpeedAdd ?? 0);
 
-  const attackInterval = Number(Math.max(0.82, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + eqSpdPct * 0.6 + (pilotSkill - 1) * 0.004)).toFixed(2));
+  const attackInterval = Number(Math.max(0.62, 2.50 / (1 + mEngine * 0.018 + mCapacitor * 0.022 + eqSpdPct * 0.6 + armadaB.fireRatePct + gridB.fireRatePct + (pilotSkill - 1) * 0.004)).toFixed(2));
   const xpMult = 1 + mRadar * 0.03 + mCloaking * 0.035 + eqXpPct + milestoneBonus + ascXp + (doc?.xpPct ?? 0) + (emb?.xpPct ?? 0) + stasisXp + (crewSkill - 1) * 0.005 + (researchSkill - 1) * 0.004 + starXp * 0.04 + (secBonus.xpAdd ?? 0);
   const lootBonusMult =
     1 +
@@ -209,13 +230,14 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     mCargoPod * 0.035 +
     eqLootPct +
     ascLoot +
+    armadaB.lootPct +
     (doc?.lootPct ?? 0) +
     (emb?.lootPct ?? 0) +
     stasisLoot +
     starLoot * 0.05 +
     (secBonus.lootAdd ?? 0) +
     (st.directives.salvageOverride && (st.inventory.solar_cell_charge ?? 0) > 0 ? 0.20 : 0);
-  const doubleOutputChance = Math.min(0.85, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + eqDoublePct + ascDouble + (doc?.doubleOutputPct ?? 0) + (emb?.doubleOutputPct ?? 0) + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
+  const doubleOutputChance = Math.min(0.85, mDrone * 0.03 + mMining * 0.015 + mCargoPod * 0.015 + eqDoublePct + ascDouble + armadaB.doubleOutputPct + (doc?.doubleOutputPct ?? 0) + (emb?.doubleOutputPct ?? 0) + (st.starNodes.orion_yield ?? 0) * 0.04 + (secBonus.doubleOutputAdd ?? 0));
 
   const combatLevel = Math.max(
     1,
@@ -261,6 +283,9 @@ function depsOf(st: ShipStatsInput): unknown[] {
     st.ownedParts,
     st.enemyKillCounts,
     st.ascensionPerks,
+    st.unlockedHulls,
+    st.armada,
+    st.reactorGrid,
   ];
 }
 

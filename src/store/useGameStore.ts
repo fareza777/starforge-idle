@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 import {
   ActiveExpedition,
+  ArmadaFormationId,
+  ArmadaRole,
+  ArmadaState,
+  AutoChainStep,
+  AutopilotRules,
+  BossGauntletState,
+  BossSubsystemId,
+  BossSubsystemState,
   CombatEventVfx,
   CombatStance,
   CombatStyle,
@@ -14,6 +22,8 @@ import {
   NewCampaignConfig,
   OwnedShipPart,
   RadioSpeakerId,
+  ReactorGridCellKind,
+  ReactorGridState,
   ShipLoadoutPreset,
   ShipModuleFamily,
   ShipPaintScheme,
@@ -21,6 +31,7 @@ import {
   StartingDoctrineId,
   StasisVaultChoice,
   StoryState,
+  SubComponentSelection,
   TelemetryEntry,
   ThemeMode,
 } from '../types/game';
@@ -53,6 +64,15 @@ import {
   getSectorPriceQuote,
   getUnlockedConvoyCommodities,
 } from '../data/economyPhase3';
+import {
+  BOSS_GAUNTLET_MAP,
+  buildAutoChainQueue,
+  createInitialArmadaState,
+  createInitialBossSubsystems,
+  isReactorGridCellUnlocked,
+  previewSubComponentCraft,
+  REACTOR_GRID_MODULE_MAP,
+} from '../data/phase4Systems';
 import { sfxEngine } from '../audio/sfxEngine';
 import {
   deleteSlotRaw,
@@ -120,6 +140,11 @@ export interface ActiveCombatState {
   bossChargeWindup?: number;
   parried?: boolean;
   enemyStunUntil?: number;
+  // Phase 4: Boss Subsystem Targeting & Perfect Parry Chains!
+  targetSubsystem?: BossSubsystemId;
+  subsystems?: Record<Exclude<BossSubsystemId, 'hull'>, BossSubsystemState>;
+  parryChain?: number;
+  parryBuffUntil?: number;
 }
 
 export interface LevelUpEvent {
@@ -283,6 +308,15 @@ export interface GameState {
   levelUpEvent: LevelUpEvent | null;
   catchUp: CatchUpState | null;
 
+  // Phase 4: Armada Roster, Internal Hull Reactor Grid, Boss Gauntlet, Auto-Chain & Autopilot
+  armada: ArmadaState;
+  reactorGrid: ReactorGridState;
+  bossGauntlet: BossGauntletState | null;
+  clearedGauntletIds: string[];
+  autoChainQueue: AutoChainStep[];
+  autopilot: AutopilotRules;
+  showTelemetryModal: boolean;
+
   // Telemetry & Live FX
   telemetry: TelemetryEntry[];
   lootPopups: LootPopup[];
@@ -393,6 +427,20 @@ export interface GameState {
   replayGuidedOnboarding: () => void;
   openStoryChapter: (chapterId: string) => void;
   completeStoryChapter: (chapterId: string, choice?: Exclude<StasisVaultChoice, null>) => void;
+
+  // Phase 4 Actions
+  setBossTargetSubsystem: (sub: BossSubsystemId) => void;
+  startBossGauntlet: (gauntletId: string) => boolean;
+  setArmadaFormation: (formation: ArmadaFormationId) => void;
+  assignArmadaShipRole: (hullTier: number, role: ArmadaRole) => void;
+  renameArmadaShip: (hullTier: number, name: string) => void;
+  forgeCustomPart: (sel: SubComponentSelection, customName?: string) => boolean;
+  installReactorGridCell: (cellIndex: number, kind: ReactorGridCellKind) => boolean;
+  removeReactorGridCell: (cellIndex: number) => void;
+  startAutoChain: (skillId: string, actionId: string, batchCount?: number) => boolean;
+  clearAutoChainQueue: () => void;
+  toggleAutopilotRule: (key: keyof AutopilotRules) => void;
+  setShowTelemetryModal: (v: boolean) => void;
   claimFactionStep: (stepId: string) => boolean;
   decodeBlackBox: (boxId: string) => boolean;
   engageAceRival: (rivalId: string) => { ok: boolean; debrief?: string; tier?: number };
@@ -612,6 +660,19 @@ export const useGameStore = create<GameState>((set, get) => ({
   levelUpEvent: null,
   catchUp: null,
 
+  armada: createInitialArmadaState('U.S.S. Horizon Spark', 1),
+  reactorGrid: { cells: { 7: 'reactor' } },
+  bossGauntlet: null,
+  clearedGauntletIds: [],
+  autoChainQueue: [],
+  autopilot: {
+    autoMatchWeakness: false,
+    autoTargetSubsystem: true,
+    autoParryAssist: false,
+    autoAdvanceQueue: true,
+  },
+  showTelemetryModal: false,
+
   telemetry: [],
   lootPopups: [],
   stageLootDrops: [],
@@ -702,7 +763,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const legacyTier = legacyLv <= 0 ? 0 : legacyLv <= 5 ? 1 : legacyLv <= 14 ? 2 : 3;
       const eqUid = st.equippedParts?.[fam];
       const eqPart = eqUid ? st.ownedParts.find((p) => p.uid === eqUid) : null;
-      const eqTier = eqPart ? PART_BLUEPRINT_MAP[eqPart.blueprintId]?.visualTier ?? 1 : 0;
+      const eqTier = eqPart ? (eqPart.customVisualTier ?? PART_BLUEPRINT_MAP[eqPart.blueprintId]?.visualTier ?? 1) : 0;
       res[fam] = Math.max(legacyTier, eqTier);
     }
     return res;
@@ -855,6 +916,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         enemyAttackElapsed: 0,
         enemyAttackInterval: enemy.attackInterval,
         enemyPulseUntil: 0,
+        targetSubsystem: enemy.isBoss ? 'shield_core' : 'hull',
+        subsystems: enemy.isBoss ? createInitialBossSubsystems(enemy.maxHp) : undefined,
+        parryChain: 0,
+        parryBuffUntil: 0,
         combatLog: [
           {
             id: uid('clog'),
@@ -869,7 +934,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   stopCombat: () => {
     sfxEngine.playClick();
-    set({ activeCombat: null });
+    set({ activeCombat: null, bossGauntlet: null });
   },
 
   togglePauseCombat: () => {
@@ -941,10 +1006,23 @@ export const useGameStore = create<GameState>((set, get) => ({
     const nextUnlocked = st.unlockedHulls.includes(nextTier.tier)
       ? st.unlockedHulls
       : [...st.unlockedHulls, nextTier.tier];
+    const nextRoster = { ...st.armada.roster };
+    const prevTier = st.ship.hullTier;
+    const hasLeft = Object.values(nextRoster).some((r) => r.role === 'wingman_left');
+    if (nextRoster[prevTier]) {
+      nextRoster[prevTier] = { ...nextRoster[prevTier], role: hasLeft ? 'reserve' : 'wingman_left' };
+    }
+    nextRoster[nextTier.tier] = {
+      hullTier: nextTier.tier,
+      customName: nextRoster[nextTier.tier]?.customName ?? nextTier.name,
+      role: 'flagship',
+      paint: st.ship.paint,
+    };
     set({
       credits: st.credits - nextTier.creditsCost,
       inventory: nextInv,
       unlockedHulls: nextUnlocked,
+      armada: { ...st.armada, roster: nextRoster },
       ship: {
         ...st.ship,
         hullTier: nextTier.tier,
@@ -2472,6 +2550,265 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   dismissRivalVictoryBanner: () => set({ rivalVictoryBanner: null }),
 
+  setShowTelemetryModal: (v) => {
+    sfxEngine.playClick();
+    set({ showTelemetryModal: v });
+  },
+
+  setBossTargetSubsystem: (sub) => {
+    const c = get().activeCombat;
+    if (!c) return;
+    sfxEngine.playClick();
+    set({ activeCombat: { ...c, targetSubsystem: sub } });
+  },
+
+  startBossGauntlet: (gauntletId) => {
+    const st = get();
+    const g = BOSS_GAUNTLET_MAP[gauntletId];
+    if (!g || st.highestSectorBossCleared < g.minSectorCleared) return false;
+    const firstBoss = ENEMY_MAP[g.bossIds[0]];
+    if (!firstBoss) return false;
+
+    sfxEngine.playRadioStatic();
+    const stats = st.getShipComputedStats();
+    set({
+      activeSkillTask: null,
+      activeView: 'combat',
+      selectedSectorId: firstBoss.sectorId,
+      bossGauntlet: {
+        gauntletId: g.id,
+        waveIndex: 0,
+        bossIds: [...g.bossIds],
+        startedAt: Date.now(),
+      },
+      ship: { ...st.ship, currentHp: stats.maxHp, currentShield: stats.maxShield },
+      activeCombat: {
+        enemyId: firstBoss.id,
+        paused: false,
+        enemyHp: firstBoss.maxHp,
+        enemyMaxHp: firstBoss.maxHp,
+        enemyShield: firstBoss.maxShield,
+        enemyMaxShield: firstBoss.maxShield,
+        enemyPhaseIndex: 0,
+        respawnTimer: 0,
+        respawnDuration: 2.2,
+        sessionKills: 0,
+        sessionCredits: 0,
+        sessionItems: {},
+        playerAttackElapsed: 0,
+        playerAttackInterval: stats.attackInterval,
+        playerPulseUntil: 0,
+        enemyAttackElapsed: 0,
+        enemyAttackInterval: firstBoss.attackInterval,
+        enemyPulseUntil: 0,
+        targetSubsystem: 'shield_core',
+        subsystems: createInitialBossSubsystems(firstBoss.maxHp),
+        parryChain: 0,
+        parryBuffUntil: 0,
+        combatLog: [
+          {
+            id: uid('clog'),
+            text: `BOSS GAUNTLET ENGAGED: ${g.name} — Wave 1/${g.bossIds.length}: ${firstBoss.name}!`,
+            color: g.accent,
+            time: new Date().toLocaleTimeString(),
+          },
+        ],
+      },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `BOSS GAUNTLET: ${g.name} (WAVE 1/5)`, color: g.accent, createdAt: Date.now() },
+      ],
+    });
+    return true;
+  },
+
+  setArmadaFormation: (formation) => {
+    sfxEngine.playClick();
+    set((s) => ({ armada: { ...s.armada, formation } }));
+    get().saveGame();
+  },
+
+  assignArmadaShipRole: (hullTier, role) => {
+    const st = get();
+    if (!st.unlockedHulls.includes(hullTier)) return;
+    const roster = { ...st.armada.roster };
+    const existing = roster[hullTier] ?? {
+      hullTier,
+      customName: HULL_TIERS[Math.min(HULL_TIERS.length - 1, hullTier - 1)]?.name ?? `Hull T${hullTier}`,
+      role: 'reserve' as ArmadaRole,
+      paint: st.ship.paint,
+    };
+
+    // Exclusive single-slot roles clear previous holder cleanly
+    if (role === 'wingman_left' || role === 'wingman_right' || role === 'rover_carrier') {
+      for (const k of Object.keys(roster)) {
+        const tierKey = Number(k);
+        if (tierKey !== hullTier && roster[tierKey]?.role === role) {
+          roster[tierKey] = { ...roster[tierKey], role: 'reserve' };
+        }
+      }
+    }
+    if (role === 'flagship') {
+      for (const k of Object.keys(roster)) {
+        const tierKey = Number(k);
+        if (tierKey !== hullTier && roster[tierKey]?.role === 'flagship') {
+          roster[tierKey] = { ...roster[tierKey], role: 'reserve' };
+        }
+      }
+      roster[hullTier] = { ...existing, role: 'flagship' };
+      sfxEngine.playDrydockLock();
+      set({
+        armada: { ...st.armada, roster },
+        ship: { ...st.ship, hullTier },
+      });
+      get().saveGame();
+      return;
+    }
+
+    if (hullTier === st.ship.hullTier) return; // Active flagship stays Flagship unless another hull takes command
+    roster[hullTier] = { ...existing, role };
+    sfxEngine.playDrydockLock();
+    set({ armada: { ...st.armada, roster } });
+    get().saveGame();
+  },
+
+  renameArmadaShip: (hullTier, name) => {
+    const st = get();
+    const clean = name.trim().slice(0, 28);
+    if (!clean || !st.unlockedHulls.includes(hullTier)) return;
+    const prev = st.armada.roster[hullTier] ?? {
+      hullTier,
+      customName: clean,
+      role: hullTier === st.ship.hullTier ? ('flagship' as ArmadaRole) : ('reserve' as ArmadaRole),
+      paint: st.ship.paint,
+    };
+    set({
+      armada: {
+        ...st.armada,
+        roster: { ...st.armada.roster, [hullTier]: { ...prev, customName: clean } },
+      },
+      ...(hullTier === st.ship.hullTier ? { ship: { ...st.ship, name: clean } } : {}),
+    });
+    get().saveGame();
+  },
+
+  forgeCustomPart: (sel, customName) => {
+    const st = get();
+    const prev = previewSubComponentCraft(sel, customName);
+    if (!prev.valid) return false;
+    if (st.ship.hullTier < prev.reqHullTier && Math.max(...st.unlockedHulls, st.ship.hullTier) < prev.reqHullTier) return false;
+    if (st.credits < prev.creditsCost) return false;
+    for (const m of prev.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+
+    const nextInv = { ...st.inventory };
+    for (const m of prev.materials) nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    const part: OwnedShipPart = {
+      uid: uid('cpart'),
+      blueprintId: `custom_${prev.family}_t${prev.visualTier}`,
+      family: prev.family,
+      rarity: prev.rarity,
+      enhanceLevel: 0,
+      obtainedAt: Date.now(),
+      customName: prev.name,
+      customStats: prev.stats,
+      customVisualTier: prev.visualTier,
+      subComponents: { ...sel },
+    };
+
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits - prev.creditsCost,
+      inventory: nextInv,
+      ownedParts: [part, ...st.ownedParts],
+      equippedParts: { ...st.equippedParts, [part.family]: part.uid },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `CUSTOM FORGED & MOUNTED: ${prev.name}!`, color: RARITY_META[prev.rarity].color, createdAt: Date.now() },
+      ],
+    });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.forgeDone) {
+      get().completeGuidedStep('forge');
+    }
+    get().saveGame();
+    return true;
+  },
+
+  installReactorGridCell: (cellIndex, kind) => {
+    const st = get();
+    if (!isReactorGridCellUnlocked(cellIndex, st.ship.hullTier)) return false;
+    const mod = REACTOR_GRID_MODULE_MAP[kind];
+    if (!mod) return false;
+    if (st.reactorGrid.cells[cellIndex] === kind) return false;
+    if (st.credits < mod.creditsCost) return false;
+    for (const m of mod.materials) {
+      if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
+    }
+    const nextInv = { ...st.inventory };
+    for (const m of mod.materials) nextInv[m.itemId] = Math.max(0, (nextInv[m.itemId] ?? 0) - m.qty);
+    sfxEngine.playDrydockLock();
+    set({
+      credits: st.credits - mod.creditsCost,
+      inventory: nextInv,
+      reactorGrid: { cells: { ...st.reactorGrid.cells, [cellIndex]: kind } },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `REACTOR GRID: ${mod.name} Installed (Bay #${cellIndex + 1})`, color: mod.color, createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  removeReactorGridCell: (cellIndex) => {
+    const st = get();
+    if (!st.reactorGrid.cells[cellIndex]) return;
+    const nextCells = { ...st.reactorGrid.cells };
+    const removedKind = nextCells[cellIndex];
+    delete nextCells[cellIndex];
+    const mod = REACTOR_GRID_MODULE_MAP[removedKind];
+    const refundCr = mod ? Math.round(mod.creditsCost * 0.5) : 0;
+    sfxEngine.playClick();
+    set({
+      credits: st.credits + refundCr,
+      reactorGrid: { cells: nextCells },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `Decommissioned Bay #${cellIndex + 1} (+${refundCr} CR salvage)`, color: '#94a3b8', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+  },
+
+  startAutoChain: (skillId, actionId, batchCount = 10) => {
+    const st = get();
+    const steps = buildAutoChainQueue(skillId, actionId, batchCount, st.inventory, st.skills);
+    if (steps.length === 0) return false;
+    const first = steps[0];
+    set({
+      autoChainQueue: steps,
+      autopilot: { ...st.autopilot, autoAdvanceQueue: true },
+      lootPopups: [
+        ...st.lootPopups.slice(-4),
+        { id: uid('pop'), text: `AUTO-CHAIN QUEUED (${steps.length} stages): ${first.label}`, color: '#38bdf8', createdAt: Date.now() },
+      ],
+    });
+    get().startSkillAction(first.skillId, first.actionId);
+    return true;
+  },
+
+  clearAutoChainQueue: () => {
+    sfxEngine.playClick();
+    set({ autoChainQueue: [] });
+  },
+
+  toggleAutopilotRule: (key) => {
+    sfxEngine.playClick();
+    set((s) => ({ autopilot: { ...s.autopilot, [key]: !s.autopilot[key] } }));
+    get().saveGame();
+  },
+
   claimBuildTrial: (trialId) => {
     const st = get();
     if (st.story.completedTrials.includes(trialId)) return false;
@@ -2659,6 +2996,18 @@ export const useGameStore = create<GameState>((set, get) => ({
       researchPoints: 0,
       researchNodes: {},
       logisticsRoutes: [],
+      armada: createInitialArmadaState(cleanName, 1),
+      reactorGrid: { cells: { 7: 'reactor' } },
+      bossGauntlet: null,
+      clearedGauntletIds: [],
+      autoChainQueue: [],
+      autopilot: {
+        autoMatchWeakness: false,
+        autoTargetSubsystem: true,
+        autoParryAssist: false,
+        autoAdvanceQueue: true,
+      },
+      showTelemetryModal: false,
       telemetry: [],
       lootPopups: [],
       stageLootDrops: [],
@@ -2738,6 +3087,11 @@ export const useGameStore = create<GameState>((set, get) => ({
       guidedOnboarding: st.guidedOnboarding,
       story: st.story,
       economy: st.economy,
+      armada: st.armada,
+      reactorGrid: st.reactorGrid,
+      clearedGauntletIds: st.clearedGauntletIds,
+      autoChainQueue: st.autoChainQueue,
+      autopilot: st.autopilot,
       stats: { ...st.stats, lastSavedAt: Date.now() },
     });
     writeSlotRaw(st.activeSlotId, payload);
@@ -2892,6 +3246,24 @@ export const useGameStore = create<GameState>((set, get) => ({
         researchPoints: data.researchPoints ?? 0,
         researchNodes: data.researchNodes ?? {},
         logisticsRoutes: Array.isArray(data.logisticsRoutes) ? data.logisticsRoutes : [],
+        armada: data.armada
+          ? {
+              formation: data.armada.formation ?? 'spearhead',
+              roster: data.armada.roster ?? createInitialArmadaState(loadedShip.name, loadedShip.hullTier).roster,
+            }
+          : createInitialArmadaState(loadedShip.name, loadedShip.hullTier),
+        reactorGrid: data.reactorGrid?.cells ? { cells: data.reactorGrid.cells } : { cells: { 7: 'reactor' } },
+        bossGauntlet: null,
+        clearedGauntletIds: Array.isArray(data.clearedGauntletIds) ? data.clearedGauntletIds : [],
+        autoChainQueue: Array.isArray(data.autoChainQueue) ? data.autoChainQueue : [],
+        autopilot: {
+          autoMatchWeakness: false,
+          autoTargetSubsystem: true,
+          autoParryAssist: false,
+          autoAdvanceQueue: true,
+          ...(data.autopilot ?? {}),
+        },
+        showTelemetryModal: false,
         offlineReport: null,
         catchUp: null,
       });

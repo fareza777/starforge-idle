@@ -4,6 +4,7 @@ import { HULL_SPRITE_METRICS, HULL_TIERS, moduleSpriteScale, SHIP_MODULES } from
 import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ENEMY_MAP, SECTORS } from '../data/combat';
+import { BOSS_SUBSYSTEMS, computeArmadaBonuses } from '../data/phase4Systems';
 
 interface Projectile {
   x: number;
@@ -226,6 +227,8 @@ export const CombatArenaCanvas: React.FC = () => {
     let shipRecoil = 0;
     let enemyHitFlash = 0;
     let shieldDomeFlash = 0;
+    let playerMuzzleFlash = 0;
+    let enemyMuzzleFlash = 0;
     let bossCallout: { text: string; color: string; age: number; maxAge: number } | null = null;
 
     const spawnBurst = (x: number, y: number, color: string, n = 18, spd = 175) => {
@@ -331,6 +334,7 @@ export const CombatArenaCanvas: React.FC = () => {
         if (ev.kind === 'player_hit' || ev.kind === 'player_crit') {
           shipRecoil = 11;
           enemyHitFlash = 1.0;
+          playerMuzzleFlash = 1.0;
           if (ev.kind === 'player_crit') {
             screenShake = 9;
             hitStop = 0.07;
@@ -357,9 +361,32 @@ export const CombatArenaCanvas: React.FC = () => {
               });
             }
           }
+          // Live Wingman Escorts fire synchronized flanking salvos!
+          const armB = computeArmadaBonuses(st.armada, st.unlockedHulls, st.ship.hullTier);
+          if (armB.wingmanLeftTier) {
+            const wx = shipX - Math.max(66, unit * 0.17);
+            const wy = shipY + 18;
+            projs.push({
+              x: wx, y: wy - 18,
+              vx: (enemyX - wx) / 0.22, vy: (enemyY - (wy - 18)) / 0.22,
+              tx: enemyX - 10, ty: enemyY,
+              kind: 'kinetic', color: '#34d399', age: 0, maxAge: 0.22, trail: [],
+            });
+          }
+          if (armB.wingmanRightTier) {
+            const wx = shipX + Math.max(66, unit * 0.17);
+            const wy = shipY + 18;
+            projs.push({
+              x: wx, y: wy - 18,
+              vx: (enemyX - wx) / 0.22, vy: (enemyY - (wy - 18)) / 0.22,
+              tx: enemyX + 10, ty: enemyY,
+              kind: 'kinetic', color: '#34d399', age: 0, maxAge: 0.22, trail: [],
+            });
+          }
           spawnBurst(enemyX, enemyY, ev.color, ev.kind === 'player_crit' ? 24 : 14, 180);
           nums.push({ x: enemyX + (Math.random() - 0.5) * 60, y: enemyY - 14, vy: -86, age: 0, maxAge: 1.05, text: ev.value ?? '', color: ev.color, big: ev.kind === 'player_crit' });
         } else if (ev.kind === 'enemy_hit' || ev.kind === 'shield_absorb') {
+          enemyMuzzleFlash = 1.0;
           if (ev.kind === 'shield_absorb') shieldDomeFlash = 1.0;
           else screenShake = 5;
           projs.push({
@@ -486,7 +513,67 @@ export const CombatArenaCanvas: React.FC = () => {
           ctx.arc(0, 0, eSize * 0.34, 0, Math.PI * 2);
           ctx.fill();
         }
+        // Enemy directional weapon muzzle flash!
+        if (enemyMuzzleFlash > 0.04 && respawnTimer <= 0) {
+          ctx.globalAlpha = enemyMuzzleFlash;
+          const mg = ctx.createRadialGradient(0, eSize * 0.36, 1, 0, eSize * 0.36, 22 * enemyMuzzleFlash);
+          mg.addColorStop(0, '#ffffff');
+          mg.addColorStop(0.45, '#f45b69');
+          mg.addColorStop(1, 'rgba(244,91,105,0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(0, eSize * 0.36, 22 * enemyMuzzleFlash, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
+
+        // Phase 4: Boss Subsystem Target Reticles & Damage State Sparks!
+        if (st.activeCombat && respawnTimer <= 0) {
+          const eHpRatio = st.activeCombat.enemyHp / Math.max(1, st.activeCombat.enemyMaxHp);
+          if (eHpRatio < 0.5 && Math.random() < (eHpRatio < 0.25 ? 0.45 : 0.22)) {
+            parts.push({
+              x: enemyX + (Math.random() - 0.5) * eSize * 0.48,
+              y: enemyY + (Math.random() - 0.5) * eSize * 0.36,
+              vx: (Math.random() - 0.5) * 48,
+              vy: -22 - Math.random() * 34,
+              life: 0,
+              maxLife: 0.45 + Math.random() * 0.35,
+              size: eHpRatio < 0.25 ? 3.2 : 2.1,
+              color: Math.random() < 0.55 ? '#f97316' : '#fbbf24',
+            });
+          }
+          if (enemy.isBoss && st.activeCombat.subsystems) {
+            const targeted = st.activeCombat.targetSubsystem ?? 'hull';
+            for (const sub of BOSS_SUBSYSTEMS) {
+              const subSt = st.activeCombat.subsystems[sub.id];
+              if (!subSt) continue;
+              const sx = enemyX + sub.offsetX * eSize;
+              const sy = enemyY + sub.offsetY * eSize;
+              ctx.save();
+              ctx.translate(sx, sy);
+              if (subSt.destroyed) {
+                ctx.strokeStyle = 'rgba(248, 113, 113, 0.72)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+                ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+                ctx.stroke();
+              } else if (targeted === sub.id) {
+                const pulseR = 13 + Math.sin(t * 9) * 2.2;
+                ctx.strokeStyle = sub.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.fillStyle = sub.color;
+                ctx.font = '800 9px "Rajdhani", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(sub.shortName, 0, -pulseR - 4);
+              }
+              ctx.restore();
+            }
+          }
+        }
       }
 
       if (st.screenShakeUntil > Date.now()) {
@@ -643,7 +730,73 @@ export const CombatArenaCanvas: React.FC = () => {
           -1
         );
       }
+      // Player Weapon Bay Muzzle Flashes (twin directional flare bursts on fire!)
+      if (playerMuzzleFlash > 0.04) {
+        ctx.globalAlpha = playerMuzzleFlash;
+        for (const side of [-16, 16]) {
+          const mg = ctx.createRadialGradient(side, -targetHeroLen * 0.42, 1, side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash);
+          mg.addColorStop(0, '#ffffff');
+          mg.addColorStop(0.45, st.combatStyle === 'ordnance' ? '#f6c445' : '#38bdf8');
+          mg.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
+
+      // Player Flagship Damage State Sparks (< 50% HP sparks, < 25% critical smoke/flares!)
+      const playerHpRatio = st.ship.currentHp / Math.max(1, playerStats.maxHp);
+      if (playerHpRatio < 0.5 && Math.random() < (playerHpRatio < 0.25 ? 0.45 : 0.20)) {
+        parts.push({
+          x: shipX + (Math.random() - 0.5) * targetHeroLen * 0.55,
+          y: shipY + (Math.random() - 0.5) * targetHeroLen * 0.35,
+          vx: (Math.random() - 0.5) * 42,
+          vy: 28 + Math.random() * 34,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.35,
+          size: playerHpRatio < 0.25 ? 3.0 : 2.0,
+          color: Math.random() < 0.5 ? '#f43f5e' : '#fbbf24',
+        });
+      }
+
+      // Phase 4: Live Flanking Wingman Escorts (Left & Right Armada Wingmen flying live in formation!)
+      const armadaB = computeArmadaBonuses(st.armada, st.unlockedHulls, st.ship.hullTier);
+      const wingmen: Array<{ side: -1 | 1; tier: number }> = [];
+      if (armadaB.wingmanLeftTier) wingmen.push({ side: -1, tier: armadaB.wingmanLeftTier });
+      if (armadaB.wingmanRightTier) wingmen.push({ side: 1, tier: armadaB.wingmanRightTier });
+      for (const wm of wingmen) {
+        const wDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, wm.tier - 1)];
+        const wImg = wDef ? getIm(wDef.asset) : null;
+        if (!wImg) continue;
+        const wx = shipX + wm.side * Math.max(66, unit * 0.17) + Math.sin(t * 2.2 + wm.side) * 5;
+        const wy = shipY + 20 + Math.cos(t * 2.6 + wm.side) * 5;
+        const wSize = Math.max(30, targetHeroLen * 0.54);
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(shipBank * 0.85);
+        // Subtle green-cyan wingman afterburner trail
+        const wg = ctx.createLinearGradient(0, wSize * 0.3, 0, wSize * 0.3 + 14);
+        wg.addColorStop(0, '#ffffff');
+        wg.addColorStop(0.5, '#34d399');
+        wg.addColorStop(1, 'rgba(52,211,153,0)');
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.ellipse(0, wSize * 0.38, 2.2, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.drawImage(getCrispSprite(wImg, wSize), -wSize / 2, -wSize / 2, wSize, wSize);
+        if (playerMuzzleFlash > 0.1) {
+          ctx.fillStyle = `rgba(52,211,153,${(playerMuzzleFlash * 0.85).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(0, -wSize * 0.38, 6 * playerMuzzleFlash, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      playerMuzzleFlash = Math.max(0, playerMuzzleFlash - dt * 6.5);
+      enemyMuzzleFlash = Math.max(0, enemyMuzzleFlash - dt * 6.5);
 
       // 6. Projectiles, Missiles, Particles, Damage Numbers & 3D Loot Drops
       for (let i = projs.length - 1; i >= 0; i--) {

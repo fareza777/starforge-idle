@@ -1,8 +1,9 @@
 import React from 'react';
-import { Activity, Clock, TrendingUp } from 'lucide-react';
+import { Activity, BarChart3, Clock, GitBranch, TrendingUp } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { ITEMS, SKILL_MAP } from '../data/skills';
 import { ENEMY_MAP } from '../data/combat';
+import { TelemetryDashboardModal } from './TelemetryDashboardModal';
 
 function formatEta(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '—';
@@ -19,6 +20,8 @@ export const BottomTelemetryBar: React.FC = () => {
   const telemetry = useGameStore((s) => s.telemetry);
   const lootPopups = useGameStore((s) => s.lootPopups);
   const hasRareBanner = useGameStore((s) => Boolean(s.rareDropBanner));
+  const autoChainQueue = useGameStore((s) => s.autoChainQueue);
+  const setShowTelemetryModal = useGameStore((s) => s.setShowTelemetryModal);
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
 
@@ -212,8 +215,48 @@ export const BottomTelemetryBar: React.FC = () => {
               </span>
             );
           })}
+          {autoChainQueue.length > 0 && (
+            <button
+              onClick={() => setShowTelemetryModal(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 8px',
+                borderRadius: 99,
+                background: 'rgba(56,189,248,0.18)',
+                border: '1px solid rgba(56,189,248,0.48)',
+                color: '#7dd3fc',
+                fontSize: 11.5,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              <GitBranch size={12} /> Chain ({autoChainQueue.length})
+            </button>
+          )}
+          <button
+            onClick={() => setShowTelemetryModal(true)}
+            title="Open Combat & Economy Telemetry Dashboard, Boss TTK & Autopilot Rules"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '3px 9px',
+              borderRadius: 6,
+              background: 'rgba(56, 189, 248, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.42)',
+              color: '#e0f2fe',
+              fontSize: 11.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            <BarChart3 size={13} color="#38bdf8" /> Telemetry
+          </button>
         </div>
       </footer>
+      <TelemetryDashboardModal />
     </>
   );
 };

@@ -24,6 +24,7 @@ export interface StepEnv {
   shipStats: ShipComputedStats;
   researchNodes: Record<string, number>;
   burstChargeMult: number;
+  autoAdvanceQueue?: boolean;
 }
 
 function freshVein(action: SkillActionDef, masteryLevel: number, researchNodes: Record<string, number>): VeinState {
@@ -91,6 +92,46 @@ export function stepActiveSkill(d: SimDraft, ctx: SimContext, env: StepEnv): voi
   }
 
   completeAction(d, ctx, env, skill, action, mods, paid.cost);
+
+  // Phase 4: Smart Auto-Chain Queue advancement (Mine -> Refine -> Craft seamlessly, live & offline!)
+  if (env.autoAdvanceQueue && d.autoChainQueue.length > 0) {
+    const head = d.autoChainQueue[0];
+    const reachedQuota =
+      head.skillId === skill.id &&
+      head.actionId === action.id &&
+      head.itemId &&
+      (d.inventory[head.itemId] ?? 0) >= head.targetQty;
+    if (reachedQuota) {
+      const rest = d.autoChainQueue.slice(1);
+      d.autoChainQueue = rest;
+      if (rest.length > 0) {
+        const nextStep = rest[0];
+        const nextSk = SKILL_MAP[nextStep.skillId];
+        const nextAct = nextSk?.actions.find((a) => a.id === nextStep.actionId);
+        if (nextSk && nextAct && resolveRecipe(d.inventory, nextAct, 0)) {
+          const nextMods = getActionModifiers(nextSk, nextAct, d.skills[nextSk.id], env.shipStats, env.researchNodes);
+          d.activeSkillTask = {
+            skillId: nextSk.id,
+            actionId: nextAct.id,
+            elapsed: 0,
+            duration: nextMods.duration,
+            pulseUntil: nowMs + PULSE_HOLD_MS,
+            reconStage: 0,
+            recipe: 0,
+            sessionCycles: 0,
+            sessionXp: 0,
+            sessionCredits: 0,
+            sessionItems: {},
+          };
+          pushPopup(d, ctx, `AUTO-CHAIN STAGE → ${nextStep.label}`, '#38bdf8', nowMs, 4);
+          return;
+        }
+      } else {
+        pushPopup(d, ctx, `AUTO-CHAIN COMPLETE: ${head.label}!`, '#34d399', nowMs, 5);
+      }
+    }
+  }
+
   const overflow = Math.max(0, nextElapsed - duration);
   const t = d.activeSkillTask ?? task;
   d.activeSkillTask = {

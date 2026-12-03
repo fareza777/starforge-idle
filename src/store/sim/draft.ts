@@ -34,6 +34,10 @@ export const DRAFT_KEYS = [
   'logisticsRoutes',
   'levelUpEvent',
   'economy',
+  'combatStyle',
+  'autoChainQueue',
+  'bossGauntlet',
+  'clearedGauntletIds',
 ] as const;
 
 export type DraftKey = (typeof DRAFT_KEYS)[number];

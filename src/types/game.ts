@@ -278,6 +278,13 @@ export interface ShipPartBlueprint {
   lore: string;
 }
 
+export interface SubComponentSelection {
+  barrelId: string;
+  coreId: string;
+  coolingId: string;
+  frameId: string;
+}
+
 export interface OwnedShipPart {
   uid: string;
   blueprintId: string;
@@ -285,6 +292,11 @@ export interface OwnedShipPart {
   rarity: PartRarity;
   enhanceLevel: number; // +0 .. +10 forged enhancement
   obtainedAt: number;
+  /** Phase 4 Sub-Component Forging fields (optional; standard blueprints omit these). */
+  customName?: string;
+  customStats?: ShipPartStats;
+  customVisualTier?: 1 | 2 | 3;
+  subComponents?: SubComponentSelection;
 }
 
 export type ShipPaintScheme =
@@ -452,4 +464,60 @@ export interface NewCampaignConfig {
   emblem: FleetEmblemId;
   doctrine: StartingDoctrineId;
   paint: ShipPaintScheme;
+}
+
+// ==================== PHASE 4: TACTICAL COMBAT, ARMADA, REACTOR GRID & AUTOMATION ====================
+
+export type BossSubsystemId = 'hull' | 'shield_core' | 'weapon_array' | 'thrusters';
+
+export interface BossSubsystemState {
+  hp: number;
+  maxHp: number;
+  destroyed: boolean;
+}
+
+export type ArmadaRole = 'flagship' | 'wingman_left' | 'wingman_right' | 'freighter' | 'rover_carrier' | 'reserve';
+
+export type ArmadaFormationId = 'spearhead' | 'aegis_phalanx' | 'interceptor_delta' | 'logistics_convoy';
+
+export interface ArmadaShipRecord {
+  hullTier: number;
+  customName: string;
+  role: ArmadaRole;
+  paint: ShipPaintScheme;
+}
+
+export interface ArmadaState {
+  formation: ArmadaFormationId;
+  roster: Record<number, ArmadaShipRecord>; // keyed by hullTier 1..10
+}
+
+export type ReactorGridCellKind = 'reactor' | 'coolant' | 'capacitor' | 'ammo_feeder' | 'shield_relay';
+
+export interface ReactorGridState {
+  /** 5 columns × 4 rows = 20 cells, indexed 0..19 */
+  cells: Record<number, ReactorGridCellKind>;
+}
+
+export interface AutoChainStep {
+  id: string;
+  skillId: string;
+  actionId: string;
+  itemId: string;
+  targetQty: number;
+  label: string;
+}
+
+export interface AutopilotRules {
+  autoMatchWeakness: boolean;
+  autoTargetSubsystem: boolean;
+  autoParryAssist: boolean;
+  autoAdvanceQueue: boolean;
+}
+
+export interface BossGauntletState {
+  gauntletId: string;
+  waveIndex: number; // 0..4 (5 bosses back-to-back)
+  bossIds: string[];
+  startedAt: number;
 }

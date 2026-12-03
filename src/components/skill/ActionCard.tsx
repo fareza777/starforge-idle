@@ -1,4 +1,4 @@
-import { Clock, Lock, Play, Recycle, Square, TrendingUp } from 'lucide-react';
+import { Clock, GitBranch, Lock, Play, Recycle, Square, TrendingUp } from 'lucide-react';
 import { ResourceCost, SkillActionDef, SkillDef } from '../../types/game';
 import { ITEMS } from '../../data/skills';
 import { RARITY_COLORS } from '../../data/rarity';
@@ -55,6 +55,7 @@ export function ActionCard({ skill, action, rank }: ActionCardProps) {
   const isRunning = useGameStore((s) => s.activeSkillTask?.actionId === action.id);
   const startSkillAction = useGameStore((s) => s.startSkillAction);
   const stopSkillAction = useGameStore((s) => s.stopSkillAction);
+  const startAutoChain = useGameStore((s) => s.startAutoChain);
   const spendMasteryPool = useGameStore((s) => s.spendMasteryPool);
   const shipStats = useGameStore((s) => s.getShipComputedStats)();
 
@@ -196,24 +197,27 @@ export function ActionCard({ skill, action, rank }: ActionCardProps) {
         )}
       </div>
 
-      <div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         {isRunning ? (
           <button className="baked-btn baked-btn-danger" style={{ width: '100%' }} onClick={stopSkillAction}>
             <Square size={11} /> Stop
           </button>
+        ) : !unlocked ? (
+          <button className="baked-btn baked-btn-primary" style={{ width: '100%' }} disabled>
+            <Lock size={11} /> Rank {action.levelReq}
+          </button>
+        ) : !canStart && action.inputs && action.inputs.length > 0 ? (
+          <button
+            className="baked-btn baked-btn-gold"
+            style={{ width: '100%', padding: '6px 6px', fontSize: 11.5 }}
+            title="Smart Auto-Chain: automatically mines & refines missing materials then crafts 10×!"
+            onClick={() => startAutoChain(skill.id, action.id, 10)}
+          >
+            <GitBranch size={11} /> Auto-Chain
+          </button>
         ) : (
           <button className="baked-btn baked-btn-primary" style={{ width: '100%' }} disabled={!canStart} onClick={() => startSkillAction(skill.id, action.id)}>
-            {!unlocked ? (
-              <>
-                <Lock size={11} /> Rank {action.levelReq}
-              </>
-            ) : !canStart ? (
-              'No Mats'
-            ) : (
-              <>
-                <Play size={11} /> Engage
-              </>
-            )}
+            <Play size={11} /> Engage
           </button>
         )}
       </div>

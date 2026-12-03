@@ -19,13 +19,17 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
     highestSectorBossCleared: d.highestSectorBossCleared,
     enemyKillCounts: d.enemyKillCounts,
     ownedParts: d.ownedParts,
-    combatStyle: st.combatStyle,
+    combatStyle: d.combatStyle,
     combatStance: st.combatStance,
     directives: st.directives,
     starNodes: st.starNodes,
     selectedSectorId: st.selectedSectorId,
     equippedParts: st.equippedParts,
     ascensionPerks: st.ascensionPerks,
+    unlockedHulls: st.unlockedHulls,
+    armada: st.armada,
+    reactorGrid: st.reactorGrid,
+    story: st.story,
   });
   const env: StepEnv = {
     dtSec,
@@ -33,6 +37,7 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
     shipStats,
     researchNodes: st.researchNodes,
     burstChargeMult: 1 + (st.ascensionPerks?.asc_overdrive_charge ?? 0) * 0.25,
+    autoAdvanceQueue: st.autopilot?.autoAdvanceQueue ?? true,
   };
 
   stepAnomalies(d, nowMs);

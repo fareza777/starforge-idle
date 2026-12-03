@@ -14,6 +14,10 @@ import {
   Bookmark,
   ExternalLink,
   Zap,
+  Users,
+  Grid,
+  Crosshair,
+  Sliders,
 } from 'lucide-react';
 import { useGameStore, getModuleCost, getPartEnhanceCost } from '../store/useGameStore';
 import { HULL_TIERS, moduleVisualTier, SHIP_MODULES } from '../data/shipEvolution';
@@ -30,9 +34,15 @@ import {
 import { ShipModuleFamily } from '../types/game';
 import { Hangar3DViewer } from '../components/Hangar3DViewer';
 import { StatDeltaPreview } from '../components/hangar/StatDeltaPreview';
+import {
+  ArmadaHangarPanel,
+  FiringRangePanel,
+  InternalReactorGridPanel,
+  SubComponentForgePanel,
+} from '../components/hangar/Phase4EngineeringTabs';
 import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
 
-type BuilderTab = 'armory' | 'forge' | 'hulls' | 'tuning';
+type BuilderTab = 'armory' | 'forge' | 'custom_forge' | 'reactor_grid' | 'armada' | 'firing_range' | 'hulls' | 'tuning';
 
 /**
  * OVERHAULED TRUE RPG 3D SPACESHIP BUILDER & FORGE:
@@ -203,13 +213,17 @@ export const ShipyardView: React.FC = () => {
 
       {/* ==================== RIGHT: 4-TAB RPG SHIP BUILDER, FORGE, HULLS & TUNING ==================== */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, minHeight: 0, overflow: 'hidden' }}>
-        {/* Builder Mode Tabs */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, flexShrink: 0 }}>
+        {/* Builder Mode Tabs (Responsive Wrap for all 8 Deep Ship Engineering Bays) */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, flexShrink: 0 }}>
           {(
             [
               ['armory', `Equip (${Object.keys(equippedParts).length}/14)`, Layers],
-              ['forge', `Craft Parts (${discoveredBlueprints.length}/56)`, Hammer],
-              ['hulls', `Hulls & Paint (${unlockedHulls.length}/10)`, Palette],
+              ['forge', `Blueprints (${discoveredBlueprints.length}/56)`, Hammer],
+              ['custom_forge', 'Custom Forge', Sliders],
+              ['reactor_grid', 'Reactor Grid', Grid],
+              ['armada', `Armada (${unlockedHulls.length})`, Users],
+              ['firing_range', 'Firing Range', Crosshair],
+              ['hulls', `Hulls (${unlockedHulls.length}/10)`, Palette],
               ['tuning', 'Core Tuning', Wrench],
             ] as const
           ).map(([id, lbl, IconComp]) => (
@@ -226,12 +240,13 @@ export const ShipyardView: React.FC = () => {
               }
               onClick={() => setTab(id)}
               style={{
+                flex: '1 1 118px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
-                padding: '8px 6px',
-                fontSize: 12.5,
+                gap: 5,
+                padding: '7px 6px',
+                fontSize: 12,
                 fontWeight: 800,
                 cursor: 'pointer',
                 clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
@@ -240,7 +255,7 @@ export const ShipyardView: React.FC = () => {
                 color: tab === id ? '#ffffff' : '#cbd5e1',
               }}
             >
-              <IconComp size={14} color={tab === id ? '#38bdf8' : '#94a3b8'} />
+              <IconComp size={13} color={tab === id ? '#38bdf8' : '#94a3b8'} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lbl}</span>
             </button>
           ))}
@@ -287,11 +302,15 @@ export const ShipyardView: React.FC = () => {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                             <span style={{ fontSize: 12.5, fontWeight: 800, color: eqPart ? rm!.color : '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {bp ? `${bp.name}${eqPart!.enhanceLevel > 0 ? ` +${eqPart!.enhanceLevel}` : ''}` : `Empty ${mod.name.split(' ')[0]} Slot`}
+                              {eqPart
+                                ? `${eqPart.customName ?? bp?.name ?? 'Custom Part'}${eqPart.enhanceLevel > 0 ? ` +${eqPart.enhanceLevel}` : ''}`
+                                : `Empty ${mod.name.split(' ')[0]} Slot`}
                             </span>
                           </div>
                           <div style={{ fontSize: 11.5, color: eqPart ? '#e2e8f0' : '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {bp ? formatPartStatsShort(bp.stats, eqPart!.enhanceLevel).join(' • ') : 'Craft or loot a part to mount'}
+                            {eqPart && (eqPart.customStats ?? bp?.stats)
+                              ? formatPartStatsShort((eqPart.customStats ?? bp!.stats), eqPart.enhanceLevel).join(' • ')
+                              : 'Craft or loot a part to mount'}
                           </div>
                         </div>
                         {eqPart && (
@@ -329,7 +348,10 @@ export const ShipyardView: React.FC = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     {filteredArmoryParts.map((part) => {
                       const bp = PART_BLUEPRINT_MAP[part.blueprintId];
-                      if (!bp) return null;
+                      const pName = part.customName ?? bp?.name;
+                      const pStats = part.customStats ?? bp?.stats;
+                      const pVisTier = part.customVisualTier ?? bp?.visualTier ?? 1;
+                      if (!pName || !pStats) return null;
                       const rm = RARITY_META[part.rarity];
                       const isEquipped = equippedParts[part.family] === part.uid;
                       const enhCost = getPartEnhanceCost(part);
@@ -352,23 +374,23 @@ export const ShipyardView: React.FC = () => {
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div className="part-thumb" style={{ borderColor: rm.border, boxShadow: `inset 0 0 14px ${rm.color}44` }}>
-                              <img src={`assets/baked/ship/mod_${part.family}_${bp.visualTier}.webp`} alt={bp.name} />
+                              <img src={`assets/baked/ship/mod_${part.family}_${pVisTier}.webp`} alt={pName} />
                             </div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                                 <span style={{ fontSize: 10.5, fontWeight: 800, color: rm.color, letterSpacing: '0.06em' }}>
-                                  {rm.label} • MK-{bp.visualTier}
+                                  {rm.label} • MK-{pVisTier}{part.subComponents ? ' • CUSTOM' : ''}
                                 </span>
                                 {isEquipped && <span style={{ fontSize: 10.5, fontWeight: 800, color: '#4ade80' }}>MOUNTED</span>}
                               </div>
                               <div className="font-display" style={{ fontSize: 14, fontWeight: 800, color: '#ffffff' }}>
-                                {bp.name} {part.enhanceLevel > 0 && <span style={{ color: '#f6c445' }}>+{part.enhanceLevel}</span>}
+                                {pName} {part.enhanceLevel > 0 && <span style={{ color: '#f6c445' }}>+{part.enhanceLevel}</span>}
                               </div>
                             </div>
                           </div>
 
                           <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>
-                            {formatPartStatsShort(bp.stats, part.enhanceLevel).join(' • ')}
+                            {formatPartStatsShort(pStats, part.enhanceLevel).join(' • ')}
                           </div>
                           {!isEquipped && hoverPartUid === part.uid && <StatDeltaPreview part={part} />}
 
@@ -423,6 +445,14 @@ export const ShipyardView: React.FC = () => {
               </div>
             </>
           )}
+
+          {/* ---------- PHASE 4 DEEP SHIP ENGINEERING TABS ---------- */}
+          {tab === 'custom_forge' && (
+            <SubComponentForgePanel onPulse3D={pulse3D} onJumpToFarm={jumpToFarm} />
+          )}
+          {tab === 'reactor_grid' && <InternalReactorGridPanel />}
+          {tab === 'armada' && <ArmadaHangarPanel onPulse3D={pulse3D} />}
+          {tab === 'firing_range' && <FiringRangePanel />}
 
           {/* ---------- TAB 2: BLUEPRINT FORGE (CRAFT 56 RARITY 3D SHIP PARTS!) ---------- */}
           {tab === 'forge' && (

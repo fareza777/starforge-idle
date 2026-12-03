@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Swords,
   Shield,
@@ -14,6 +14,8 @@ import {
   AlertTriangle,
   Sparkles,
   Check,
+  Cpu,
+  Flame,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { ENEMY_MAP, SECTORS, getEffectiveWeakness } from '../data/combat';
@@ -24,7 +26,8 @@ import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
 import { RadioCharacterEmblem } from '../components/StoryRadioModal';
 import { RADIO_CHARACTERS } from '../data/storyPhase2';
-import { CombatStance, CombatStyle } from '../types/game';
+import { BOSS_GAUNTLETS, BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEMS } from '../data/phase4Systems';
+import { BossSubsystemId, CombatStance, CombatStyle } from '../types/game';
 
 const REPAIR_IDS = [
   'emergency_sealant',
@@ -51,9 +54,16 @@ const STANCE_META: Record<CombatStance, { label: string; tip: string }> = {
 };
 
 export const CombatView: React.FC = () => {
+  const [rosterTab, setRosterTab] = useState<'sectors' | 'gauntlet'>('sectors');
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);
   const selectSector = useGameStore((s) => s.selectSector);
   const activeCombat = useGameStore((s) => s.activeCombat);
+  const bossGauntlet = useGameStore((s) => s.bossGauntlet);
+  const clearedGauntletIds = useGameStore((s) => s.clearedGauntletIds);
+  const autopilot = useGameStore((s) => s.autopilot);
+  const setBossTargetSubsystem = useGameStore((s) => s.setBossTargetSubsystem);
+  const startBossGauntlet = useGameStore((s) => s.startBossGauntlet);
+  const toggleAutopilotRule = useGameStore((s) => s.toggleAutopilotRule);
   const ship = useGameStore((s) => s.ship);
   const inventory = useGameStore((s) => s.inventory);
   const enemyKillCounts = useGameStore((s) => s.enemyKillCounts);
@@ -351,8 +361,74 @@ export const CombatView: React.FC = () => {
 
       {/* ==================== MIDDLE: LEFT SECTOR ROSTER + CENTER ARENA + RIGHT TACTICAL CONSOLE ==================== */}
       <div className="combat-mid-grid">
-        {/* Left Panel: Unlocked Sectors & Progressive Hostile Roster */}
+        {/* Left Panel: Unlocked Sectors & Progressive Hostile Roster / Boss Gauntlet */}
         <div className="baked-panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className={`combat-toggle-btn ${rosterTab === 'sectors' ? 'active-cyan' : ''}`}
+              style={{ flex: 1, padding: '5px 6px', fontSize: 11.5 }}
+              onClick={() => setRosterTab('sectors')}
+            >
+              Sectors ({maxUnlockedSectorId}/25)
+            </button>
+            <button
+              className={`combat-toggle-btn ${rosterTab === 'gauntlet' ? 'active-gold' : ''}`}
+              style={{ flex: 1, padding: '5px 6px', fontSize: 11.5 }}
+              onClick={() => setRosterTab('gauntlet')}
+            >
+              <Flame size={12} /> Gauntlet ({clearedGauntletIds.length}/5)
+            </button>
+          </div>
+
+          {rosterTab === 'gauntlet' ? (
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingRight: 2 }}>
+              <div className="melvor-well" style={{ padding: '7px 9px', fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.45 }}>
+                Chain <strong>5 Sector Bosses back-to-back</strong> without docking. Carry Parry Chains across waves for Region Commendations &amp; Blueprints!
+              </div>
+              {BOSS_GAUNTLETS.map((g) => {
+                const unlocked = highestSectorBossCleared >= g.minSectorCleared;
+                const cleared = clearedGauntletIds.includes(g.id);
+                const isRunning = bossGauntlet?.gauntletId === g.id;
+                return (
+                  <div
+                    key={g.id}
+                    className="melvor-well"
+                    style={{
+                      padding: '8px 10px',
+                      borderColor: isRunning ? g.accent : unlocked ? `${g.accent}55` : 'rgba(148,163,184,0.18)',
+                      opacity: unlocked ? 1 : 0.58,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong className="font-display" style={{ fontSize: 13.5, color: g.accent }}>{g.name}</strong>
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: cleared ? '#4ade80' : '#f6c445' }}>
+                        {cleared ? 'CLEARED ✓' : `REQ S${String(g.minSectorCleared).padStart(2, '0')} BOSS`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.38 }}>{g.subtitle}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#94a3b8' }}>
+                      <span style={{ color: '#f6c445', fontWeight: 700 }}>
+                        +{(cleared ? g.repeatCredits : g.firstClearCredits).toLocaleString()} CR
+                      </span>
+                      <span>5-Boss Rush</span>
+                    </div>
+                    <button
+                      className={`baked-btn ${unlocked ? 'baked-btn-gold' : ''}`}
+                      style={{ width: '100%', padding: '5px 8px', fontSize: 11.5 }}
+                      disabled={!unlocked}
+                      onClick={() => startBossGauntlet(g.id)}
+                    >
+                      {isRunning ? `Wave ${(bossGauntlet?.waveIndex ?? 0) + 1}/5 Active` : unlocked ? 'Launch 5-Boss Gauntlet' : `Clear Sector ${g.minSectorCleared} Boss`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+          <>
           <div className="combat-section-label">
             <span>GALACTIC SECTORS ({maxUnlockedSectorId}/25)</span>
             <span style={{ color: '#f6c445', fontWeight: 800 }}>Bosses {highestSectorBossCleared}/25</span>
@@ -524,6 +600,8 @@ export const CombatView: React.FC = () => {
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
 
         {/* Center: Unboxed Kinetic 60FPS Space Battle Arena + Clamped Tactical Alert Overlays */}
@@ -544,6 +622,117 @@ export const CombatView: React.FC = () => {
               pointerEvents: 'none',
             }}
           >
+            {/* Phase 4: Active Boss Gauntlet Wave Banner & Perfect Parry Chain Pill */}
+            {(bossGauntlet || (activeCombat && (activeCombat.parryChain ?? 0) > 0)) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {bossGauntlet && (
+                  <div
+                    className="font-display"
+                    style={{
+                      padding: '4px 12px',
+                      borderRadius: 99,
+                      background: 'rgba(18, 12, 32, 0.94)',
+                      border: `1.5px solid ${BOSS_GAUNTLET_MAP[bossGauntlet.gauntletId]?.accent ?? '#f6c445'}`,
+                      color: '#f8fafc',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    <Flame size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} color="#f6c445" />
+                    {BOSS_GAUNTLET_MAP[bossGauntlet.gauntletId]?.name.toUpperCase()} • WAVE {bossGauntlet.waveIndex + 1}/{bossGauntlet.bossIds.length}
+                  </div>
+                )}
+                {activeCombat && (activeCombat.parryChain ?? 0) > 0 && (
+                  <div
+                    className="font-display"
+                    style={{
+                      padding: '4px 11px',
+                      borderRadius: 99,
+                      background: 'rgba(8, 28, 48, 0.94)',
+                      border: '1.5px solid #38bdf8',
+                      color: '#7dd3fc',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    ✦ PARRY CHAIN ×{activeCombat.parryChain} (+{(activeCombat.parryChain ?? 0) * 12}% COUNTER ATK)
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Phase 4: Boss Subsystem Targeting Bar (Shield Core / Weapon Array / Thrusters / Hull) */}
+            {activeCombat && activeEnemy?.isBoss && activeCombat.subsystems && activeCombat.respawnTimer <= 0 && (
+              <div
+                style={{
+                  pointerEvents: 'auto',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '5px 8px',
+                  borderRadius: 8,
+                  background: 'rgba(6, 12, 24, 0.90)',
+                  border: '1px solid rgba(56, 189, 248, 0.34)',
+                  boxShadow: '0 6px 18px rgba(0,0,0,0.55)',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                }}
+              >
+                <span className="font-display" style={{ fontSize: 10.5, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.06em', marginRight: 2 }}>
+                  TARGET:
+                </span>
+                {BOSS_SUBSYSTEMS.map((sub) => {
+                  const sState = activeCombat.subsystems![sub.id];
+                  const pct = sState ? Math.round((sState.hp / Math.max(1, sState.maxHp)) * 100) : 0;
+                  const isSel = (activeCombat.targetSubsystem ?? 'shield_core') === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      onClick={() => setBossTargetSubsystem(sub.id as BossSubsystemId)}
+                      title={sState.destroyed ? sub.effectBroken : sub.effectActive}
+                      style={{
+                        padding: '3px 8px',
+                        borderRadius: 5,
+                        cursor: 'pointer',
+                        background: sState.destroyed
+                          ? 'rgba(244, 63, 94, 0.14)'
+                          : isSel
+                          ? `${sub.color}28`
+                          : 'rgba(12, 22, 38, 0.82)',
+                        border: `1px solid ${sState.destroyed ? 'rgba(244,63,94,0.45)' : isSel ? sub.color : 'rgba(148,163,184,0.25)'}`,
+                        color: sState.destroyed ? '#fda4af' : isSel ? '#ffffff' : '#cbd5e1',
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <span style={{ color: sState.destroyed ? '#f43f5e' : sub.color }}>{sub.shortName}</span>
+                      <span>{sState.destroyed ? 'BROKEN' : `${pct}%`}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => setBossTargetSubsystem('hull')}
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: 5,
+                    cursor: 'pointer',
+                    background: activeCombat.targetSubsystem === 'hull' ? 'rgba(246,196,69,0.22)' : 'rgba(12, 22, 38, 0.82)',
+                    border: `1px solid ${activeCombat.targetSubsystem === 'hull' ? '#f6c445' : 'rgba(148,163,184,0.25)'}`,
+                    color: activeCombat.targetSubsystem === 'hull' ? '#fde047' : '#cbd5e1',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                  }}
+                >
+                  HULL
+                </button>
+              </div>
+            )}
+
             {/* Live Ace Rival / Sector Boss Mid-Battle Radio Comms Strip */}
             {activeCombat && activeEnemy && (activeEnemy.isRival || activeEnemy.isBoss) && activeCombat.respawnTimer <= 0 && !parryWindow && (
               <div
@@ -853,6 +1042,68 @@ export const CombatView: React.FC = () => {
                       {title}
                     </span>
                     <span style={{ fontSize: 10.5, color: on ? '#6ee7b7' : '#64748b' }}>{effect}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Phase 4: Tactical Autopilot Rules */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div className="combat-section-label">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Cpu size={12} color="#34d399" /> TACTICAL AUTOPILOT
+              </span>
+              <span style={{ fontSize: 10, color: '#34d399' }}>ACTIVE AI</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {(
+                [
+                  ['autoMatchWeakness', 'Auto-Match Weakness', 'Switches Style'],
+                  ['autoTargetSubsystem', 'Auto-Cycle Subsystems', 'Boss Focus'],
+                  ['autoParryAssist', 'Auto-Parry Assist', '50% Overdrive'],
+                ] as const
+              ).map(([key, title, tag]) => {
+                const on = Boolean(autopilot[key]);
+                return (
+                  <button
+                    key={key}
+                    onClick={() => toggleAutopilotRule(key)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '4px 8px',
+                      borderRadius: 5,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      background: on ? 'rgba(52, 211, 153, 0.14)' : 'rgba(10, 17, 32, 0.72)',
+                      border: `1px solid ${on ? 'rgba(52, 211, 153, 0.48)' : 'rgba(148, 163, 184, 0.16)'}`,
+                      color: on ? '#ecfdf5' : '#9fb4d1',
+                      fontSize: 11,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <span
+                        style={{
+                          width: 13,
+                          height: 13,
+                          borderRadius: 3,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: on ? '#34d399' : 'rgba(30, 41, 59, 0.9)',
+                          border: `1px solid ${on ? '#6ee7b7' : 'rgba(148,163,184,0.35)'}`,
+                          color: '#041221',
+                        }}
+                      >
+                        {on && <Check size={9} strokeWidth={3} />}
+                      </span>
+                      {title}
+                    </span>
+                    <span style={{ fontSize: 10, color: on ? '#6ee7b7' : '#64748b' }}>{tag}</span>
                   </button>
                 );
               })}
