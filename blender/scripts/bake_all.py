@@ -13,6 +13,7 @@ from bake_props import bake_all_props
 from bake_icons import bake_all_icons
 from bake_skill_icons import bake_all_skill_icons
 import bake_megastructures
+import bake_vfx
 
 if __name__ == "__main__":
     bake_all_gui()
@@ -21,7 +22,8 @@ if __name__ == "__main__":
     bake_all_props()  # 12 skill-action props
     bake_all_icons()  # nav + item icons
     bake_all_skill_icons()  # 50 unique skill icons
-    sys.argv = [sys.argv[0]]  # megastructure CLI: no filter -> bake all
+    sys.argv = [sys.argv[0]]  # megastructure / VFX CLIs: no filter -> bake all
     bake_megastructures.main()
+    bake_vfx.main()  # battle & skill VFX flipbooks (fireballs, smoke, flare, shockwave, debris)
     # Portraits run standalone: blender --background --python bake_portraits.py
     print("=== ALL BLENDER ASSETS BAKED ===")

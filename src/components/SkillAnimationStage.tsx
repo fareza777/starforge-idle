@@ -5,17 +5,13 @@ import { getCrispShipComposite, getCrispSprite } from './spriteCache';
 import { SHIP_PAINT_SCHEMES } from '../data/shipParts';
 import { ITEMS, SKILL_MAP } from '../data/skills';
 import { ENEMY_MAP } from '../data/combat';
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  color: string;
-}
+import { CameraRig } from './vfx/camera';
+import { ParticleSystem } from './vfx/particles';
+import { drawParticles } from './vfx/render';
+import { fx } from './vfx/effects';
+import { drawBeam, drawGlow, drawPlume, rgbOf } from './vfx/glow';
+import { preloadSheets } from './vfx/atlas';
+import { completionBurst, cuttingContact, naniteStream, siphonStream, weldShower, type StageMode } from './skill/stageFx';
 
 interface FloatingDrop {
   id: string;
@@ -28,16 +24,6 @@ interface FloatingDrop {
   maxAge: number;
   label: string;
   color: string;
-}
-
-interface ShockRing {
-  x: number;
-  y: number;
-  r: number;
-  maxR: number;
-  color: string;
-  age: number;
-  maxAge: number;
 }
 
 interface Projectile {
@@ -54,21 +40,7 @@ interface Projectile {
   curve: number;
 }
 
-type SceneMode =
-  | 'bounty_hunt'
-  | 'gunnery_kinetic'
-  | 'gunnery_energy'
-  | 'gunnery_missile'
-  | 'drone_swarm'
-  | 'mining_extraction'
-  | 'gas_siphon'
-  | 'salvage_excavate'
-  | 'orbital_foundry'
-  | 'shield_reactor'
-  | 'nanite_bio'
-  | 'radar_science'
-  | 'warp_convoy'
-  | 'evasive_slalom';
+type SceneMode = StageMode;
 
 interface SceneConfig {
   mode: SceneMode;
@@ -224,6 +196,20 @@ function getTintedProp(img: HTMLImageElement, color: string, strength: number): 
   tintCache[key] = c;
   return c;
 }
+/** HSL saturation of a #rrggbb colour, 0..1. */
+function saturation(hex: string): number {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  if (Number.isNaN(n)) return 0;
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const l = (mx + mn) / 2;
+  if (mx === mn) return 0;
+  return l > 0.5 ? (mx - mn) / (2 - mx - mn) : (mx - mn) / (mx + mn);
+}
+
 function loadImg(src: string): HTMLImageElement | null {
   if (!src) return null;
   if (!imgCache[src]) {
@@ -269,9 +255,10 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     let rafId = 0;
     let last = performance.now();
 
-    const particles: Particle[] = [];
+    preloadSheets();
+    const vfx = new ParticleSystem(260);
+    const cam = new CameraRig({ maxOffset: 6, maxRoll: 0.008 });
     const drops: FloatingDrop[] = [];
-    const rings: ShockRing[] = [];
     const projectiles: Projectile[] = [];
     const trailPts: Array<{ x: number; y: number }> = [];
     const slalomRocks = [
@@ -291,23 +278,23 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     let nextDriftSec = 9 + Math.random() * 5;
     let driftSeq = 1;
 
+    // Hot additive spark spray + a soft flash (replaces the old flat circle confetti)
     const burst = (x: number, y: number, color: string, n = 18, speed = 155) => {
-      const budget = Math.max(0, 90 - particles.length);
-      const count = Math.min(n, budget);
+      const count = Math.max(1, Math.round(n * 0.6));
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const s = speed * (0.3 + Math.random() * 0.85);
-        particles.push({
-          x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
-          life: 0, maxLife: 0.42 + Math.random() * 0.42, size: 2.2 + Math.random() * 3.0, color,
-        });
+        const v = speed * (0.5 + Math.random() * 1.1);
+        vfx.spawn({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + Math.random() * 0.3, size: 1.8, drag: 4.5, color });
       }
+      if (n >= 6) vfx.spawn({ kind: 'glow', x, y, life: 0.25, size: 10 + n * 1.2, color, alpha: 0.75 });
     };
 
     let cssW = 1;
     let cssH = 1;
+    let curDpr = 1;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      curDpr = dpr;
       const rect = canvas.getBoundingClientRect();
       cssW = Math.max(1, rect.width);
       cssH = Math.max(1, rect.height);
@@ -327,9 +314,11 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
     resizeObserver?.observe(canvas);
 
     const render = (now: number) => {
+      let saved = false;
       try {
-        const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+        const realDt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
         last = now;
+        const dt = realDt * cam.step(realDt);
         const t = now * 0.001;
 
         const st = useGameStore.getState();
@@ -355,9 +344,16 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
 
         const w = Math.max(20, cssW);
         const h = Math.max(20, cssH);
+        ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
         ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        saved = true;
+        cam.apply(ctx, w, h);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
+        // Effect scale: 1 at a ~380px stage
+        const fsS = Math.max(0.75, Math.min(1.3, Math.min(w, h * 1.6) / 380));
+        let contactGlow: { x: number; y: number; color: string } | null = null;
 
         // Soft ambient spotlight halo (unboxed, floating over painted space backdrop)
         const haloX = cfg.mode === 'shield_reactor' ? w * 0.34 : w * 0.68;
@@ -366,7 +362,9 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       halo.addColorStop(0, `${accent}30`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(-20, -20, w + 40, h + 40);
+      // dust, gas and smoke that should sit behind ships and props
+      drawParticles(ctx, vfx, 'back');
 
       const prog = isRunning && st.activeSkillTask ? Math.min(1, st.activeSkillTask.elapsed / Math.max(0.1, st.activeSkillTask.duration)) : 0;
 
@@ -390,10 +388,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
           targetShake = cfg.mode === 'bounty_hunt' ? 16 : 10;
           shipSurge = -8;
           impactFlash = 1.0;
-          const bx = cfg.mode === 'shield_reactor' || cfg.mode === 'evasive_slalom' ? shipBaseX : targetBaseX;
-          const by = cfg.mode === 'shield_reactor' || cfg.mode === 'evasive_slalom' ? shipBaseY : targetBaseY;
-          burst(bx, by, ev.color, cfg.mode === 'bounty_hunt' ? 34 : 22, cfg.mode === 'bounty_hunt' ? 210 : 165);
-          rings.push({ x: bx, y: by, r: 20, maxR: 118, color: ev.color, age: 0, maxAge: 0.55 });
+          completionBurst(vfx, cam, cfg.mode, { x: targetBaseX, y: targetBaseY }, { x: shipBaseX, y: shipBaseY }, ev.color, fsS);
           if (cfg.mode === 'bounty_hunt') {
             bountyWarpIn = 0.55;
           }
@@ -635,25 +630,12 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             });
           }
         } else if (cfg.mode === 'gunnery_energy') {
-          const bw = 4.5 + Math.sin(t * 32) * 1.8 + prog * 2.8;
-          for (const oy of [-9, 9]) {
-            ctx.strokeStyle = accent;
-            ctx.lineWidth = bw + 8;
-            ctx.globalAlpha = 0.32;
-            ctx.beginPath();
-            ctx.moveTo(noseX, noseY + oy);
-            ctx.lineTo(targetBaseX - 12, targetBaseY + oy * 0.3);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = bw * 0.5;
-            ctx.globalAlpha = 0.96;
-            ctx.beginPath();
-            ctx.moveTo(noseX, noseY + oy);
-            ctx.lineTo(targetBaseX - 12, targetBaseY + oy * 0.3);
-            ctx.stroke();
+          const bw = (3.2 + prog * 1.6) * fsS;
+          const hit = { x: targetBaseX - 12, y: targetBaseY };
+          for (const [oy, ph] of [[-9, 0], [9, 2.1]] as const) {
+            drawBeam(ctx, noseX, noseY + oy, hit.x, hit.y + oy * 0.3, { color: accent, width: bw, t, phase: ph });
           }
-          if (Math.random() < 0.55) burst(targetBaseX - 14, targetBaseY + (Math.random() - 0.5) * 20, accent, 2, 120);
+          cuttingContact(vfx, hit, { x: noseX, y: noseY }, accent, '#64748b', dt, fsS, false);
         } else if (cfg.mode === 'gunnery_missile') {
           if (fireAccum >= 0.42) {
             fireAccum = 0;
@@ -673,47 +655,18 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             });
           }
         } else if (cfg.mode === 'mining_extraction') {
-          // Twin industrial mining lasers + tractor ore fragments flowing back to ship!
-          const bw = 3.6 + Math.sin(t * 24) * 1.4 + prog * 2.2;
-          const beamCol = veinRich ? '#f6c445' : tierColor;
-          const segs = 18;
-          const beamPath = (oy: number, phase: number) => {
-            ctx.beginPath();
-            for (let k = 0; k <= segs; k++) {
-              const f = k / segs;
-              const x = noseX + (targetBaseX - 18 - noseX) * f;
-              const yLine = noseY + oy + (targetBaseY + oy * 0.5 - (noseY + oy)) * f;
-              // wobble is pinned at both ends and strongest mid-beam
-              const wob = Math.sin(f * Math.PI) * (Math.sin(t * 31 + f * 14 + phase) * 2.4 + Math.sin(t * 13 + f * 6) * 1.6);
-              if (k === 0) ctx.moveTo(x, yLine + wob);
-              else ctx.lineTo(x, yLine + wob);
-            }
-          };
+          // Twin industrial mining lasers biting into the rock: molten cut, spark spray, rock dust
+          // Grey-ish ore tiers would give a colourless beam: fall back to the skill accent
+          const beamCol = veinRich ? '#f6c445' : saturation(tierColor) < 0.3 ? accent : tierColor;
+          const bw = (2.8 + prog * 1.4) * fsS;
+          const ix = targetBaseX - 18;
           if (!veinDepleted) {
             for (const [oy, phase] of [[-7, 0], [7, 1.7]] as const) {
-              ctx.strokeStyle = beamCol;
-              ctx.lineWidth = bw + 7;
-              ctx.globalAlpha = 0.28;
-              beamPath(oy, phase);
-              ctx.stroke();
-              ctx.strokeStyle = '#fff6d6';
-              ctx.lineWidth = bw * 0.5;
-              ctx.globalAlpha = 0.95;
-              beamPath(oy, phase);
-              ctx.stroke();
+              drawBeam(ctx, noseX, noseY + oy, ix, targetBaseY + oy * 0.5, { color: beamCol, width: bw, t, wobble: 2.2, phase });
             }
-            ctx.globalAlpha = 1;
-            // hot impact bloom where the beams bite into the rock
-            const ix = targetBaseX - 18;
-            const bloom = ctx.createRadialGradient(ix, targetBaseY, 1, ix, targetBaseY, 26 + Math.sin(t * 40) * 4);
-            bloom.addColorStop(0, 'rgba(255,255,255,0.95)');
-            bloom.addColorStop(0.35, `${beamCol}cc`);
-            bloom.addColorStop(1, `${beamCol}00`);
-            ctx.fillStyle = bloom;
-            ctx.beginPath();
-            ctx.arc(ix, targetBaseY, 30, 0, Math.PI * 2);
-            ctx.fill();
-            if (Math.random() < 0.8) burst(ix, targetBaseY + (Math.random() - 0.5) * 24, beamCol, veinRich ? 4 : 3, 150);
+            // molten cut glow is drawn AFTER the rock (see contactGlow) so the prop never hides it
+            contactGlow = { x: ix, y: targetBaseY, color: beamCol };
+            cuttingContact(vfx, { x: ix, y: targetBaseY }, { x: noseX, y: noseY }, beamCol, '#7c7163', dt, fsS, veinRich);
           }
           if (veinDepleted) {
             // Active orbital deposit re-scan sweep so mining NEVER looks frozen during vein respawn!
@@ -758,10 +711,10 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             });
           }
         } else if (cfg.mode === 'gas_siphon') {
-          // Luminous wide magnetic vortex funnel pulling plasma/gas clouds into ship intakes!
+          // Magnetic intake cone (faint) + volumetric gas streaming and compressing into the intake
           const grad = ctx.createLinearGradient(targetBaseX, targetBaseY, noseX, noseY);
-          grad.addColorStop(0, `${accent}55`);
-          grad.addColorStop(1, `${accent}10`);
+          grad.addColorStop(0, `${accent}26`);
+          grad.addColorStop(1, `${accent}08`);
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.moveTo(targetBaseX - 10, targetBaseY - 34);
@@ -770,34 +723,18 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
           ctx.lineTo(targetBaseX - 10, targetBaseY + 34);
           ctx.closePath();
           ctx.fill();
-
-          for (let i = 0; i < 16; i++) {
-            const frac = (t * 1.45 + i / 16) % 1;
-            const bx = targetBaseX - (targetBaseX - noseX) * frac;
-            const by = targetBaseY + (noseY - targetBaseY) * frac + Math.sin(frac * Math.PI * 5 + t * 9 + i) * (24 * (1 - frac));
-            ctx.fillStyle = i % 3 === 0 ? '#ffffff' : accent;
-            ctx.globalAlpha = 0.88 * Math.sin(frac * Math.PI);
-            ctx.beginPath();
-            ctx.arc(bx, by, 2.8 + (1 - frac) * 3.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          siphonStream(vfx, { x: targetBaseX - 26, y: targetBaseY }, { x: noseX + 6, y: noseY }, accent, dt, fsS, t);
+          drawGlow(ctx, noseX + 4, noseY, 16 * fsS, accent, 0.7 + 0.2 * Math.sin(t * 9));
         } else if (cfg.mode === 'salvage_excavate') {
-          // Dual cyan tractor tether beams + intermittent amber cutting torch + salvaged cargo pods floating back!
-          for (const oy of [-16, 16]) {
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2.2;
-            ctx.globalAlpha = 0.55;
-            ctx.setLineDash([6, 6]);
-            ctx.lineDashOffset = t * 40;
-            ctx.beginPath();
-            ctx.moveTo(noseX, noseY + oy * 0.4);
-            ctx.lineTo(targetBaseX - 14, targetBaseY + oy);
-            ctx.stroke();
+          // Twin shimmering tractor tethers + an amber cutting torch working the hull
+          for (const [oy, ph] of [[-16, 0], [16, 1.3]] as const) {
+            drawBeam(ctx, noseX, noseY + oy * 0.4, targetBaseX - 14, targetBaseY + oy, { color: '#38bdf8', width: 1.6 * fsS, t, intensity: 0.4, wobble: 3, phase: ph });
           }
-          ctx.setLineDash([]);
+          const torch = { x: targetBaseX - 8 + Math.sin(t * 1.3) * 10 * fsS, y: targetBaseY + Math.sin(t * 0.9) * 18 * fsS };
+          drawGlow(ctx, torch.x, torch.y, 14 * fsS, '#f59e0b', 0.8 + 0.2 * Math.sin(t * 40));
+          if (Math.random() < dt * 10) weldShower(vfx, torch.x, torch.y, fsS, 1);
           if (fireAccum >= 0.45) {
             fireAccum = 0;
-            burst(targetBaseX - 10, targetBaseY + (Math.random() - 0.5) * 26, '#f59e0b', 5, 95);
             projectiles.push({
               x: targetBaseX - 12,
               y: targetBaseY + (Math.random() - 0.5) * 22,
@@ -813,19 +750,22 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             });
           }
         } else if (cfg.mode === 'orbital_foundry') {
-          // Robotic welder lightning arcs + holographic vertical blueprint assembly scanline on foundry!
+          // Robotic welder arcs (additive, flickering) with weld points that shower falling sparks
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
           for (const armY of [-34, 34]) {
-            ctx.strokeStyle = '#fb923c';
-            ctx.lineWidth = 2.6;
-            ctx.globalAlpha = 0.85;
+            const tip = { x: targetBaseX + 4, y: targetBaseY + (Math.random() - 0.5) * 10 };
+            ctx.strokeStyle = `rgba(${rgbOf('#fb923c')}, 0.85)`;
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.moveTo(targetBaseX - 28, targetBaseY + armY);
-            const midX = targetBaseX - 8 + (Math.random() - 0.5) * 14;
-            const midY = targetBaseY + armY * 0.45 + (Math.random() - 0.5) * 14;
-            ctx.lineTo(midX, midY);
-            ctx.lineTo(targetBaseX + 4, targetBaseY + (Math.random() - 0.5) * 10);
+            ctx.lineTo(targetBaseX - 8 + (Math.random() - 0.5) * 14, targetBaseY + armY * 0.45 + (Math.random() - 0.5) * 14);
+            ctx.lineTo(tip.x, tip.y);
             ctx.stroke();
+            drawGlow(ctx, tip.x, tip.y, 12 * fsS, '#fbbf24', 0.6 + Math.random() * 0.4);
+            if (Math.random() < dt * 14) weldShower(vfx, tip.x, tip.y, fsS, 1);
           }
+          ctx.restore();
           // Subtle cyan blueprint transfer link from flagship to foundry
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
           ctx.lineWidth = 1.6;
@@ -836,34 +776,13 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
           ctx.lineTo(targetBaseX - 42, targetBaseY);
           ctx.stroke();
           ctx.setLineDash([]);
-          if (Math.random() < 0.55) burst(targetBaseX, targetBaseY, '#fbbf24', 2, 120);
         } else if (cfg.mode === 'shield_reactor') {
-          // Harmonic power transfer conduit + pulsing hex shield rings directly around the Flagship!
-          ctx.strokeStyle = accent;
-          ctx.lineWidth = 2.4;
-          ctx.globalAlpha = 0.72;
-          ctx.beginPath();
-          ctx.moveTo(targetBaseX - 28, targetBaseY);
-          for (let i = 1; i <= 6; i++) {
-            const f = i / 6;
-            ctx.lineTo(
-              targetBaseX - 28 + (noseX - (targetBaseX - 28)) * f,
-              targetBaseY + (noseY - targetBaseY) * f + Math.sin(f * Math.PI * 3 + t * 14) * 10,
-            );
-          }
-          ctx.stroke();
+          // Harmonic power conduit from the reactor core into the flagship
+          drawBeam(ctx, targetBaseX - 28, targetBaseY, noseX, noseY, { color: accent, width: 2 * fsS, t, intensity: 0.75, wobble: 9 });
         } else if (cfg.mode === 'nanite_bio') {
-          // Gentle emerald/cyan bio-stream & repair nanite swarm drifting onto the Flagship!
-          for (let i = 0; i < 12; i++) {
-            const frac = (t * 0.9 + i / 12) % 1;
-            const bx = targetBaseX - 18 - (targetBaseX - 18 - shipBaseX) * frac;
-            const by = targetBaseY + (shipBaseY - targetBaseY) * frac + Math.sin(frac * Math.PI * 3 + t * 5 + i) * 18;
-            ctx.fillStyle = i % 2 === 0 ? accent : '#4ade80';
-            ctx.globalAlpha = Math.sin(frac * Math.PI) * 0.9;
-            ctx.beginPath();
-            ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // Repair nanite swarm streaming from the source onto the flagship hull
+          naniteStream(vfx, { x: targetBaseX - 18, y: targetBaseY }, { x: shipBaseX, y: shipBaseY }, accent, dt, fsS);
+          if (Math.random() < 0.5) naniteStream(vfx, { x: targetBaseX - 18, y: targetBaseY }, { x: shipBaseX, y: shipBaseY }, '#4ade80', dt, fsS);
         } else if (cfg.mode === 'radar_science') {
           // Sweeping 360° holographic radar cone from flagship nose + expanding telemetry sonar rings + returning data packets!
           const sweepAngle = Math.sin(t * 2.2) * 0.34;
@@ -907,6 +826,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             const u = (t * 0.72 + i / 3) % 1;
             const sx = shipBaseX + 26 + (targetBaseX - shipBaseX - 26) * u;
             const sy = shipBaseY + Math.sin(u * Math.PI * 2 + i * 2) * 28 * (1 - u * 0.75);
+            drawPlume(ctx, sx - 7, sy, Math.PI, 12 * fsS, 2.2 * fsS, '#38bdf8', t, i);
             ctx.save();
             ctx.translate(sx, sy);
             ctx.globalAlpha = u > 0.88 ? (1 - u) / 0.12 : 0.95;
@@ -956,14 +876,10 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             ctx.stroke();
             ctx.restore();
 
+            drawPlume(ctx, dx - Math.cos(heading) * 5, dy - Math.sin(heading) * 5, heading + Math.PI, 11 * fsS, 2 * fsS, accent, t, i);
             if (Math.sin(t * 9 + i * 2) > 0.92) {
-              ctx.strokeStyle = accent;
-              ctx.lineWidth = 1.6;
-              ctx.globalAlpha = 0.75;
-              ctx.beginPath();
-              ctx.moveTo(dx, dy);
-              ctx.lineTo(targetBaseX, targetBaseY);
-              ctx.stroke();
+              drawBeam(ctx, dx, dy, targetBaseX, targetBaseY, { color: accent, width: 1.4 * fsS, t, intensity: 0.75, phase: i });
+              if (Math.random() < dt * 20) burst(targetBaseX + (Math.random() - 0.5) * 20, targetBaseY + (Math.random() - 0.5) * 20, accent, 4, 160);
             }
           }
         }
@@ -1109,6 +1025,13 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         }
       }
 
+      if (contactGlow) {
+        // molten cut where the beams bite: breathing heat bloom with a white-hot core
+        const heat = 0.85 + 0.15 * Math.sin(t * 17);
+        drawGlow(ctx, contactGlow.x, contactGlow.y, 30 * fsS * heat, contactGlow.color, 0.95);
+        drawGlow(ctx, contactGlow.x, contactGlow.y, 10 * fsS, '#fff4dc', 1);
+      }
+
       // ==================== RENDER EVOLVING FLAGSHIP + MOUNTED MODULES ====================
       // Consistency rule: ONLY render the Flagship here if it is actually stationed here (active on this skill OR idle).
       // When busy in Combat or another Skill, the Flagship is physically at that other location!
@@ -1120,21 +1043,13 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         ctx.translate(Math.round(shipBaseX), Math.round(shipBaseY));
         ctx.rotate(Math.PI / 2 + shipPitch);
 
-        // Sleek nozzle-aligned ion afterburner thruster plumes
+        // Nozzle-aligned ion exhaust plumes (additive, turbulent flicker)
         const sternY = shipSize * (hullMetrics.stern - 0.018);
-        const flameLen = (isRunning ? 26 : 15) + Math.sin(t * 36) * 5 + st.ship.hullTier * 1.1;
-        const flameHalfW = Math.max(2.6, Math.min(5.2, targetShipLen * 0.04));
-        for (const normX of hullMetrics.thrusters) {
-          const tx = normX * shipSize;
-          const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + flameLen);
-          fg.addColorStop(0, '#ffffff');
-          fg.addColorStop(0.35, accent);
-          fg.addColorStop(1, 'rgba(56,189,248,0)');
-          ctx.fillStyle = fg;
-          ctx.beginPath();
-          ctx.ellipse(tx, sternY + flameLen * 0.44, flameHalfW, flameLen * 0.52, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        const flameLen = (isRunning ? 30 : 18) + st.ship.hullTier * 1.2;
+        const flameHalfW = Math.max(2.8, Math.min(5.6, targetShipLen * 0.045));
+        hullMetrics.thrusters.forEach((normX, ti) => {
+          drawPlume(ctx, normX * shipSize, sternY, Math.PI / 2, flameLen, flameHalfW, accent, t, ti * 1.7);
+        });
 
         const paintDef = SHIP_PAINT_SCHEMES.find((p) => p.id === st.ship.paint);
         const visualTiers = st.getEffectiveModuleVisualTiers();
@@ -1253,39 +1168,9 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
           const dy = anchorY + off.oy + Math.sin(phase * 1.3) * 9;
           const drProg = Math.min(1, dr.elapsed / Math.max(0.2, dr.duration));
 
-          // Live Emerald/Cyan Micro-Utility Laser Beam from Drone to Skill Target!
-          ctx.save();
-          const dBeamGrad = ctx.createLinearGradient(dx + 14, dy, targetBaseX - 10, targetBaseY);
-          dBeamGrad.addColorStop(0, '#ffffff');
-          dBeamGrad.addColorStop(0.25, off.col);
-          dBeamGrad.addColorStop(1, `${off.col}88`);
-          ctx.strokeStyle = dBeamGrad;
-          ctx.lineWidth = 2.6 + Math.sin(t * 26 + di) * 0.8;
-          ctx.globalAlpha = 0.82;
-          ctx.beginPath();
-          ctx.moveTo(dx + 14, dy);
-          ctx.lineTo(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10);
-          ctx.stroke();
-
-          // White-hot inner core beam
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.0;
-          ctx.globalAlpha = 0.9;
-          ctx.beginPath();
-          ctx.moveTo(dx + 14, dy);
-          ctx.lineTo(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10);
-          ctx.stroke();
-
-          // Impact shimmer bloom on target (cheap translucent circles — no shadowBlur!)
-          ctx.fillStyle = `${off.col}44`;
-          ctx.beginPath();
-          ctx.arc(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.88)';
-          ctx.beginPath();
-          ctx.arc(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          // Live micro-utility laser from the drone to the skill target
+          const dTarget = { x: targetBaseX - 10, y: targetBaseY + (dr.slotIndex - 1) * 10 };
+          drawBeam(ctx, dx + 14, dy, dTarget.x, dTarget.y, { color: off.col, width: 1.5 * fsS, t, intensity: 0.8, phase: di * 1.9 });
 
           if (Math.random() < 0.10) {
             burst(targetBaseX - 10, targetBaseY + (dr.slotIndex - 1) * 10, off.col, 1, 80);
@@ -1403,7 +1288,8 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
             if (Math.hypot(click.x - da.x, click.y - dy) <= 34) {
               const res = st.claimStageDriftBonus(skillId);
               burst(da.x, dy, da.color, 30, 190);
-              rings.push({ x: da.x, y: dy, r: 12, maxR: 92, color: da.color, age: 0, maxAge: 0.52 });
+              vfx.spawn({ kind: 'flipbook', sheet: 'shockwave', x: da.x, y: dy, life: 0.5, size: 150 * fsS, color: da.color, alpha: 0.75 });
+              vfx.spawn({ kind: 'flare', sheet: 'flare', x: da.x, y: dy, life: 0.18, size: 110 * fsS, color: da.color });
               drops.push({
                 id: `drift_${da.id}_${Date.now()}`,
                 iconSrc: res.itemId ? `assets/baked/icons/items/${res.itemId}.webp` : 'assets/baked/icons/nav/credits.webp',
@@ -1498,88 +1384,80 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
         const px = (1 - u) * (1 - u) * pr.x + 2 * (1 - u) * u * cx + u * u * pr.tx;
         const py = (1 - u) * (1 - u) * pr.y + 2 * (1 - u) * u * cy + u * u * pr.ty;
 
-        ctx.save();
         if (pr.kind === 'slug' || pr.kind === 'plasma') {
           const ang = Math.atan2(pr.ty - pr.y, pr.tx - pr.x);
+          const tail = (pr.kind === 'plasma' ? 22 : 16) * fsS;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = `rgba(${rgbOf(pr.color)}, 0.6)`;
+          ctx.lineWidth = (pr.kind === 'plasma' ? 4 : 2.8) * fsS;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - Math.cos(ang) * tail, py - Math.sin(ang) * tail);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 250, 240, 0.95)';
+          ctx.lineWidth = 1.3 * fsS;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - Math.cos(ang) * tail * 0.5, py - Math.sin(ang) * tail * 0.5);
+          ctx.stroke();
+          ctx.restore();
+          drawGlow(ctx, px, py, (pr.kind === 'plasma' ? 9 : 6) * fsS, pr.color, 0.85);
+        } else if (pr.kind === 'missile') {
+          // heading from the bezier tangent
+          const du = Math.min(1, u + 0.02);
+          const nx = (1 - du) * (1 - du) * pr.x + 2 * (1 - du) * du * cx + du * du * pr.tx;
+          const ny = (1 - du) * (1 - du) * pr.y + 2 * (1 - du) * du * cy + du * du * pr.ty;
+          const ang = Math.atan2(ny - py, nx - px);
+          vfx.spawn({ kind: 'smoke', sheet: 'smoke', x: px, y: py, life: 0.5, size: 6 * fsS, growth: 18 * fsS, rot: Math.random() * 6.28, color: '#9ca3af', alpha: 0.45, layer: 'back' });
+          drawPlume(ctx, px - Math.cos(ang) * 4, py - Math.sin(ang) * 4, ang + Math.PI, 12 * fsS, 2.4 * fsS, pr.color, t, i);
+          ctx.save();
           ctx.translate(px, py);
           ctx.rotate(ang);
+          ctx.fillStyle = '#e5e7eb';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5 * fsS, 1.8 * fsS, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (pr.kind === 'packet') {
+          drawGlow(ctx, px, py, 7 * fsS, pr.color, 0.9);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.fillRect(px - 2.5, py - 1.5, 5, 3);
+        } else if (pr.kind === 'crate') {
+          // ore / salvage chunk riding the tractor beam, rim-lit by it
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(pr.age * 4 + pr.curve);
+          ctx.fillStyle = '#3b3530';
           ctx.strokeStyle = pr.color;
-          ctx.lineWidth = pr.kind === 'plasma' ? 4.5 : 3;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.moveTo(-14, 0);
-          ctx.lineTo(8, 0);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(-8, 0);
-          ctx.lineTo(8, 0);
-          ctx.stroke();
-        } else if (pr.kind === 'missile') {
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = pr.color;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+          ctx.moveTo(-5, -3);
+          ctx.lineTo(1, -6);
+          ctx.lineTo(6, -1);
+          ctx.lineTo(3, 5);
+          ctx.lineTo(-4, 4);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
-          if (Math.random() < 0.7) {
-            particles.push({
-              x: px, y: py, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18,
-              life: 0, maxLife: 0.32, size: 3.4, color: 'rgba(226,232,240,0.75)',
-            });
-          }
-        } else if (pr.kind === 'packet') {
-          ctx.fillStyle = pr.color;
-          ctx.fillRect(px - 4, py - 2.5, 8, 5);
-        } else if (pr.kind === 'crate') {
-          ctx.fillStyle = '#1e293b';
-          ctx.strokeStyle = pr.color;
-          ctx.lineWidth = 1.8;
-          ctx.fillRect(px - 5, py - 5, 10, 10);
-          ctx.strokeRect(px - 5, py - 5, 10, 10);
+          ctx.restore();
+          drawGlow(ctx, px, py, 8 * fsS, pr.color, 0.45);
         }
-        ctx.restore();
 
         if (pr.age >= pr.maxAge) {
-          if (pr.kind === 'slug' || pr.kind === 'plasma' || pr.kind === 'missile') {
-            burst(pr.tx, pr.ty, pr.color, pr.kind === 'missile' ? 14 : 6, pr.kind === 'missile' ? 140 : 90);
+          if (pr.kind === 'slug' || pr.kind === 'plasma') {
+            fx.impact(vfx, pr.tx, pr.ty, { color: pr.color, dirX: pr.tx - pr.x, dirY: pr.ty - pr.y, scale: 0.6 * fsS });
+          } else if (pr.kind === 'missile') {
+            fx.explosion(vfx, pr.tx, pr.ty, { scale: 0.26 * fsS, color: pr.color });
+            cam.addTrauma(0.1);
           }
           projectiles.splice(i, 1);
         }
       }
 
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const r = rings[i];
-        r.age += dt;
-        if (r.age >= r.maxAge) { rings.splice(i, 1); continue; }
-        const f = r.age / r.maxAge;
-        ctx.save();
-        ctx.strokeStyle = r.color;
-        ctx.lineWidth = 4 * (1 - f);
-        ctx.globalAlpha = 1 - f;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, r.r + (r.maxR - r.r) * f, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life += dt;
-        if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vx *= 0.94;
-        p.vy *= 0.94;
-        const a = 1 - p.life / p.maxLife;
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = a;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
+      vfx.update(dt);
+      drawParticles(ctx, vfx, 'front');
 
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
@@ -1617,6 +1495,7 @@ export const SkillAnimationStage: React.FC<{ skillId: string }> = ({ skillId }) 
       } catch {
         // Guard animation loop against transient resize / swap edge cases
       } finally {
+        if (saved) ctx.restore();
         rafId = requestAnimationFrame(render);
       }
     };

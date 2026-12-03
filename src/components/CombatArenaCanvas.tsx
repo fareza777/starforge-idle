@@ -7,6 +7,13 @@ import { SECTORS } from '../data/combat';
 import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { SKILL_MAP } from '../data/skills';
 import { BOSS_SUBSYSTEMS, computeArmadaBonuses } from '../data/phase4Systems';
+import { CameraRig } from './vfx/camera';
+import { ParticleSystem } from './vfx/particles';
+import { drawParticles } from './vfx/render';
+import { fx } from './vfx/effects';
+import { drawBeam, drawGlow, drawPlume, rgbOf } from './vfx/glow';
+import { preloadSheets } from './vfx/atlas';
+import { drawHexEnergyShield } from './vfx/shield';
 
 interface Projectile {
   x: number;
@@ -20,17 +27,12 @@ interface Projectile {
   age: number;
   maxAge: number;
   trail: { x: number; y: number }[];
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  color: string;
+  /** Impact flavour when it lands: crits flare bigger. */
+  crit?: boolean;
+  /** Spawn an impact on arrival (energy beams impact instantly instead). */
+  impacts: boolean;
+  /** Hostile shot absorbed by the hero's shield. */
+  shield?: boolean;
 }
 
 interface FloatingNum {
@@ -77,125 +79,6 @@ function getIm(src: string): HTMLImageElement | null {
  * volleys, deflect hits with hexagonal shield flashes, trigger screen shake & explosions,
  * and burst out 3D-icon floating drop-loot chips on every kill!
  */
-/**
- * Draws a sleek AAA volumetric Hexagonal Holographic Deflector Shield Dome
- * with Fresnel rim glow, clipped drifting hex honeycomb lattice, subtle energy flow arcs,
- * and a localized directional impact ripple when absorbing hostile weapon hits!
- */
-function drawHexEnergyShield(
-  ctx: CanvasRenderingContext2D,
-  rx: number,
-  ry: number,
-  rgb: string,
-  shieldRatio: number,
-  impactFlash: number,
-  t: number,
-  impactDirY: number // -1 = top/nose (hero), +1 = bottom/front (enemy)
-) {
-  if (shieldRatio <= 0.005 && impactFlash <= 0.02) return;
-
-  // Whisper-subtle contour shimmer at rest so the detailed 3D ship shines clearly,
-  // flaring dramatically into a full glowing hexagonal energy barrier when absorbing impacts!
-  const idleAlpha = Math.min(0.22, 0.05 + shieldRatio * 0.12);
-  const activeAlpha = idleAlpha + impactFlash * 0.62;
-
-  ctx.save();
-
-  // 1. Directional Front-Arc Energy Barrier (curved bow deflector wave — NOT a heavy full circle!)
-  const startAng = impactDirY < 0 ? Math.PI * 1.12 : Math.PI * 0.12;
-  const endAng = impactDirY < 0 ? Math.PI * 1.88 : Math.PI * 0.88;
-  ctx.save();
-  ctx.scale(1, ry / rx);
-  ctx.shadowColor = `rgba(${rgb}, 0.85)`;
-  ctx.shadowBlur = 10 + impactFlash * 14;
-  ctx.strokeStyle = `rgba(${rgb}, ${(0.24 + shieldRatio * 0.24 + impactFlash * 0.48).toFixed(3)})`;
-  ctx.lineWidth = 2.0 + impactFlash * 2.2;
-  ctx.beginPath();
-  ctx.arc(0, 0, rx * 0.96, startAng, endAng);
-  ctx.stroke();
-
-  // Secondary crisp inner highlight shimmer arc
-  ctx.strokeStyle = `rgba(225, 250, 255, ${(0.14 + impactFlash * 0.65).toFixed(3)})`;
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.arc(0, 0, rx * 0.90, startAng + 0.18, endAng - 0.18);
-  ctx.stroke();
-  ctx.restore();
-
-  // 2. Hexagonal Honeycomb Barrier (faintly visible along bow at rest, blazing bright on impact!)
-  if (impactFlash > 0.03 || shieldRatio > 0.25) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
-    ctx.clip();
-
-    const hexR = Math.max(11, rx * 0.17);
-    const dx = hexR * 1.5;
-    const dy = hexR * Math.sqrt(3);
-    const driftY = ((t * 12 * -impactDirY) % dy);
-    const hexAlpha = (0.04 + shieldRatio * 0.06) + impactFlash * 0.56;
-
-    ctx.strokeStyle = `rgba(${rgb}, ${Math.min(0.90, hexAlpha).toFixed(3)})`;
-    ctx.lineWidth = 1.0 + impactFlash * 0.6;
-
-    for (let col = -4; col <= 4; col++) {
-      const cx = col * dx;
-      const yOff = (col & 1) ? dy * 0.5 : 0;
-      for (let row = -4; row <= 4; row++) {
-        const cy = row * dy + yOff + driftY;
-        const distNorm = Math.hypot(cx / rx, cy / ry);
-        const isFrontHemisphere = cy * impactDirY > -ry * 0.15;
-        if (distNorm > 1.08 || !isFrontHemisphere) continue;
-        if (impactFlash < 0.08 && distNorm < 0.62) continue;
-
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const a = (k * Math.PI) / 3;
-          const hx = cx + Math.cos(a) * (hexR - 1.2);
-          const hy = cy + Math.sin(a) * (hexR - 1.2);
-          if (k === 0) ctx.moveTo(hx, hy);
-          else ctx.lineTo(hx, hy);
-        }
-        ctx.closePath();
-        ctx.stroke();
-
-        if (impactFlash > 0.06 && distNorm > 0.48) {
-          const cellPulse = Math.max(0, Math.sin(t * 20 + col * 1.9 + row * 2.1));
-          if (cellPulse > 0.25) {
-            ctx.fillStyle = `rgba(215, 248, 255, ${(activeAlpha * 0.42 * cellPulse).toFixed(3)})`;
-            ctx.fill();
-          }
-        }
-      }
-    }
-    ctx.restore();
-  }
-
-  // 3. Localized Directional Impact Ripple Wave (flares where enemy beam hits the shield!)
-  if (impactFlash > 0.04) {
-    const iy = impactDirY * ry * 0.86;
-    const rippleR = (1 - impactFlash) * rx * 0.78 + 14;
-    ctx.save();
-    const impGrad = ctx.createRadialGradient(0, iy, 2, 0, iy, rx * 0.68);
-    impGrad.addColorStop(0, `rgba(255, 255, 255, ${(impactFlash * 0.88).toFixed(3)})`);
-    impGrad.addColorStop(0.45, `rgba(${rgb}, ${(impactFlash * 0.52).toFixed(3)})`);
-    impGrad.addColorStop(1, `rgba(${rgb}, 0)`);
-    ctx.fillStyle = impGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, iy, rx * 0.64, ry * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = `rgba(240, 252, 255, ${(impactFlash * 0.92).toFixed(3)})`;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, iy, rippleR, rippleR * 0.34, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  ctx.restore();
-}
-
 export const CombatArenaCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -208,40 +91,36 @@ export const CombatArenaCanvas: React.FC = () => {
     let rafId = 0;
     let last = performance.now();
 
-    const stars = Array.from({ length: 90 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      spd: 0.06 + Math.random() * 0.16,
-      size: 1 + Math.random() * 2,
-    }));
+    // Three parallax depth layers: far stars barely move and are dim, near streaks are long and bright
+    const STAR_LAYERS = [
+      { n: 70, spd: 0.035, len: 1.0, size: 0.8, alpha: 0.32 },
+      { n: 40, spd: 0.09, len: 2.0, size: 1.0, alpha: 0.42 },
+      { n: 14, spd: 0.22, len: 3.6, size: 1.2, alpha: 0.5 },
+    ];
+    const stars = STAR_LAYERS.flatMap((layer, li) =>
+      Array.from({ length: layer.n }, () => ({ x: Math.random(), y: Math.random(), layer: li })),
+    );
 
+    preloadSheets();
+    const vfx = new ParticleSystem(320);
+    const cam = new CameraRig({ maxOffset: 10, maxRoll: 0.014 });
     const projs: Projectile[] = [];
-    const parts: Particle[] = [];
     const nums: FloatingNum[] = [];
     const drops: FloatingDrop[] = [];
     const seenVfx = new Set<string>();
     const seenDrops = new Set<string>();
 
-    let screenShake = 0;
-    let hitStop = 0; // seconds of near-frozen time after crits/kills (impact weight)
-    let camPunch = 0; // extra camera zoom that decays after big hits
     let visualTime = 0;
     let shipRecoil = 0;
     let enemyHitFlash = 0;
     let shieldDomeFlash = 0;
-    let playerMuzzleFlash = 0;
-    let enemyMuzzleFlash = 0;
+    let playerHitFlash = 0;
+    let smokeAccum = 0;
+    let playerSmokeAccum = 0;
+    let warpArmed = true; // fire the warp-in flash once per enemy spawn
+    let finaleIn = 0; // countdown to the main detonation of a death chain
+    let finaleTrauma = 0;
     let bossCallout: { text: string; color: string; age: number; maxAge: number } | null = null;
-
-    const spawnBurst = (x: number, y: number, color: string, n = 18, spd = 175) => {
-      const budget = Math.max(0, 90 - parts.length);
-      const count = Math.min(n, budget);
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const s = spd * (0.3 + Math.random() * 0.85);
-        parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, maxLife: 0.45 + Math.random() * 0.4, size: 2.2 + Math.random() * 3.2, color });
-      }
-    };
 
     let cssW = 1;
     let cssH = 1;
@@ -278,9 +157,8 @@ export const CombatArenaCanvas: React.FC = () => {
 
       const realDt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      // Hit-stop: visuals crawl at 6% speed for a few frames so impacts land with weight
-      const dt = hitStop > 0 ? realDt * 0.06 : realDt;
-      hitStop = Math.max(0, hitStop - realDt);
+      // Hit-stop: the camera rig slows simulated time for a few frames so impacts land with weight
+      const dt = realDt * cam.step(realDt);
       visualTime += dt;
       const t = visualTime;
 
@@ -291,35 +169,32 @@ export const CombatArenaCanvas: React.FC = () => {
       const w = cssW;
       const h = cssH;
 
+      // Clear in screen space BEFORE the camera transform, so shake/zoom never leave stale edges
+      ctx.clearRect(0, 0, w, h);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      if (screenShake > 0.4) {
-        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-      }
-      if (camPunch > 0.002) {
-        ctx.translate(w / 2, h / 2);
-        ctx.scale(1 + camPunch, 1 + camPunch);
-        ctx.translate(-w / 2, -h / 2);
-      }
-      camPunch *= Math.pow(0.004, realDt);
+      cam.apply(ctx, w, h);
       // Sprites carry generous transparent padding, so size them from the arena, not fixed pixels
       const unit = Math.min(w, h * 1.25);
+      // Effect scale: 1 at a ~400px arena
+      const fs = Math.max(0.55, Math.min(1.35, unit / 400));
 
-      // 1. Transparent Arena Backdrop so the breathtaking painted Sector nebula shines through!
-      ctx.clearRect(0, 0, w, h);
+      // 1. Transparent Arena Backdrop so the painted Sector nebula shines through (oversized for shake)
       const arenaTint = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
       arenaTint.addColorStop(0, 'rgba(10, 16, 28, 0.12)');
       arenaTint.addColorStop(1, 'rgba(6, 10, 18, 0.55)');
       ctx.fillStyle = arenaTint;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(-30, -30, w + 60, h + 60);
 
-      // Speeding vertical star streaks (high-speed space pursuit feel!)
+      // Parallax star layers: pursuit speed when engaged, slow drift when idle
+      const pursuit = enemy ? 2.2 : 0.6;
       for (const s of stars) {
-        s.y += dt * s.spd * (enemy ? 2.2 : 0.6);
+        const L = STAR_LAYERS[s.layer];
+        s.y += dt * L.spd * pursuit;
         if (s.y > 1) { s.y = 0; s.x = Math.random(); }
-        ctx.fillStyle = 'rgba(235, 245, 255, 0.72)';
-        ctx.fillRect(s.x * w, s.y * h, s.size * 0.9, enemy ? s.size * 4.5 : s.size * 1.4);
+        ctx.fillStyle = `rgba(220, 235, 255, ${L.alpha})`;
+        ctx.fillRect(s.x * w, s.y * h, L.size, L.size * (enemy ? L.len * 2.2 : L.len * 0.6));
       }
 
       // 2. Dynamic Strafing Positions!
@@ -332,90 +207,105 @@ export const CombatArenaCanvas: React.FC = () => {
       const enemyBank = -Math.cos(t * 1.25 + 1.1) * 0.10;
 
       // Consume Combat VFX & Loot Drops
+      const heroNose = Math.max(26, unit * 0.085);
+      const enemySizeNow = unit * (enemy?.isBoss ? 0.3 : 0.2);
       for (const ev of st.vfxQueue) {
         if (seenVfx.has(ev.id)) continue;
         seenVfx.add(ev.id);
         if (ev.kind === 'player_hit' || ev.kind === 'player_crit') {
-          shipRecoil = 11;
-          enemyHitFlash = 1.0;
-          playerMuzzleFlash = 1.0;
-          if (ev.kind === 'player_crit') {
-            screenShake = 9;
-            hitStop = 0.07;
-            camPunch = Math.max(camPunch, 0.045);
+          const crit = ev.kind === 'player_crit';
+          shipRecoil = crit ? 13 : 9;
+          if (crit) {
+            cam.addTrauma(0.42);
+            cam.hitStop(0.07);
+            cam.punch(0.035);
+          } else {
+            cam.addTrauma(0.06);
           }
           const style = st.combatStyle;
+          const boltCol = crit ? '#f6c445' : style === 'energy' ? '#7dd3fc' : '#38bdf8';
           if (style === 'ordnance') {
             for (const side of [-1, 1]) {
+              const mx = shipX + side * 30;
+              const my = shipY - 14;
+              fx.muzzle(vfx, mx, my, -Math.PI / 2 + side * 0.7, '#f6c445', 0.8 * fs);
               projs.push({
-                x: shipX + side * 34, y: shipY - 20,
-                vx: side * 140, vy: -180, tx: enemyX, ty: enemyY,
-                kind: 'missile', color: '#f6c445', age: 0, maxAge: 0.36, trail: [],
+                x: mx, y: my, vx: side * 150, vy: -170, tx: enemyX, ty: enemyY,
+                kind: 'missile', color: '#f6c445', age: 0, maxAge: 0.42, trail: [], crit, impacts: true,
               });
             }
           } else {
-            for (const side of [-22, 22]) {
-              projs.push({
-                x: shipX + side, y: shipY - 36,
-                vx: (enemyX - (shipX + side)) / 0.18, vy: (enemyY - (shipY - 36)) / 0.18,
-                tx: enemyX, ty: enemyY,
-                kind: style === 'energy' ? 'energy' : 'kinetic',
-                color: ev.kind === 'player_crit' ? '#f6c445' : '#38bdf8',
-                age: 0, maxAge: 0.20, trail: [],
-              });
+            for (const side of [-18, 18]) {
+              const mx = shipX + side;
+              const my = shipY - heroNose;
+              const tx = enemyX + side * 0.5;
+              fx.muzzle(vfx, mx, my, Math.atan2(enemyY - my, tx - mx), boltCol, 0.75 * fs);
+              if (style === 'energy') {
+                projs.push({ x: mx, y: my, vx: 0, vy: 0, tx, ty: enemyY + 6, kind: 'energy', color: boltCol, age: 0, maxAge: 0.22, trail: [], crit, impacts: false });
+                fx.impact(vfx, tx, enemyY + 6, { color: boltCol, dirX: tx - mx, dirY: enemyY - my, scale: fs, crit });
+                enemyHitFlash = 1;
+              } else {
+                projs.push({
+                  x: mx, y: my, vx: (tx - mx) / 0.16, vy: (enemyY - my) / 0.16, tx, ty: enemyY + 6,
+                  kind: 'kinetic', color: boltCol, age: 0, maxAge: 0.16, trail: [], crit, impacts: true,
+                });
+              }
             }
           }
           // Live Wingman Escorts fire synchronized flanking salvos!
           const armB = computeArmadaBonuses(st.armada, st.unlockedHulls, st.ship.hullTier);
-          if (armB.wingmanLeftTier) {
-            const wx = shipX - Math.max(66, unit * 0.17);
-            const wy = shipY + 18;
+          for (const [tier, side] of [[armB.wingmanLeftTier, -1], [armB.wingmanRightTier, 1]] as const) {
+            if (!tier) continue;
+            const wx = shipX + side * Math.max(66, unit * 0.17);
+            const wy = shipY;
+            fx.muzzle(vfx, wx, wy, Math.atan2(enemyY - wy, enemyX - wx), '#34d399', 0.55 * fs);
             projs.push({
-              x: wx, y: wy - 18,
-              vx: (enemyX - wx) / 0.22, vy: (enemyY - (wy - 18)) / 0.22,
-              tx: enemyX - 10, ty: enemyY,
-              kind: 'kinetic', color: '#34d399', age: 0, maxAge: 0.22, trail: [],
+              x: wx, y: wy, vx: (enemyX + side * 10 - wx) / 0.2, vy: (enemyY - wy) / 0.2,
+              tx: enemyX + side * 10, ty: enemyY, kind: 'kinetic', color: '#34d399', age: 0, maxAge: 0.2, trail: [], impacts: true,
             });
           }
-          if (armB.wingmanRightTier) {
-            const wx = shipX + Math.max(66, unit * 0.17);
-            const wy = shipY + 18;
-            projs.push({
-              x: wx, y: wy - 18,
-              vx: (enemyX - wx) / 0.22, vy: (enemyY - (wy - 18)) / 0.22,
-              tx: enemyX + 10, ty: enemyY,
-              kind: 'kinetic', color: '#34d399', age: 0, maxAge: 0.22, trail: [],
-            });
-          }
-          spawnBurst(enemyX, enemyY, ev.color, ev.kind === 'player_crit' ? 24 : 14, 180);
-          nums.push({ x: enemyX + (Math.random() - 0.5) * 60, y: enemyY - 14, vy: -86, age: 0, maxAge: 1.05, text: ev.value ?? '', color: ev.color, big: ev.kind === 'player_crit' });
+          nums.push({ x: enemyX + (Math.random() - 0.5) * 60, y: enemyY - 14, vy: -86, age: 0, maxAge: 1.05, text: ev.value ?? '', color: ev.color, big: crit });
         } else if (ev.kind === 'enemy_hit' || ev.kind === 'shield_absorb') {
-          enemyMuzzleFlash = 1.0;
-          if (ev.kind === 'shield_absorb') shieldDomeFlash = 1.0;
-          else screenShake = 5;
+          const ex = enemyX;
+          const ey = enemyY + enemySizeNow * 0.34;
+          const absorbed = ev.kind === 'shield_absorb';
+          fx.muzzle(vfx, ex, ey, Math.atan2(shipY - ey, shipX - ex), '#f45b69', 0.8 * fs);
           projs.push({
-            x: enemyX, y: enemyY + 32,
-            vx: (shipX - enemyX) / 0.20, vy: (shipY - (enemyY + 32)) / 0.20,
-            tx: shipX, ty: shipY, kind: 'enemy', color: '#f45b69', age: 0, maxAge: 0.22, trail: [],
+            x: ex, y: ey, vx: (shipX - ex) / 0.2, vy: (shipY - ey) / 0.2,
+            tx: shipX, ty: absorbed ? shipY - heroNose * 1.15 : shipY,
+            kind: 'enemy', color: '#f45b69', age: 0, maxAge: 0.2, trail: [], impacts: true, shield: absorbed,
           });
-          spawnBurst(shipX, shipY - 10, ev.color, 12, 130);
           nums.push({ x: shipX + (Math.random() - 0.5) * 38, y: shipY - 34, vy: -58, age: 0, maxAge: 0.95, text: ev.value ?? '', color: ev.color, big: false });
         } else if (ev.kind === 'enemy_kill') {
-          screenShake = 14;
-          hitStop = 0.12;
-          camPunch = Math.max(camPunch, 0.085);
-          spawnBurst(enemyX, enemyY, '#f6c445', 42, 260);
-          spawnBurst(enemyX, enemyY, '#f45b69', 26, 200);
+          const boss = Boolean(enemy?.isBoss);
+          finaleIn = fx.deathChain(vfx, enemyX, enemyY, enemySizeNow * 0.32, { scale: fs * (boss ? 1.3 : 0.62) });
+          finaleTrauma = boss ? 0.85 : 0.6;
+          cam.addTrauma(boss ? 0.55 : 0.4);
+          cam.hitStop(0.1);
+          cam.punch(boss ? 0.05 : 0.035);
           // Do NOT draw giant blocking text over ships — CombatView shows a sleek top-edge status pill!
         } else if (ev.kind === 'boss_phase') {
-          screenShake = 10;
-          spawnBurst(enemyX, enemyY, '#f6c445', 28, 210);
+          cam.addTrauma(0.5);
+          cam.punch(0.04);
+          fx.explosion(vfx, enemyX, enemyY, { scale: fs * 0.75, color: '#f6c445' });
           if (ev.value) {
             bossCallout = { text: ev.value, color: ev.color, age: 0, maxAge: 2.3 };
           }
         } else if (ev.kind === 'repair') {
-          spawnBurst(shipX, shipY, '#34d399', 18, 120);
+          for (let k = 0; k < 10; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = heroNose * (0.4 + Math.random() * 0.8);
+            vfx.spawn({ kind: 'ember', x: shipX + Math.cos(a) * r, y: shipY + Math.sin(a) * r, vy: -40 - Math.random() * 40, life: 0.7 + Math.random() * 0.5, size: 6 * fs, drag: 1.2, color: '#34d399' });
+          }
+          vfx.spawn({ kind: 'glow', x: shipX, y: shipY, life: 0.5, size: heroNose * 1.8, color: '#34d399', alpha: 0.55 });
           nums.push({ x: shipX, y: shipY - 40, vy: -50, age: 0, maxAge: 1.0, text: ev.value ?? '', color: '#34d399', big: false });
+        }
+      }
+      if (finaleIn > 0) {
+        finaleIn -= dt;
+        if (finaleIn <= 0) {
+          cam.addTrauma(finaleTrauma);
+          cam.punch(0.05);
         }
       }
 
@@ -441,58 +331,76 @@ export const CombatArenaCanvas: React.FC = () => {
       if (seenVfx.size > 140) seenVfx.clear();
       if (seenDrops.size > 140) seenDrops.clear();
 
-      screenShake *= Math.pow(0.001, dt);
       shipRecoil *= Math.pow(0.002, dt);
-      enemyHitFlash = Math.max(0, enemyHitFlash - dt * 4.5);
+      enemyHitFlash = Math.max(0, enemyHitFlash - dt * 6);
+      playerHitFlash = Math.max(0, playerHitFlash - dt * 6);
       shieldDomeFlash = Math.max(0, shieldDomeFlash - dt * 3.0);
+      vfx.update(dt);
 
-      // 3. Draw Orbiting Escort Drones when Drone Style or Drone Module active!
+      // Smoke, dust and other back-layer effects sit behind the ships
+      drawParticles(ctx, vfx, 'back');
+
+      // 3. Orbiting Escort Drones when Drone Style or Drone Module active
       if (enemy && (st.combatStyle === 'drone' || st.ship.modules.drone > 0)) {
         const count = Math.max(2, Math.min(5, 2 + Math.floor(st.ship.modules.drone / 5)));
         for (let i = 0; i < count; i++) {
-          const ang = t * 2.8 + (i * Math.PI * 2) / count;
-          const dx = enemyX + Math.cos(ang) * 76;
-          const dy = enemyY + Math.sin(ang) * 38;
-          ctx.fillStyle = '#34d399';
+          const ang = t * 2.2 + (i * Math.PI * 2) / count;
+          const dx = enemyX + Math.cos(ang) * 76 * fs;
+          const dy = enemyY + Math.sin(ang) * 38 * fs;
+          const heading = Math.atan2(Math.cos(ang) * 38, -Math.sin(ang) * 76);
+          drawPlume(ctx, dx - Math.cos(heading) * 5 * fs, dy - Math.sin(heading) * 5 * fs, heading + Math.PI, 12 * fs, 2.2 * fs, '#34d399', t, i);
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.rotate(heading);
+          ctx.fillStyle = '#1f2937';
+          ctx.strokeStyle = 'rgba(167, 243, 208, 0.85)';
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+          ctx.moveTo(8 * fs, 0);
+          ctx.lineTo(-5 * fs, -5 * fs);
+          ctx.lineTo(-2.5 * fs, 0);
+          ctx.lineTo(-5 * fs, 5 * fs);
+          ctx.closePath();
           ctx.fill();
-          if (Math.sin(t * 14 + i * 2) > 0.72) {
-            ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.moveTo(dx, dy);
-            ctx.lineTo(enemyX, enemyY);
-            ctx.stroke();
+          ctx.stroke();
+          ctx.restore();
+          if (Math.sin(t * 9 + i * 2.3) > 0.9) {
+            drawBeam(ctx, dx, dy, enemyX, enemyY, { color: '#34d399', width: 1.4 * fs, t, intensity: 0.7, phase: i });
           }
         }
       }
 
       // 4. Draw Enemy / Multi-Phase Sector Boss (hidden during respawn delay; warps in during final 0.45s!)
       const respawnTimer = st.activeCombat?.respawnTimer ?? 0;
+      if (respawnTimer > 0.45) warpArmed = true;
       if (enemy && respawnTimer <= 0.45) {
         const eImg = getIm(enemy.asset);
         const eSize = unit * (enemy.isBoss ? 0.3 : 0.2);
         const warpT = respawnTimer > 0 ? 1 - respawnTimer / 0.45 : 1; // 0 -> 1 warp-in ease
         const easedWarp = 1 - Math.pow(1 - warpT, 3);
         const drawY = enemyY - (1 - easedWarp) * 95;
+        if (warpArmed && respawnTimer > 0) {
+          warpArmed = false;
+          fx.warpFlash(vfx, enemyX, enemyY, enemy.isBoss ? '#f6c445' : '#7dd3fc', fs * (enemy.isBoss ? 1.3 : 0.9));
+        }
         ctx.save();
         ctx.globalAlpha = Math.max(0.15, easedWarp);
         ctx.translate(enemyX, drawY);
         ctx.scale(0.6 + 0.4 * easedWarp, 1.35 - 0.35 * easedWarp);
         ctx.rotate(enemyBank);
-        if (respawnTimer > 0) {
-          // Sleek warp-in cyan/crimson jump flash ring
-          ctx.strokeStyle = enemy.isBoss ? 'rgba(246,196,69,0.75)' : 'rgba(56,189,248,0.75)';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(0, 0, eSize * (0.7 - 0.25 * easedWarp), 0, Math.PI * 2);
-          ctx.stroke();
-        }
         if (eImg) {
-          ctx.shadowColor = enemy.isBoss ? 'rgba(246,196,69,0.55)' : 'rgba(244,91,105,0.45)';
-          ctx.shadowBlur = 22;
-          ctx.drawImage(getCrispSprite(eImg, eSize), -eSize / 2, -eSize / 2, eSize, eSize);
+          const sprite = getCrispSprite(eImg, eSize);
+          // faction-coloured bounce light under the hull instead of a shadowBlur halo
+          drawGlow(ctx, 0, 0, eSize * 0.62, enemy.isBoss ? '#f6c445' : '#f45b69', 0.16);
+          ctx.drawImage(sprite, -eSize / 2, -eSize / 2, eSize, eSize);
+          if (enemyHitFlash > 0.04) {
+            // hit flash: re-draw the hull additively so the ship itself flares, not a white disc
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = enemyHitFlash * 0.42;
+            ctx.drawImage(sprite, -eSize / 2, -eSize / 2, eSize, eSize);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = Math.max(0.15, easedWarp);
+          }
         }
         // Sleek Volumetric Hexagonal Energy Shield on Bosses / Shielded Hostiles (replaces old dashed circle!)
         if (st.activeCombat && respawnTimer <= 0 && st.activeCombat.enemyMaxShield > 0) {
@@ -510,41 +418,25 @@ export const CombatArenaCanvas: React.FC = () => {
             );
           }
         }
-        if (enemyHitFlash > 0.05) {
-          ctx.globalAlpha = enemyHitFlash * 0.55;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(0, 0, eSize * 0.34, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // Enemy directional weapon muzzle flash!
-        if (enemyMuzzleFlash > 0.04 && respawnTimer <= 0) {
-          ctx.globalAlpha = enemyMuzzleFlash;
-          const mg = ctx.createRadialGradient(0, eSize * 0.36, 1, 0, eSize * 0.36, 22 * enemyMuzzleFlash);
-          mg.addColorStop(0, '#ffffff');
-          mg.addColorStop(0.45, '#f45b69');
-          mg.addColorStop(1, 'rgba(244,91,105,0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath();
-          ctx.arc(0, eSize * 0.36, 22 * enemyMuzzleFlash, 0, Math.PI * 2);
-          ctx.fill();
-        }
         ctx.restore();
 
-        // Phase 4: Boss Subsystem Target Reticles & Damage State Sparks!
+        // Phase 4: Boss Subsystem Target Reticles & hull-breach smoke below half health
         if (st.activeCombat && respawnTimer <= 0) {
           const eHpRatio = st.activeCombat.enemyHp / Math.max(1, st.activeCombat.enemyMaxHp);
-          if (eHpRatio < 0.5 && Math.random() < (eHpRatio < 0.25 ? 0.45 : 0.22)) {
-            parts.push({
-              x: enemyX + (Math.random() - 0.5) * eSize * 0.48,
-              y: enemyY + (Math.random() - 0.5) * eSize * 0.36,
-              vx: (Math.random() - 0.5) * 48,
-              vy: -22 - Math.random() * 34,
-              life: 0,
-              maxLife: 0.45 + Math.random() * 0.35,
-              size: eHpRatio < 0.25 ? 3.2 : 2.1,
-              color: Math.random() < 0.55 ? '#f97316' : '#fbbf24',
-            });
+          if (eHpRatio < 0.5) {
+            smokeAccum += dt * (eHpRatio < 0.25 ? 14 : 7);
+            while (smokeAccum >= 1) {
+              smokeAccum -= 1;
+              fx.damageSmoke(
+                vfx,
+                enemyX + (Math.random() - 0.5) * eSize * 0.42,
+                enemyY + (Math.random() - 0.5) * eSize * 0.3,
+                0,
+                -40 * fs,
+                eHpRatio < 0.25,
+                fs,
+              );
+            }
           }
           if (enemy.isBoss && st.activeCombat.subsystems) {
             const targeted = st.activeCombat.targetSubsystem ?? 'hull';
@@ -581,45 +473,47 @@ export const CombatArenaCanvas: React.FC = () => {
       }
 
       if (st.screenShakeUntil > Date.now()) {
-        screenShake = Math.max(screenShake, 10);
+        cam.addTrauma(dt * 3.5); // sustained rumble while the sim requests shake
       }
 
-      // 4.4 Siege Strike wind-up: swelling charge core on the boss + lock-on reticle over the flagship
+      // 4.4 Siege Strike wind-up: energy drawn into a swelling core, lock-on reticle over the flagship
       if (enemy && enemy.isBoss && st.activeCombat?.bossCharging && respawnTimer <= 0) {
         const c = st.activeCombat;
         const frac = Math.min(1, (c.bossChargeElapsed ?? 0) / Math.max(0.1, c.bossChargeWindup ?? 2.6));
-        const col = c.parried ? '56, 189, 248' : '249, 115, 22';
-        ctx.save();
-        const coreR = 10 + frac * unit * 0.09;
-        const g = ctx.createRadialGradient(enemyX, enemyY + 20, 1, enemyX, enemyY + 20, coreR * 2.2);
-        g.addColorStop(0, 'rgba(255,255,255,0.95)');
-        g.addColorStop(0.35, `rgba(${col}, 0.85)`);
-        g.addColorStop(1, `rgba(${col}, 0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(enemyX, enemyY + 20, coreR * 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        for (let k = 0; k < 10; k++) {
-          const a = (k / 10) * Math.PI * 2 + t * 3;
-          const r0 = unit * 0.2 * (1 - ((t * 1.6 + k * 0.1) % 1));
-          ctx.strokeStyle = `rgba(${col}, 0.6)`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(enemyX + Math.cos(a) * (r0 + 14), enemyY + 20 + Math.sin(a) * (r0 + 14));
-          ctx.lineTo(enemyX + Math.cos(a) * r0, enemyY + 20 + Math.sin(a) * r0);
-          ctx.stroke();
+        const hex = c.parried ? '#38bdf8' : '#f97316';
+        const col = rgbOf(hex);
+        const cx = enemyX;
+        const cy = enemyY + 20;
+        const coreR = 8 + frac * unit * 0.07;
+        // particles of energy spiralling inward
+        if (Math.random() < 0.6 + frac * 0.4) {
+          const a = Math.random() * Math.PI * 2;
+          const r = unit * (0.16 + Math.random() * 0.08);
+          vfx.spawn({
+            kind: 'ember',
+            x: cx + Math.cos(a) * r,
+            y: cy + Math.sin(a) * r,
+            vx: -Math.cos(a) * r * 2.6,
+            vy: -Math.sin(a) * r * 2.6,
+            life: 0.36,
+            size: (4 + frac * 4) * fs,
+            color: hex,
+          });
         }
+        drawGlow(ctx, cx, cy, coreR * 3.2, hex, 0.5 + frac * 0.4);
+        drawGlow(ctx, cx, cy, coreR * 1.3, '#ffffff', 0.55 + frac * 0.4);
+        ctx.save();
         const retR = unit * (0.22 - frac * 0.12);
-        ctx.strokeStyle = `rgba(${col}, ${(0.55 + 0.4 * Math.sin(t * 24)).toFixed(2)})`;
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = `rgba(${col}, ${(0.5 + 0.4 * Math.sin(t * (10 + frac * 22))).toFixed(2)})`;
+        ctx.lineWidth = 1.6 + frac;
         ctx.beginPath();
         ctx.arc(shipX, shipY, retR, 0, Math.PI * 2);
         ctx.stroke();
         for (let k = 0; k < 4; k++) {
-          const a = (k * Math.PI) / 2 + t;
+          const a = (k * Math.PI) / 2 + t * (0.6 + frac * 2);
           ctx.beginPath();
-          ctx.moveTo(shipX + Math.cos(a) * retR * 0.7, shipY + Math.sin(a) * retR * 0.7);
-          ctx.lineTo(shipX + Math.cos(a) * retR * 1.25, shipY + Math.sin(a) * retR * 1.25);
+          ctx.moveTo(shipX + Math.cos(a) * retR * 0.72, shipY + Math.sin(a) * retR * 0.72);
+          ctx.lineTo(shipX + Math.cos(a) * retR * 1.22, shipY + Math.sin(a) * retR * 1.22);
           ctx.stroke();
         }
         ctx.restore();
@@ -679,21 +573,13 @@ export const CombatArenaCanvas: React.FC = () => {
         ctx.translate(shipX, shipY);
         ctx.rotate(shipBank);
 
-        // Sleek nozzle-aligned Plasma Afterburner Plumes
+        // Nozzle-aligned plasma exhaust plumes (additive, turbulent flicker)
         const sternY = sSize * (hullMetrics.stern - 0.018);
-        const fl = 18 + Math.sin(t * 38) * 5 + safeTier * 0.9;
-        const flameHalfW = Math.max(2.0, Math.min(4.2, targetHeroLen * 0.042));
-        for (const normX of hullMetrics.thrusters) {
-          const tx = normX * sSize;
-          const fg = ctx.createLinearGradient(tx, sternY, tx, sternY + fl);
-          fg.addColorStop(0, '#ffffff');
-          fg.addColorStop(0.4, paintDef?.accentSwatch ?? '#38bdf8');
-          fg.addColorStop(1, 'rgba(56,189,248,0)');
-          ctx.fillStyle = fg;
-          ctx.beginPath();
-          ctx.ellipse(tx, sternY + fl * 0.42, flameHalfW, fl * 0.56, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        const fl = (24 + safeTier * 1.2) * (enemy ? 1.15 : 0.8);
+        const flameHalfW = Math.max(2.4, Math.min(5, targetHeroLen * 0.05));
+        hullMetrics.thrusters.forEach((normX, ti) => {
+          drawPlume(ctx, normX * sSize, sternY, Math.PI / 2, fl, flameHalfW, paintDef?.accentSwatch ?? '#38bdf8', t, ti * 1.7);
+        });
 
         if (hullImg) {
           const loadedMods: Array<{ family: string; tier: number; img: HTMLImageElement }> = [];
@@ -719,6 +605,13 @@ export const CombatArenaCanvas: React.FC = () => {
             shipDrawable = hullImg;
           }
           ctx.drawImage(shipDrawable, -sSize / 2, -sSize / 2, sSize, sSize);
+          if (playerHitFlash > 0.04) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = playerHitFlash * 0.38;
+            ctx.drawImage(shipDrawable, -sSize / 2, -sSize / 2, sSize, sSize);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+          }
         }
 
         // Sleek Volumetric Hexagonal Deflector Shield Dome around Player Flagship!
@@ -736,36 +629,24 @@ export const CombatArenaCanvas: React.FC = () => {
             -1
           );
         }
-        // Player Weapon Bay Muzzle Flashes (twin directional flare bursts on fire!)
-        if (playerMuzzleFlash > 0.04) {
-          ctx.globalAlpha = playerMuzzleFlash;
-          for (const side of [-16, 16]) {
-            const mg = ctx.createRadialGradient(side, -targetHeroLen * 0.42, 1, side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash);
-            mg.addColorStop(0, '#ffffff');
-            mg.addColorStop(0.45, st.combatStyle === 'ordnance' ? '#f6c445' : '#38bdf8');
-            mg.addColorStop(1, 'rgba(56,189,248,0)');
-            ctx.fillStyle = mg;
-            ctx.beginPath();
-            ctx.arc(side, -targetHeroLen * 0.42, 18 * playerMuzzleFlash, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-        }
         ctx.restore();
 
-        // Player Flagship Damage State Sparks (< 50% HP sparks, < 25% critical smoke/flares!)
+        // Hull-breach smoke trailing behind the flagship below half health
         const playerHpRatio = st.ship.currentHp / Math.max(1, playerStats.maxHp);
-        if (playerHpRatio < 0.5 && Math.random() < (playerHpRatio < 0.25 ? 0.45 : 0.20)) {
-          parts.push({
-            x: shipX + (Math.random() - 0.5) * targetHeroLen * 0.55,
-            y: shipY + (Math.random() - 0.5) * targetHeroLen * 0.35,
-            vx: (Math.random() - 0.5) * 42,
-            vy: 28 + Math.random() * 34,
-            life: 0,
-            maxLife: 0.45 + Math.random() * 0.35,
-            size: playerHpRatio < 0.25 ? 3.0 : 2.0,
-            color: Math.random() < 0.5 ? '#f43f5e' : '#fbbf24',
-          });
+        if (playerHpRatio < 0.5 && enemy) {
+          playerSmokeAccum += dt * (playerHpRatio < 0.25 ? 12 : 6);
+          while (playerSmokeAccum >= 1) {
+            playerSmokeAccum -= 1;
+            fx.damageSmoke(
+              vfx,
+              shipX + (Math.random() - 0.5) * targetHeroLen * 0.5,
+              shipY + (Math.random() - 0.2) * targetHeroLen * 0.3,
+              0,
+              60 * fs,
+              playerHpRatio < 0.25,
+              fs * 0.85,
+            );
+          }
         }
 
         // Phase 4: Live Flanking Wingman Escorts (Left & Right Armada Wingmen flying live in formation!)
@@ -783,22 +664,8 @@ export const CombatArenaCanvas: React.FC = () => {
           ctx.save();
           ctx.translate(wx, wy);
           ctx.rotate(shipBank * 0.85);
-          // Subtle green-cyan wingman afterburner trail
-          const wg = ctx.createLinearGradient(0, wSize * 0.3, 0, wSize * 0.3 + 14);
-          wg.addColorStop(0, '#ffffff');
-          wg.addColorStop(0.5, '#34d399');
-          wg.addColorStop(1, 'rgba(52,211,153,0)');
-          ctx.fillStyle = wg;
-          ctx.beginPath();
-          ctx.ellipse(0, wSize * 0.38, 2.2, 8, 0, 0, Math.PI * 2);
-          ctx.fill();
+          drawPlume(ctx, 0, wSize * 0.3, Math.PI / 2, 16 * fs, 2.2 * fs, '#34d399', t, wm.side * 3);
           ctx.drawImage(getCrispSprite(wImg, wSize), -wSize / 2, -wSize / 2, wSize, wSize);
-          if (playerMuzzleFlash > 0.1) {
-            ctx.fillStyle = `rgba(52,211,153,${(playerMuzzleFlash * 0.85).toFixed(2)})`;
-            ctx.beginPath();
-            ctx.arc(0, -wSize * 0.38, 6 * playerMuzzleFlash, 0, Math.PI * 2);
-            ctx.fill();
-          }
           ctx.restore();
         }
       } else {
@@ -835,75 +702,90 @@ export const CombatArenaCanvas: React.FC = () => {
         ctx.fillText('Select a sector target to recall Flagship into Combat', 0, 26);
         ctx.restore();
       }
-      playerMuzzleFlash = Math.max(0, playerMuzzleFlash - dt * 6.5);
-      enemyMuzzleFlash = Math.max(0, enemyMuzzleFlash - dt * 6.5);
 
-      // 6. Projectiles, Missiles, Particles, Damage Numbers & 3D Loot Drops
+      // 6. Projectiles (tracers, beams, missiles) — impacts spawn on arrival
       for (let i = projs.length - 1; i >= 0; i--) {
         const p = projs[i];
         p.age += dt;
-        if (p.age >= p.maxAge) { projs.splice(i, 1); continue; }
+        if (p.age >= p.maxAge) {
+          if (p.impacts) {
+            const dirX = p.tx - (p.x - p.vx * 0.02);
+            const dirY = p.ty - (p.y - p.vy * 0.02);
+            if (p.kind === 'enemy') {
+              if (p.shield) {
+                fx.shieldHit(vfx, p.tx, p.ty, '#38bdf8', fs * 0.9);
+                shieldDomeFlash = 1;
+              } else {
+                fx.impact(vfx, p.tx, p.ty, { color: '#f45b69', dirX, dirY, scale: fs * 0.9 });
+                playerHitFlash = 1;
+                cam.addTrauma(0.2);
+              }
+            } else if (p.kind === 'missile') {
+              fx.explosion(vfx, p.tx + (Math.random() - 0.5) * 14, p.ty, { scale: fs * 0.32, color: '#f6c445' });
+              enemyHitFlash = 1;
+              cam.addTrauma(0.12);
+            } else {
+              fx.impact(vfx, p.tx, p.ty, { color: p.color, dirX, dirY, scale: fs * 0.8, crit: p.crit });
+              enemyHitFlash = 1;
+            }
+          }
+          projs.splice(i, 1);
+          continue;
+        }
         if (p.kind === 'missile') {
           p.vx += (p.tx - p.x) * 16 * dt;
           p.vy += (p.ty - p.y) * 16 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.trail.push({ x: p.x, y: p.y });
-          if (p.trail.length > 8) p.trail.shift();
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          p.trail.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.kind === 'energy') {
-          const a = 1 - p.age / p.maxAge;
+          const ang = Math.atan2(p.vy, p.vx);
+          vfx.spawn({
+            kind: 'smoke', sheet: 'smoke', x: p.x - Math.cos(ang) * 6, y: p.y - Math.sin(ang) * 6,
+            life: 0.55, size: 8 * fs, growth: 22 * fs, rot: Math.random() * 6.28, color: '#9ca3af', alpha: 0.5, layer: 'back',
+          });
+          drawPlume(ctx, p.x - Math.cos(ang) * 4 * fs, p.y - Math.sin(ang) * 4 * fs, ang + Math.PI, 14 * fs, 2.6 * fs, '#ffb35a', t, i);
           ctx.save();
-          ctx.globalAlpha = a;
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = 9;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.fillStyle = '#e5e7eb';
           ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.tx, p.ty);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.tx, p.ty);
-          ctx.stroke();
+          ctx.ellipse(0, 0, 5 * fs, 1.8 * fs, 0, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
+        } else if (p.kind === 'energy') {
+          const life = 1 - p.age / p.maxAge;
+          drawBeam(ctx, p.x, p.y, p.tx, p.ty, {
+            color: p.color, width: (p.crit ? 4.6 : 3.2) * fs, t, intensity: Math.min(1, life * 1.6), phase: p.x,
+          });
         } else {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = 4;
+          const sp = Math.hypot(p.vx, p.vy) || 1;
+          const ux = p.vx / sp;
+          const uy = p.vy / sp;
+          const tail = (p.kind === 'enemy' ? 18 : 30) * fs;
+          const rgb = rgbOf(p.color);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
+          ctx.lineWidth = (p.kind === 'enemy' ? 5 : 3.6) * fs;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+          ctx.lineTo(p.x - ux * tail, p.y - uy * tail);
           ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 250, 240, 0.95)';
+          ctx.lineWidth = 1.5 * fs;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - ux * tail * 0.55, p.y - uy * tail * 0.55);
+          ctx.stroke();
+          ctx.restore();
+          drawGlow(ctx, p.x, p.y, (p.kind === 'enemy' ? 12 : 8) * fs, p.color, 0.85);
         }
       }
 
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const pt = parts[i];
-        pt.life += dt;
-        if (pt.life >= pt.maxLife) { parts.splice(i, 1); continue; }
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vx *= 0.94;
-        pt.vy *= 0.94;
-        const a = 1 - pt.life / pt.maxLife;
-        ctx.fillStyle = pt.color;
-        ctx.globalAlpha = a;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * a, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
+      // Front-layer effects (fireballs, flares, sparks, debris) over ships and projectiles
+      drawParticles(ctx, vfx, 'front');
 
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
