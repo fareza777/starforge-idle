@@ -390,6 +390,8 @@ export interface GuidedOnboardingState {
   starmapDone: boolean;
   missionsDone: boolean;
   spotlightMinimized?: boolean;
+  /** Tracks steps whose one-time Credit/Item reward has already been granted so replaying the guide never mints duplicate rewards. */
+  rewardedSteps?: GuidedOnboardingStepId[];
 }
 
 export type RadioSpeakerId =

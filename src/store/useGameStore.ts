@@ -1799,9 +1799,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     const shipStats = st.getShipComputedStats();
     const qty = Math.max(1, (activeAct?.outputQty ?? 1) * 2);
     const itemId = activeAct?.outputItemId;
+    const itemVal = itemId ? (ITEMS[itemId]?.sellValue ?? 3) : 3;
     const credits = Math.max(
-      12,
-      Math.round((activeAct?.creditsReward ?? 8) * 1.5 * shipStats.lootBonusMult)
+      8,
+      Math.round(((activeAct?.creditsReward ?? 0) * 1.5 + itemVal * 1.1) * shipStats.lootBonusMult)
     );
     const inv = { ...st.inventory };
     if (itemId) inv[itemId] = (inv[itemId] ?? 0) + qty;
@@ -2090,9 +2091,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     const flagKey = flagMap[step];
     if (go[flagKey]) return;
 
+    const prevRewarded = go.rewardedSteps ?? [];
+    const alreadyRewarded = prevRewarded.includes(step);
     const nextGo: GuidedOnboardingState = {
       ...go,
       [flagKey]: true,
+      rewardedSteps: alreadyRewarded ? prevRewarded : [...prevRewarded, step],
     };
     const allDone =
       nextGo.miningDone &&
@@ -2105,33 +2109,36 @@ export const useGameStore = create<GameState>((set, get) => ({
       nextGo.missionsDone;
 
     const rewardMap: Record<GuidedOnboardingStepId, { cr: number; itemId?: string; qty?: number; label: string }> = {
-      mining: { cr: 50, itemId: 'ferrite_ore', qty: 10, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
-      refining: { cr: 65, itemId: 'ferrite_plate', qty: 6, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
-      equip: { cr: 80, itemId: 'ferrite_plate', qty: 6, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
-      forge: { cr: 95, itemId: 'nav_data_core', qty: 2, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
-      combat: { cr: 110, itemId: 'patch_gel', qty: 10, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
-      market: { cr: 100, itemId: 'bio_algae', qty: 12, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
-      starmap: { cr: 110, itemId: 'cryo_crystal', qty: 6, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
-      missions: { cr: 150, itemId: 'titanium_alloy', qty: 4, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
+      mining: { cr: 30, itemId: 'ferrite_ore', qty: 8, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
+      refining: { cr: 40, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
+      equip: { cr: 45, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
+      forge: { cr: 50, itemId: 'nav_data_core', qty: 1, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
+      combat: { cr: 55, itemId: 'patch_gel', qty: 8, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
+      market: { cr: 60, itemId: 'bio_algae', qty: 10, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
+      starmap: { cr: 65, itemId: 'cryo_crystal', qty: 4, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
+      missions: { cr: 75, itemId: 'titanium_alloy', qty: 2, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
     };
     const rw = rewardMap[step];
+    const grantedCr = alreadyRewarded ? 0 : rw.cr;
     const inv = { ...st.inventory };
-    if (rw.itemId && rw.qty) {
+    if (!alreadyRewarded && rw.itemId && rw.qty) {
       inv[rw.itemId] = (inv[rw.itemId] ?? 0) + rw.qty;
     }
 
     sfxEngine.playUpgrade();
     set({
       guidedOnboarding: nextGo,
-      credits: st.credits + rw.cr,
+      credits: st.credits + grantedCr,
       inventory: inv,
       lootPopups: [
         ...st.lootPopups.slice(-4),
         {
           id: uid('pop'),
-          text: allDone
-            ? `STARWRIGHT ACADEMY COMPLETE (8/8)! +${rw.cr} CR — Full Command Unlocked!`
-            : `${rw.label} (+${rw.cr} CR)`,
+          text: alreadyRewarded
+            ? `${rw.label} (Replay Review)`
+            : allDone
+            ? `STARWRIGHT ACADEMY COMPLETE (8/8)! +${grantedCr} CR — Full Command Unlocked!`
+            : `${rw.label} (+${grantedCr} CR)`,
           color: '#34d399',
           createdAt: Date.now(),
         },
@@ -2158,6 +2165,20 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   replayGuidedOnboarding: () => {
+    const st = get();
+    const go = st.guidedOnboarding;
+    // Preserve all previously rewarded steps (and migrate already-done flags from legacy saves)
+    const legacyDone: GuidedOnboardingStepId[] = [];
+    if (go.miningDone) legacyDone.push('mining');
+    if (go.refiningDone) legacyDone.push('refining');
+    if (go.equipDone) legacyDone.push('equip');
+    if (go.forgeDone) legacyDone.push('forge');
+    if (go.combatDone) legacyDone.push('combat');
+    if (go.marketDone) legacyDone.push('market');
+    if (go.starmapDone) legacyDone.push('starmap');
+    if (go.missionsDone) legacyDone.push('missions');
+    const rewardedSteps = Array.from(new Set([...(go.rewardedSteps ?? []), ...legacyDone]));
+
     sfxEngine.playClick();
     set({
       activeView: 'skill',
@@ -2174,6 +2195,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         starmapDone: false,
         missionsDone: false,
         spotlightMinimized: false,
+        rewardedSteps,
       },
     });
     get().saveGame();

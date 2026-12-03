@@ -8,10 +8,18 @@ import {
   getSectorPriceQuote,
   getUnlockedConvoyCommodities,
 } from '../data/economyPhase3';
+import { EXPEDITIONS } from '../data/endgameSystems';
+import { MISSIONS } from '../data/questsAndAchievements';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ITEMS, SKILLS } from '../data/skills';
-import { BLACK_BOX_INVESTIGATIONS, MULTI_STAGE_STORY_OPS } from '../data/storyPhase2';
+import {
+  BLACK_BOX_INVESTIGATIONS,
+  ENGINEER_BUILD_TRIALS,
+  FACTION_STORYLINES,
+  MULTI_STAGE_STORY_OPS,
+} from '../data/storyPhase2';
+import { useGameStore } from '../store/useGameStore';
 
 describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
   it('has zero buy-cheap sell-high infinite money exploits across all 56 items, 25 sectors & 6 events', () => {
@@ -111,5 +119,83 @@ describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
       // Contract cash stays around fair market value (<= 2.2x base sell value, since Standing + bonus items add the rest)
       expect(c.rewardCredits, `${c.id} credit payout too inflated`).toBeLessThanOrEqual(deliveredBaseVal * 2.2);
     }
+  });
+
+  it('prevents early-game skill money printers, trial jackpots, free expeditions, and onboarding replay exploits', () => {
+    // 1. Extraction & Fabrication earn Credits through selling/refining output — never printing free direct cash
+    for (const sk of SKILLS) {
+      if (sk.category === 'extraction' || sk.category === 'fabrication') {
+        for (const a of sk.actions) {
+          expect(a.creditsReward, `${a.id} should not mint free direct CR`).toBe(0);
+        }
+      }
+      // Early-accessible skills (starter / skill_level / Sector 1 boss) Tier 1 must never print > 6,500 CR/hr
+      const isEarlyAccessible =
+        sk.unlockReq.type === 'starter' ||
+        sk.unlockReq.type === 'skill_level' ||
+        (sk.unlockReq.type === 'sector_boss' && (sk.unlockReq.sectorId ?? 99) <= 1);
+      if (isEarlyAccessible) {
+        const a = sk.actions[0];
+        const outVal = a.outputItemId ? (ITEMS[a.outputItemId]?.sellValue ?? 0) * (a.outputQty ?? 1) : 0;
+        const inVal = (a.inputs ?? []).reduce((s, c) => s + (ITEMS[c.itemId]?.sellValue ?? 0) * c.qty, 0);
+        const totalHr = ((a.creditsReward + Math.max(0, outVal - inVal)) / a.baseTime) * 3600;
+        expect(totalHr, `${sk.id} T1 prints ${Math.round(totalHr)} CR/hr`).toBeLessThanOrEqual(6500);
+      }
+    }
+
+    // 2. Engineering Build Trials stay disciplined (no 122k Sector 1 windfall) and Trial VI requires Hull T3+
+    const totalTrialCr = ENGINEER_BUILD_TRIALS.reduce((acc, t) => acc + t.rewardCredits, 0);
+    expect(totalTrialCr).toBeLessThanOrEqual(15000);
+    const tripleSyn = ENGINEER_BUILD_TRIALS.find((t) => t.id === 'trial_triple_synergy')!;
+    expect(
+      tripleSyn.check({
+        equippedCount: 6,
+        activeSynergies: 3,
+        attackPower: 100,
+        maxShield: 300,
+        critChance: 0.15,
+        hullTier: 1,
+      }).done
+    ).toBe(false);
+
+    // 3. Combined Sector 01 one-time payouts stay below 3,000 CR so Hull T2 (2,800 CR) + parts require real play
+    const act1MainCr = MISSIONS.filter((m) => m.kind === 'main' && m.act === 1).reduce((a, m) => a + m.rewardCredits, 0);
+    const act1OpCr = MULTI_STAGE_STORY_OPS[0].stages.reduce((a, s) => a + s.rewardCredits, 0);
+    const facStage1Cr = FACTION_STORYLINES.reduce((a, f) => a + f.steps[0].rewardCredits, 0);
+    const bb1Cr = BLACK_BOX_INVESTIGATIONS[0].rewardCredits;
+    expect(act1MainCr + act1OpCr + facStage1Cr + bb1Cr).toBeLessThanOrEqual(3000);
+
+    // 4. Starter Expedition requires Sector 01 Boss cleared and stays <= 1,800 CR/hr total value
+    const beltExp = EXPEDITIONS[0];
+    expect(beltExp.minSectorCleared).toBeGreaterThanOrEqual(1);
+    const beltItemVal = beltExp.rewardItems.reduce((a, r) => a + (ITEMS[r.itemId]?.sellValue ?? 0) * r.qty, 0);
+    const beltCrHr = ((beltExp.rewardCredits + beltItemVal) / beltExp.durationSec) * 3600;
+    expect(beltCrHr).toBeLessThanOrEqual(1800);
+
+    // 5. Replaying Guided Onboarding never awards Credits a second time
+    const snap = useGameStore.getState();
+    useGameStore.setState({
+      credits: 100,
+      guidedOnboarding: {
+        active: true,
+        storyOpeningDone: true,
+        miningDone: false,
+        refiningDone: false,
+        equipDone: false,
+        forgeDone: false,
+        combatDone: false,
+        marketDone: false,
+        starmapDone: false,
+        missionsDone: false,
+        rewardedSteps: [],
+      },
+    });
+    useGameStore.getState().completeGuidedStep('mining');
+    const afterFirst = useGameStore.getState().credits;
+    expect(afterFirst).toBeGreaterThan(100);
+    useGameStore.getState().replayGuidedOnboarding();
+    useGameStore.getState().completeGuidedStep('mining');
+    expect(useGameStore.getState().credits).toBe(afterFirst);
+    useGameStore.setState(snap, true);
   });
 });
