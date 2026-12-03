@@ -87,34 +87,79 @@ export const GalacticStageCanvas: React.FC = () => {
       const bgUrl = pickBiomeBackdrop(st.activeView, activeSectorId, activeSkillId);
       const bgImg = getBgImg(bgUrl);
 
-      ctx.fillStyle = '#090d16';
-      ctx.fillRect(0, 0, w, h);
-
-      if (bgImg) {
-        // Cover-fit with gentle subtle cinematic breathing pan (never clipped!)
-        const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight) * 1.06;
-        const dw = bgImg.naturalWidth * scale;
-        const dh = bgImg.naturalHeight * scale;
-        const ox = (w - dw) * 0.5 + Math.sin(t * 0.08) * 14;
-        const oy = (h - dh) * 0.5 + Math.cos(t * 0.06) * 8;
-        ctx.drawImage(bgImg, ox, oy, dw, dh);
-
-        // Soft dark atmospheric vignette for razor-sharp UI readability
-        const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-        vig.addColorStop(0, 'rgba(8, 12, 20, 0.14)');
-        vig.addColorStop(1, 'rgba(6, 9, 16, 0.52)');
-        ctx.fillStyle = vig;
+      if (st.theme === 'light-command') {
+        // Luminous AAA Aerospace Daylight Stratosphere Backdrop (crisp ceramic-sky telemetry!)
+        const sky = ctx.createLinearGradient(0, 0, w, h);
+        sky.addColorStop(0, '#eef4fb');
+        sky.addColorStop(0.52, '#dfe9f6');
+        sky.addColorStop(1, '#cfdff2');
+        ctx.fillStyle = sky;
         ctx.fillRect(0, 0, w, h);
-      }
 
-      // Gentle animated twinkling foreground stardust
-      for (const s of stars) {
-        s.y = (s.y + dt * s.spd) % 1;
-        const alpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + s.phase));
-        ctx.fillStyle = `rgba(235, 246, 255, ${alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.size, 0, Math.PI * 2);
-        ctx.fill();
+        if (bgImg) {
+          ctx.save();
+          ctx.globalAlpha = 0.14;
+          const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight) * 1.06;
+          const dw = bgImg.naturalWidth * scale;
+          const dh = bgImg.naturalHeight * scale;
+          const ox = (w - dw) * 0.5 + Math.sin(t * 0.08) * 14;
+          const oy = (h - dh) * 0.5 + Math.cos(t * 0.06) * 8;
+          ctx.drawImage(bgImg, ox, oy, dw, dh);
+          ctx.restore();
+        }
+
+        // Subtle Aerospace Orbital Grid & Horizon Arcs
+        ctx.save();
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.08)';
+        ctx.lineWidth = 1;
+        const cx = w * 0.52;
+        const cy = h * 0.92;
+        for (let r = 180; r <= Math.max(w, h) * 1.1; r += 160) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Delicate luminous daylight telemetry motes
+        for (const s of stars) {
+          s.y = (s.y + dt * s.spd * 0.65) % 1;
+          const alpha = 0.12 + 0.25 * (0.5 + 0.5 * Math.sin(t * 1.8 + s.phase));
+          ctx.fillStyle = `rgba(2, 132, 199, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * w, s.y * h, s.size * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = st.theme === 'tactical-amber' ? '#0d0906' : '#090d16';
+        ctx.fillRect(0, 0, w, h);
+
+        if (bgImg) {
+          // Cover-fit with gentle subtle cinematic breathing pan (never clipped!)
+          const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight) * 1.06;
+          const dw = bgImg.naturalWidth * scale;
+          const dh = bgImg.naturalHeight * scale;
+          const ox = (w - dw) * 0.5 + Math.sin(t * 0.08) * 14;
+          const oy = (h - dh) * 0.5 + Math.cos(t * 0.06) * 8;
+          ctx.drawImage(bgImg, ox, oy, dw, dh);
+
+          // Soft dark atmospheric vignette for razor-sharp UI readability
+          const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+          vig.addColorStop(0, st.theme === 'tactical-amber' ? 'rgba(20, 12, 5, 0.20)' : 'rgba(8, 12, 20, 0.14)');
+          vig.addColorStop(1, st.theme === 'tactical-amber' ? 'rgba(13, 8, 4, 0.62)' : 'rgba(6, 9, 16, 0.52)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Gentle animated twinkling foreground stardust
+        for (const s of stars) {
+          s.y = (s.y + dt * s.spd) % 1;
+          const alpha = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + s.phase));
+          ctx.fillStyle = `rgba(235, 246, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * w, s.y * h, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       rafId = requestAnimationFrame(render);

@@ -786,6 +786,7 @@ export const StarMapView: React.FC = () => {
         >
           <canvas
             ref={canvasRef}
+            data-onboard="starmap-canvas"
             onMouseMove={handleCanvasMove}
             onMouseLeave={() => setHoveredId(null)}
             onClick={handleCanvasClick}

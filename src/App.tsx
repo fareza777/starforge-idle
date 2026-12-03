@@ -41,6 +41,12 @@ export function App() {
   const [screen, setScreen] = useState<AppScreen>('splash');
   const [pendingSlotId, setPendingSlotId] = useState<SaveSlotId | undefined>(undefined);
   const activeView = useGameStore((s) => s.activeView);
+  const theme = useGameStore((s) => s.theme);
+
+  // Always keep body theme class synchronized on mount & theme change
+  useEffect(() => {
+    document.body.className = `theme-${theme}`;
+  }, [theme]);
 
   // Live 60fps deterministic simulation loop runs ONLY when inside the Command Bridge
   useEffect(() => {

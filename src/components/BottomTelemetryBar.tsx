@@ -123,6 +123,7 @@ export const BottomTelemetryBar: React.FC = () => {
 
       {/* Crisp Readable Bottom Telemetry Ticker Bar */}
       <footer
+        className="bottom-telemetry-bar"
         style={{
           height: 44,
           background: 'linear-gradient(180deg, rgba(8, 15, 29, 0.90) 0%, rgba(5, 9, 20, 0.96) 100%)',

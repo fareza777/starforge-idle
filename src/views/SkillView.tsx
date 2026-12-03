@@ -417,7 +417,13 @@ export const SkillView: React.FC = () => {
           {visibleActions.map((act, idx) => (
             <div
               key={act.id}
-              data-onboard={idx === 0 && skill.id === 'asteroid_mining' ? 'mining-first-action' : undefined}
+              data-onboard={
+                idx === 0
+                  ? skill.id === 'asteroid_mining'
+                    ? 'mining-first-action'
+                    : 'skill-first-action'
+                  : undefined
+              }
             >
               <ActionCard skill={skill} action={act} rank={rank} />
             </div>

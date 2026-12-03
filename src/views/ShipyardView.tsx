@@ -215,7 +215,15 @@ export const ShipyardView: React.FC = () => {
           ).map(([id, lbl, IconComp]) => (
             <button
               key={id}
-              data-onboard={id === 'armory' ? 'shipyard-armory-tab' : undefined}
+              data-onboard={
+                id === 'armory'
+                  ? 'shipyard-armory-tab'
+                  : id === 'forge'
+                  ? 'shipyard-forge-tab'
+                  : id === 'tuning'
+                  ? 'shipyard-tuning-tab'
+                  : undefined
+              }
               onClick={() => setTab(id)}
               style={{
                 display: 'flex',

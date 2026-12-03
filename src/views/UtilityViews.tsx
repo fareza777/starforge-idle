@@ -271,7 +271,7 @@ export const CargoView: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 11.5, color: '#9fb4d1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Quick Liquidate</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  <button className="baked-btn baked-btn-gold" style={{ padding: '5px 8px', fontSize: 12 }} onClick={() => sellItem(activeEntry.id, 1)}>
+                  <button data-onboard="cargo-first-sell" className="baked-btn baked-btn-gold" style={{ padding: '5px 8px', fontSize: 12 }} onClick={() => sellItem(activeEntry.id, 1)}>
                     Sell 1 (+{activeEntry.item.sellValue.toLocaleString()})
                   </button>
                   <button
@@ -431,7 +431,7 @@ export const MarketView: React.FC = () => {
       {/* Compact 2-Column Horizontal Supply Rows */}
       <div className="baked-panel" style={{ padding: 11, flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div className="market-compact-grid">
-          {stock.map((item) => {
+          {stock.map((item, idx) => {
             const unitPrice = Math.round(item.sellValue * 3.5);
             const totalPrice = unitPrice * buyQty;
             const owned = inventory[item.id] ?? 0;
@@ -488,6 +488,7 @@ export const MarketView: React.FC = () => {
                     )}
                   </div>
                   <button
+                    data-onboard={idx === 0 ? 'market-first-buy' : undefined}
                     className={`baked-btn ${buyQty === 1 ? 'baked-btn-primary' : 'baked-btn-gold'}`}
                     style={{ padding: '5px 11px', fontSize: 12, minWidth: 74 }}
                     disabled={!canAfford}
@@ -548,6 +549,7 @@ export const SettingsView: React.FC = () => {
   const exportSave = useGameStore((s) => s.exportSave);
   const importSave = useGameStore((s) => s.importSave);
   const resetSave = useGameStore((s) => s.resetSave);
+  const replayGuidedOnboarding = useGameStore((s) => s.replayGuidedOnboarding);
   const [importText, setImportText] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -555,12 +557,14 @@ export const SettingsView: React.FC = () => {
     <div style={{ padding: 14, height: '100%', overflowY: 'auto' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
         <div className="baked-panel" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--melvor-cyan)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Settings size={18} /> DISPLAY, THEME &amp; AUDIO
           </div>
 
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Interface Theme (Default: Deep-Space Dark)</div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 6, color: 'var(--text-primary)' }}>
+              Interface Theme
+            </div>
             <div style={{ display: 'flex', gap: 8 }}>
               {(
                 [
@@ -573,7 +577,7 @@ export const SettingsView: React.FC = () => {
                   key={id}
                   onClick={() => setTheme(id)}
                   className={`baked-btn ${theme === id ? 'baked-btn-gold' : 'baked-btn-primary'}`}
-                  style={{ flex: 1, fontSize: 11 }}
+                  style={{ flex: 1, fontSize: 11.5 }}
                 >
                   {label}
                 </button>
@@ -581,28 +585,46 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.16)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-              {sfxEnabled ? <Volume2 size={15} color="#38bdf8" /> : <VolumeX size={15} color="#64748b" />}
+          <div className="melvor-well" style={{ padding: 12, borderRadius: 8 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)' }}>
+              {sfxEnabled ? <Volume2 size={15} color="#0ea5e9" /> : <VolumeX size={15} color="#64748b" />}
               Tactical Audio &amp; Hull Ambience
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 6, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 6, cursor: 'pointer', color: 'var(--text-secondary)' }}>
               <input type="checkbox" checked={sfxEnabled} onChange={(e) => setAudioConfig(e.target.checked, ambienceEnabled, volume)} />
               Enable Combat, Drydock &amp; Bridge Sound Effects
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 8, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 8, cursor: 'pointer', color: 'var(--text-secondary)' }}>
               <input type="checkbox" checked={ambienceEnabled} onChange={(e) => setAudioConfig(sfxEnabled, e.target.checked, volume)} />
               Enable Deep-Space Reactor Ambience
             </label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
               <span>Volume: {Math.round(volume * 100)}%</span>
               <input type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(e) => setAudioConfig(sfxEnabled, ambienceEnabled, Number(e.target.value) / 100)} />
             </div>
           </div>
 
-          <div style={{ padding: 12, borderRadius: 8, background: 'rgba(2,6,23,0.55)', border: '1px solid rgba(148,163,184,0.14)', fontSize: 12, color: '#94a3b8' }}>
-            <strong style={{ color: '#e5b94c' }}>ABOUT STARWRIGHT</strong>
-            <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: '#cbd5e1' }}>
+          <div className="melvor-well" style={{ padding: 12, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: 'var(--melvor-gold)' }}>
+                STARWRIGHT ACADEMY (8-STAGE GUIDE)
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                Replay the full interactive spotlight tour covering Mining, Refining, 3D Ship Builder, Forge, Combat, Market, Star-Map &amp; Story.
+              </div>
+            </div>
+            <button
+              className="baked-btn baked-btn-gold"
+              style={{ padding: '6px 12px', fontSize: 11.5, flexShrink: 0 }}
+              onClick={replayGuidedOnboarding}
+            >
+              Replay Guide
+            </button>
+          </div>
+
+          <div className="melvor-well" style={{ padding: 12, borderRadius: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+            <strong style={{ color: 'var(--melvor-gold)' }}>ABOUT STARWRIGHT</strong>
+            <p className="text-justified" style={{ margin: '6px 0 0', lineHeight: 1.55, fontSize: 13.5, color: 'var(--text-secondary)' }}>
               Developed by <strong>F7 Developer</strong>. Command an independent modular flagship across twenty-five frontier sectors, master fifty galactic disciplines, engineer ten evolving starship classes with fourteen customizable hardpoints, complete thirty story and faction operations, and continue fleet operations seamlessly while offline.
             </p>
           </div>

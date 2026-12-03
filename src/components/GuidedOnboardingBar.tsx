@@ -1,198 +1,351 @@
-import React from 'react';
-import { CheckCircle2, ChevronRight, Compass, Pickaxe, Rocket, Swords, X } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Coins,
+  Compass,
+  Eye,
+  EyeOff,
+  Flame,
+  Hammer,
+  Map,
+  Pickaxe,
+  Rocket,
+  ScrollText,
+  Swords,
+  X,
+} from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { sfxEngine } from '../audio/sfxEngine';
+import { GuidedOnboardingStepId } from '../types/game';
+
+interface OnboardingStageMeta {
+  id: GuidedOnboardingStepId;
+  num: number;
+  shortLabel: string;
+  title: string;
+  instruction: string;
+  deepTip: string;
+  reward: string;
+  ctaLabel: string;
+  icon: React.FC<{ size?: number; color?: string }>;
+  done: boolean;
+  onGo: () => void;
+}
 
 /**
- * Interactive 3-step Guided Bridge Onboarding bar shown on new campaigns (skippable anytime):
- *   1. Engage Asteroid Mining & begin harvesting initial ore (+150 CR)
- *   2. Open Ship Builder & mount/enhance 1 modular part (+200 CR & +5 Ferrite Plate)
- *   3. Open Combat & defeat 1st Sector 01 hostile (+300 CR & +10 Patch Gel)
+ * Comprehensive 8-Stage Starwright Commissioning Academy Bar:
+ * Covers the ENTIRE game loop end-to-end:
+ *  1. Extraction Bay (Asteroid Mining)
+ *  2. Foundry Refining (Ore Refining production chain)
+ *  3. 3D Ship Builder (Live 3D Hardpoint Mounting)
+ *  4. Blueprint Forge & Core Tuning (Crafting / Enhancing +1..+10)
+ *  5. Sector 01 Tactical Combat (Stances, Abilities & Auto-Repair)
+ *  6. Cargo Hold & Starport Market (Economy & Supply Trading)
+ *  7. Galactic Star-Map (25 Sectors, Anomalies & Mystery Planets)
+ *  8. Story & Ops Command Hub (5-Act Campaign, Factions, Black-Boxes & Trials)
  */
 export const GuidedOnboardingBar: React.FC = () => {
   const guided = useGameStore((s) => s.guidedOnboarding);
   const dismiss = useGameStore((s) => s.dismissGuidedOnboarding);
+  const toggleSpotlight = useGameStore((s) => s.toggleOnboardingSpotlight);
+  const completeGuidedStep = useGameStore((s) => s.completeGuidedStep);
   const selectSkill = useGameStore((s) => s.selectSkill);
   const setView = useGameStore((s) => s.setView);
   const activeView = useGameStore((s) => s.activeView);
+  const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeStoryId = useGameStore((s) => s.story.activeStoryId);
+  const [manualOpen, setManualOpen] = useState(false);
 
   if (!guided.active || !guided.storyOpeningDone || activeStoryId) return null;
 
-  const doneCount = (guided.miningDone ? 1 : 0) + (guided.equipDone ? 1 : 0) + (guided.combatDone ? 1 : 0);
-  const allDone = doneCount === 3;
-
-  const steps = [
+  const stages: OnboardingStageMeta[] = [
     {
-      id: 'mining' as const,
-      done: guided.miningDone,
-      label: '1. Harvest First Ore',
-      instruction: 'Select any Asteroid Mining operation below to harvest your first Ferrite Ore.',
-      ctaLabel: activeView === 'skill' ? 'Mining Active Deck' : 'Go to Mining',
-      reward: '+150 CR',
+      id: 'mining',
+      num: 1,
+      shortLabel: '1. Mining',
+      title: 'Extraction Bay — Harvest First Ore',
+      instruction: 'Start any Asteroid Mining operation on the Extraction Bay deck to harvest raw Ferrite Ore and begin gaining Discipline XP & Mastery.',
+      deepTip: 'All 50 ship disciplines are grouped into 5 Decks (TAC / EXT / FAB / SCI / OPS) on the left rail. Operations run continuously—even while offline!',
+      reward: '+150 CR & +12 Ore',
+      ctaLabel: activeView === 'skill' && selectedSkillId === 'asteroid_mining' ? 'Mining Active' : 'Open Mining',
       icon: Pickaxe,
+      done: guided.miningDone,
       onGo: () => {
         sfxEngine.playClick();
         selectSkill('asteroid_mining');
       },
     },
     {
-      id: 'equip' as const,
-      done: guided.equipDone,
-      label: '2. Mount / Upgrade Module',
-      instruction: 'Open Ship Builder and mount your spare starter part (or enhance any equipped hardpoint) on your 3D flagship.',
+      id: 'refining',
+      num: 2,
+      shortLabel: '2. Refining',
+      title: 'Starwright Foundry — Smelt Ferrite Plates',
+      instruction: 'Switch to Ore Refining (FAB Deck) and smelt raw Ferrite Ore into refined Ferrite Plates used for ship construction and upgrades.',
+      deepTip: 'Extraction feeds Fabrication! Refined alloys unlock blueprint crafting, part enhancement (+1 to +10), and Hull Tier evolutions (T1 → T10).',
+      reward: '+200 CR & +8 Plates',
+      ctaLabel: activeView === 'skill' && selectedSkillId === 'ore_refining' ? 'Refining Active' : 'Open Ore Refining',
+      icon: Flame,
+      done: guided.refiningDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        selectSkill('ore_refining');
+      },
+    },
+    {
+      id: 'equip',
+      num: 3,
+      shortLabel: '3. 3D Equip',
+      title: '3D Ship Builder — Mount Modular Hardware',
+      instruction: 'Open Ship Builder and click "Equip 3D" on a spare modular part to watch it assemble live onto your rotating 3D flagship hull.',
+      deepTip: 'Every flagship has 14 live 3D hardpoints, 6 Modular Set Synergies, 3 Loadout Presets (Mining / Boss / Speed), and 6 paint coatings.',
+      reward: '+250 CR & +8 Plates',
       ctaLabel: activeView === 'shipyard' ? 'In Ship Builder' : 'Open Ship Builder',
-      reward: '+200 CR & +5 Plates',
       icon: Rocket,
+      done: guided.equipDone,
       onGo: () => {
         sfxEngine.playClick();
         setView('shipyard');
       },
     },
     {
-      id: 'combat' as const,
-      done: guided.combatDone,
-      label: '3. Defeat 1st Hostile',
-      instruction: 'Open Sector 01 Combat and engage the first hostile patrol to unlock deeper targets.',
-      ctaLabel: activeView === 'combat' ? 'In Combat Deck' : 'Open Combat',
-      reward: '+300 CR & +10 Patch Gel',
+      id: 'forge',
+      num: 4,
+      shortLabel: '4. Forge',
+      title: 'Blueprint Forge & Core Tuning',
+      instruction: 'Inside Ship Builder, craft a blueprint in "Craft Parts", enhance an equipped part (+1), OR tune a hardpoint under "Core Tuning".',
+      deepTip: 'Rare, Epic, and Legendary blueprints drop from Sector Bosses, Uncharted Mystery Planets, Factions, and Black-Box decodes!',
+      reward: '+300 CR & +4 Nav Cores',
+      ctaLabel: activeView === 'shipyard' ? 'Open Craft / Tune' : 'Open Ship Builder',
+      icon: Hammer,
+      done: guided.forgeDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        setView('shipyard');
+      },
+    },
+    {
+      id: 'combat',
+      num: 5,
+      shortLabel: '5. Combat',
+      title: 'Tactical Bridge — Defeat 1st Sector Hostile',
+      instruction: 'Deploy to Sector 01 Combat and click Fight on the first hostile patrol. Match weapon styles to enemy weaknesses and use Overdrive / Shield Surge!',
+      deepTip: 'Auto-Repair triggers automatically when hull HP dips below your threshold. Watch for orange Boss Siege telegraphs—switch to Defensive Stance or Shield Surge to parry!',
+      reward: '+350 CR & +12 Patch Gel',
+      ctaLabel: activeView === 'combat' ? 'In Combat' : 'Open Combat',
       icon: Swords,
+      done: guided.combatDone,
       onGo: () => {
         sfxEngine.playClick();
         setView('combat');
       },
     },
+    {
+      id: 'market',
+      num: 6,
+      shortLabel: '6. Market',
+      title: 'Cargo Hold & Starport Exchange',
+      instruction: 'Open Cargo Hold or Market to sell surplus ore/loot for Credits, or purchase emergency Repair Kits & alloys in ×1 / ×5 / ×25 batches.',
+      deepTip: 'Keep essential alloys stocked for hull evolutions while selling excess common salvage to fund module tuning and repair supplies.',
+      reward: '+300 CR & +8 Titanium',
+      ctaLabel: activeView === 'market' || activeView === 'cargo' ? 'In Trade Deck' : 'Open Market',
+      icon: Coins,
+      done: guided.marketDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        setView('market');
+      },
+    },
+    {
+      id: 'starmap',
+      num: 7,
+      shortLabel: '7. Star Map',
+      title: 'Galactic Star-Map — 25 Sectors & Mystery Planets',
+      instruction: 'Open the Star Map to survey all 3 galactic regions (25 Sectors), click pulsing Sector Anomalies for bonus loot, and inspect Uncharted Mystery Planets.',
+      deepTip: 'Each Sector grants a unique passive Location Buff. Exploring Uncharted Mystery Planets guarantees rare 3D Ship Part Blueprints!',
+      reward: '+350 CR & +10 Cryo',
+      ctaLabel: activeView === 'starmap' ? 'Confirm Star Map' : 'Open Star Map',
+      icon: Map,
+      done: guided.starmapDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        if (activeView === 'starmap' && !guided.starmapDone) {
+          completeGuidedStep('starmap');
+        } else {
+          setView('starmap');
+        }
+      },
+    },
+    {
+      id: 'missions',
+      num: 8,
+      shortLabel: '8. Story & Ops',
+      title: 'Command Hub — 5-Act Story, Factions & Rivals',
+      instruction: 'Open Story & Ops to replay Story Transmissions, advance 4 Faction Contracts, decode Black-Box Wreckage, challenge Ace Rivals, and complete Build Trials.',
+      deepTip: 'Clearing Sector 05, 10, 15, 18, 20, and 25 bosses unlocks voiced Story Acts—including a permanent campaign choice at Sector 15!',
+      reward: '+500 CR & +6 Aether',
+      ctaLabel: activeView === 'missions' ? 'Graduate Academy' : 'Open Story & Ops',
+      icon: ScrollText,
+      done: guided.missionsDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        if (activeView === 'missions' && !guided.missionsDone) {
+          completeGuidedStep('missions');
+        } else {
+          setView('missions');
+        }
+      },
+    },
   ];
 
-  const currentStep = steps.find((s) => !s.done) ?? null;
+  const doneCount = stages.filter((s) => s.done).length;
+  const totalCount = stages.length;
+  const allDone = doneCount === totalCount;
+  const pct = Math.round((doneCount / totalCount) * 100);
+  const currentStep = stages.find((s) => !s.done) ?? null;
 
   return (
-    <div
-      style={{
-        padding: '8px 14px',
-        background: allDone
-          ? 'linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(8, 18, 34, 0.94))'
-          : 'linear-gradient(90deg, rgba(14, 116, 144, 0.28), rgba(8, 15, 30, 0.95))',
-        borderBottom: `1px solid ${allDone ? 'rgba(52, 211, 153, 0.58)' : 'rgba(56, 189, 248, 0.42)'}`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-        flexShrink: 0,
-      }}
-    >
-      {/* Top Row: Step Pills + Skip / Finish */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+    <div className={`guided-bar-shell ${allDone ? 'is-complete' : ''}`}>
+      {/* Row 1: Title, Progress Bar, 8 Interactive Stage Chips, Controls */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
           <span
-            className="font-display"
+            className="font-display guided-bar-title"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               fontSize: 12.5,
-              fontWeight: 800,
-              letterSpacing: '0.08em',
-              color: allDone ? '#6ee7b7' : '#f6c445',
+              fontWeight: 700,
+              letterSpacing: '0.07em',
               whiteSpace: 'nowrap',
             }}
           >
-            <Compass size={14} color={allDone ? '#6ee7b7' : '#38bdf8'} />
-            {allDone ? 'COMMISSIONING COMPLETE (3/3)' : `FIRST-LAUNCH GUIDE (${doneCount}/3)`}
+            <Compass size={14} />
+            {allDone ? `ACADEMY GRADUATED (${doneCount}/${totalCount})` : `STARWRIGHT ACADEMY (${doneCount}/${totalCount} • ${pct}%)`}
           </span>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {steps.map((st) => {
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+            {stages.map((st) => {
               const Icon = st.icon;
               const isCurrent = currentStep?.id === st.id;
               return (
                 <button
                   key={st.id}
                   onClick={st.onGo}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '4px 10px',
-                    borderRadius: 99,
-                    cursor: 'pointer',
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                    background: st.done
-                      ? 'rgba(16, 185, 129, 0.22)'
-                      : isCurrent
-                      ? 'rgba(56, 189, 248, 0.24)'
-                      : 'rgba(8, 16, 32, 0.85)',
-                    border: `1.5px solid ${
-                      st.done ? '#34d399' : isCurrent ? '#38bdf8' : 'rgba(148, 163, 184, 0.28)'
-                    }`,
-                    boxShadow: isCurrent ? '0 0 12px rgba(56, 189, 248, 0.35)' : 'none',
-                    color: st.done ? '#86efac' : '#f8fafc',
-                  }}
+                  title={`${st.title} — Reward: ${st.reward}`}
+                  className={`guided-chip ${st.done ? 'is-done' : isCurrent ? 'is-current' : ''}`}
                 >
-                  {st.done ? (
-                    <CheckCircle2 size={12} color="#34d399" />
-                  ) : (
-                    <Icon size={12} color={isCurrent ? '#7dd3fc' : '#94a3b8'} />
-                  )}
-                  <span style={{ textDecoration: st.done ? 'line-through' : 'none' }}>{st.label}</span>
-                  {!st.done && (
-                    <span style={{ color: '#f6c445', fontSize: 10.5 }}>{st.reward}</span>
-                  )}
+                  {st.done ? <CheckCircle2 size={11} /> : <Icon size={11} />}
+                  <span style={{ textDecoration: st.done ? 'line-through' : 'none' }}>{st.shortLabel}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            sfxEngine.playClick();
-            dismiss();
-          }}
-          title="Skip or close First-Launch Guide"
-          style={{
-            background: allDone ? 'rgba(16, 185, 129, 0.30)' : 'rgba(15, 23, 42, 0.82)',
-            border: `1px solid ${allDone ? '#34d399' : 'rgba(148, 163, 184, 0.32)'}`,
-            borderRadius: 5,
-            padding: allDone ? '4px 12px' : '4px 9px',
-            color: allDone ? '#ffffff' : '#cbd5e1',
-            fontSize: 11.5,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-          }}
-        >
-          {allDone ? 'Complete Guide' : <><X size={12} /> Skip Guide</>}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+          {!allDone && (
+            <button
+              onClick={toggleSpotlight}
+              className="guided-ctrl-btn"
+              title={guided.spotlightMinimized ? 'Show Spotlight Highlight' : 'Minimize Spotlight Overlay'}
+            >
+              {guided.spotlightMinimized ? <Eye size={12} /> : <EyeOff size={12} />}
+              {guided.spotlightMinimized ? 'Show Spotlight' : 'Hide Spotlight'}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              setManualOpen((v) => !v);
+            }}
+            className="guided-ctrl-btn"
+            title="Expand Complete 8-Stage Starwright Field Manual"
+          >
+            <BookOpen size={12} /> Field Manual {manualOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              dismiss();
+            }}
+            className={`guided-ctrl-btn ${allDone ? 'is-finish' : ''}`}
+            title="Dismiss Starwright Academy Guide"
+          >
+            {allDone ? 'Finish Academy' : <><X size={12} /> Skip</>}
+          </button>
+        </div>
       </div>
 
-      {/* Active Step Tactical Directive Strip */}
+      {/* Row 2: Active Objective Tactical Directive Strip */}
       {currentStep && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            padding: '5px 10px',
-            borderRadius: 5,
-            background: 'rgba(4, 10, 22, 0.72)',
-            border: '1px solid rgba(56, 189, 248, 0.24)',
-          }}
-        >
-          <span style={{ fontSize: 12, color: '#dbe7f5', lineHeight: 1.4 }}>
-            <strong style={{ color: '#38bdf8' }}>NEXT OBJECTIVE:</strong> {currentStep.instruction}
-          </span>
+        <div className="guided-directive-strip">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 12.5, lineHeight: 1.4 }} className="guided-directive-text">
+              <strong className="guided-accent-label">STAGE {currentStep.num}/8 — {currentStep.title.toUpperCase()}:</strong>{' '}
+              {currentStep.instruction}{' '}
+              <span className="guided-reward-pill">{currentStep.reward}</span>
+            </div>
+            <div style={{ fontSize: 11.5, lineHeight: 1.35 }} className="guided-tip-text">
+              <strong>TACTICAL BRIEF:</strong> {currentStep.deepTip}
+            </div>
+          </div>
           <button
             data-onboard="guide-jump-btn"
             onClick={currentStep.onGo}
             className="baked-btn baked-btn-primary"
-            style={{ padding: '4px 10px', fontSize: 11.5, flexShrink: 0 }}
+            style={{ padding: '4px 11px', fontSize: 11.5, flexShrink: 0 }}
           >
             {currentStep.ctaLabel} <ChevronRight size={12} />
           </button>
+        </div>
+      )}
+
+      {/* Optional Expandable Full 8-Stage Starwright Field Manual */}
+      {manualOpen && (
+        <div className="guided-manual-drawer">
+          {stages.map((st) => {
+            const Icon = st.icon;
+            const isCurrent = currentStep?.id === st.id;
+            return (
+              <div
+                key={st.id}
+                className={`guided-manual-card ${st.done ? 'is-done' : isCurrent ? 'is-current' : ''}`}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <div className="font-display" style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {st.done ? <CheckCircle2 size={13} color="#10b981" /> : <Icon size={13} />}
+                    {st.num}. {st.title}
+                  </div>
+                  <span className="guided-reward-pill">{st.done ? 'DONE' : st.reward}</span>
+                </div>
+                <p style={{ margin: '4px 0 3px', fontSize: 11.5, lineHeight: 1.45 }} className="guided-directive-text">
+                  {st.instruction}
+                </p>
+                <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4 }} className="guided-tip-text">
+                  {st.deepTip}
+                </p>
+                {!st.done && (
+                  <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      onClick={() => {
+                        setManualOpen(false);
+                        st.onGo();
+                      }}
+                      className="baked-btn baked-btn-primary"
+                      style={{ padding: '3px 9px', fontSize: 11 }}
+                    >
+                      {st.ctaLabel} <ChevronRight size={11} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

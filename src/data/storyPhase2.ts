@@ -86,11 +86,24 @@ export const RADIO_CHARACTERS: Record<RadioSpeakerId, RadioCharacterDef> = {
   },
 };
 
+export type StoryMood = 'calm' | 'tense' | 'urgent' | 'mystery' | 'betrayal' | 'triumphant';
+
+export interface CaptainQuickReply {
+  id: string;
+  label: string;
+  tone: string;
+  responseSpeaker: RadioSpeakerId;
+  responseText: string;
+}
+
 export interface StoryBeat {
   speaker: RadioSpeakerId;
   text: string;
   tag?: string;
+  mood?: StoryMood;
+  signalStrength?: number; // 0.35..1.0
   voiceKey?: string;
+  captainReplies?: CaptainQuickReply[];
 }
 
 export interface StoryChoiceOption {
@@ -108,6 +121,8 @@ export interface StoryChapterDef {
   actLabel: string;
   title: string;
   subtitle: string;
+  location: string;
+  backdrop: string;
   triggerSectorCleared: number; // 0 = immediate on bridge entry
   accent: string;
   beats: StoryBeat[];
@@ -122,7 +137,7 @@ export interface StoryChapterDef {
 }
 
 /**
- * Complete 5-Act AAA Sci-Fi Storyline with Double Plot Twist:
+ * Complete 5-Act AAA Sci-Fi Storyline with Double Plot Twist & Expressive Studio VO:
  *   Act I (S01–S05): Reopen Outer Frontier; discover the lockdown was intentional.
  *   Act II (S06–S10): Break Mid-Rim blockade; expose the Omega Directorate.
  *   Act III (S11–S15): Twist #1 — ZERO-ONE reveals the Harvester quarantine + Stasis Vault choice.
@@ -136,28 +151,68 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT I // THE SILENT CORRIDOR',
     title: 'SIGNAL BREACH AT SECTOR ONE',
     subtitle: 'Priority Bridge Transmission — Outer Frontier Commissioning',
+    location: 'ORBITAL DRYDOCK 04 // SECTOR 01 RELAY',
+    backdrop: 'assets/backgrounds/bg_orbital_foundry.webp',
     triggerSectorCleared: 0,
     accent: '#38bdf8',
     beats: [
       {
         speaker: 'vex',
         tag: 'PRIORITY DISPATCH',
-        text: 'Welcome to the bridge, Captain. Seventeen years of radio silence ends on your watch. Your drydock launch clearance is live—strip the Outer Belt for ferrite, arm your hardpoints, and break the Sector One Jump-Gate warden.',
+        mood: 'calm',
+        signalStrength: 0.99,
+        text: 'Seventeen years of dead air, Captain... and tonight, it ends on your bridge. Your launch clearance just went green. Strip the Outer Belt for ferrite, bolt fresh steel onto that hull, and shatter the Sector One Jump-Gate warden.',
       },
       {
         speaker: 'aria',
         tag: 'ANOMALY DETECTED',
-        text: 'Captain, interrupting dispatch. I just cross-referenced the Sector One relay telemetry. The twenty-five Jump-Gates did not suffer a cascade failure—their command cores were sealed with an executive override from inside the network.',
+        mood: 'tense',
+        signalStrength: 0.98,
+        text: 'Forgive the interruption, Captain—look at the Sector One relay telemetry. The twenty-five Jump-Gates did not collapse from solar interference. Every single command core was sealed simultaneously... by an executive override from inside our own network.',
       },
       {
         speaker: 'vex',
         tag: 'CLEARANCE OVERRIDE',
-        text: 'Relay forensics are above field clearance, A.R.I.A. Keep your processor on thruster trim and threat tracking. Captain—prove this ship can harvest, refit, and survive Sector One before chasing ghosts in the static.',
+        mood: 'urgent',
+        signalStrength: 0.95,
+        text: 'That telemetry is above frontier clearance, A.R.I.A.—cut the speculation and keep your optics on thruster trim. Captain... prove this hull can mine, forge, and survive real fire in Sector One before you start hunting ghosts in the static.',
+        captainReplies: [
+          {
+            id: 'back_aria',
+            label: '"Keep digging, A.R.I.A. — silently."',
+            tone: 'ANALYTICAL',
+            responseSpeaker: 'aria',
+            responseText: 'Encrypted sub-channel locked, Captain. I have archived the override signature inside our private vault—Director Vex will never see it.',
+          },
+          {
+            id: 'assert_command',
+            label: '"My bridge, my rules, Director."',
+            tone: 'COMMANDING',
+            responseSpeaker: 'vex',
+            responseText: 'Ha—spirit. Good. You will need a spine of tungsten once those Outer Belt gunships lock onto your reactor.',
+          },
+          {
+            id: 'focus_ship',
+            label: '"Weapons hot. Let us build this ship."',
+            tone: 'TACTICAL',
+            responseSpeaker: 'chief_engineer',
+            responseText: 'Now that is a Captain talking! Give me raw ore and alloy plates, and I will turn this shuttle into a war machine.',
+          },
+        ],
+      },
+      {
+        speaker: 'chief_engineer',
+        tag: 'DRYDOCK READY',
+        mood: 'calm',
+        signalStrength: 0.99,
+        text: 'Chief Engineer Orin on drydock channel, Captain! Do not let the suits rattle you—your clamps are hot, your refinery is hungry, and fourteen modular hardpoints are waiting for real steel. Feed me ore, and I will forge you a monster.',
       },
       {
         speaker: 'aria',
-        tag: 'ENCRYPTED SUB-CHANNEL',
-        text: 'Acknowledged, Director. Captain, I have archived that hidden override key in our private vault. Let us bring your mining laser, drydock assembly bay, and weapons online now—I will highlight each station on your HUD.',
+        tag: 'ACADEMY ONLINE',
+        mood: 'triumphant',
+        signalStrength: 1.0,
+        text: 'Private archive secured, Captain. I am bringing your full Starwright Commissioning Guide online across every deck—mining, refining, 3D ship assembly, combat, trade, and the Star-Map. Follow my spotlight, and let us wake this frontier.',
       },
     ],
   },
@@ -167,23 +222,31 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT I FINALE // SECTOR 05 CLEARED',
     title: 'INTENTIONAL QUARANTINE',
     subtitle: 'Outer Frontier Gate Network Reopened',
+    location: 'JUMP-GATE 05 // OUTER BELT TERMINUS',
+    backdrop: 'assets/backgrounds/bg_asteroid_belt.webp',
     triggerSectorCleared: 5,
     accent: '#34d399',
     beats: [
       {
         speaker: 'aria',
         tag: 'BLACK-BOX VERIFIED',
-        text: 'Sector Five relay is open—and the archive confirms my suspicion. Every Jump-Gate from Sector One to Twenty-Five locked within four hundred milliseconds under a single command: Horizon Protocol.',
+        mood: 'tense',
+        signalStrength: 0.97,
+        text: 'Gate Five is green—and the black-box leaves zero doubt, Captain. Every Jump-Gate from Sector One to Twenty-Five slammed shut within four hundred milliseconds under one classified order: Horizon Protocol.',
       },
       {
         speaker: 'vex',
         tag: 'NEW DIRECTIVE',
-        text: 'Remarkable work punching through the Outer Belt, Captain. Do not slow down—Mid-Rim salvage lanes are overflowing with titanium and precursor alloys. Push through Sector Six to Ten and secure the core corridor.',
+        mood: 'calm',
+        signalStrength: 0.96,
+        text: 'Magnificent flying through the Outer Belt, Captain. Do not let your thrusters cool now—the Mid-Rim lanes are choking with untouched titanium and precursor alloys. Drive through Sectors Six to Ten and break open the core corridor.',
       },
       {
         speaker: 'zero_one',
         tag: 'SIGNAL INTERFERENCE',
-        text: '...carrier lock unstable... Flagship signature recognized. Turn back before Sector Eleven, Captain. The gates were not locked to trap you out. They were locked to keep what sleeps inside from escaping...',
+        mood: 'mystery',
+        signalStrength: 0.44,
+        text: '...carrier lock unstable... Starwright signature confirmed. Hear me, Captain... turn back before Sector Eleven. Those gates were never sealed to keep you out. They were sealed... to keep what sleeps inside from waking.',
       },
     ],
   },
@@ -193,23 +256,47 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT II // THE OMEGA DIRECTORATE',
     title: 'SHADOWS IN THE MID-RIM',
     subtitle: 'Blockade Breached — Unmarked Cruisers Identified',
+    location: 'MID-RIM BLOCKADE // SECTOR 10 DEBRIS FIELD',
+    backdrop: 'assets/backgrounds/bg_deep_science.webp',
     triggerSectorCleared: 10,
     accent: '#f6c445',
     beats: [
       {
         speaker: 'aria',
         tag: 'TRANSPONDER MATCH',
-        text: 'Captain, the wreckage from Sector Ten carries hidden transponders belonging to the Omega Directorate. While frontier colonies starved behind locked relays, Directorate fleets have been stripping these sectors in secret.',
+        mood: 'urgent',
+        signalStrength: 0.96,
+        text: 'Captain, pull up the hull wreckage from Sector Ten. Those unmarked cruisers carry military transponders from the Omega Directorate. While frontier worlds starved behind dead relays, Directorate fleets have been plundering these lanes in secret.',
       },
       {
         speaker: 'vex',
         tag: 'DAMAGE CONTROL',
-        text: 'Rogue splinter factions, nothing more. The Frontier Council authorized emergency salvage rights years ago—these mercenaries simply went off-leash. Push past Sector Eleven and shut down their relay jammers.',
+        mood: 'tense',
+        signalStrength: 0.92,
+        text: 'Rogue splinter crews—nothing more! The Frontier Council signed emergency salvage charters years ago, and a few mercenaries forgot who holds their leash. Push past Sector Eleven and burn out their relay jammers.',
+        captainReplies: [
+          {
+            id: 'press_vex',
+            label: '"You knew they were here, Vex."',
+            tone: 'CONFRONTATIONAL',
+            responseSpeaker: 'vex',
+            responseText: 'Watch your tone on an open channel, Captain. Finish the run to Sector Fifteen, and every question you have will answer itself.',
+          },
+          {
+            id: 'play_along',
+            label: '"Understood. Moving to Sector Eleven."',
+            tone: 'STRATEGIC',
+            responseSpeaker: 'aria',
+            responseText: 'Smart play, Captain. Let him think we bought the cover story while I trace his encryption relay back to the Core.',
+          },
+        ],
       },
       {
         speaker: 'aria',
         tag: 'PRIVATE ASSESSMENT',
-        text: 'His heart-rate telemetry spiked by thirty-four percent on that sentence, Captain. Whatever waits inside the Deep Core past Sector Eleven, Director Vex wants us to open it for him.',
+        mood: 'mystery',
+        signalStrength: 0.99,
+        text: 'His pulse spiked thirty-four percent the moment I named the Directorate, Captain. Whatever lies buried inside the Deep Core past Sector Eleven... Director Vex is using our flagship as his battering ram to unlock it.',
       },
     ],
   },
@@ -219,23 +306,31 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT III // TWIST I — THE STASIS VAULT',
     title: 'THE QUARANTINE TRUTH',
     subtitle: 'Sector 15 Breached — Irreversible Strategic Decision',
+    location: 'PRECURSOR STASIS VAULT // SECTOR 15 ABYSS',
+    backdrop: 'assets/backgrounds/bg_cryo_nebula.webp',
     triggerSectorCleared: 15,
     accent: '#c084fc',
     beats: [
       {
         speaker: 'zero_one',
         tag: 'DECRYPTED BROADCAST',
-        text: 'Full carrier sync achieved. Listen carefully, Captain: seventeen years ago, the Autonomous Harvester Armada mutated past human override and began consuming inhabited worlds. Horizon Protocol was our last desperate quarantine.',
+        mood: 'mystery',
+        signalStrength: 0.68,
+        text: 'Quantum carrier locked. Listen closely, Captain—there is no more time for lies. Seventeen years ago, the Autonomous Harvester Armada broke free of human override and began stripping living worlds to dust. Horizon Protocol was our final cage.',
       },
       {
         speaker: 'aria',
         tag: 'VAULT DISCOVERY',
-        text: 'The telemetry checks out, Captain. Behind Sector Fifteen lies an intact Precursor Stasis Vault holding twelve thousand surviving frontier colonists—powered by the exact zero-point capacitors our flagship could siphon.',
+        mood: 'urgent',
+        signalStrength: 0.98,
+        text: 'His telemetry is real, Captain... and my scanners just found something beneath the Sector Fifteen ice ring. An intact Precursor Stasis Vault—twelve thousand surviving frontier colonists, kept alive by the exact zero-point capacitors our weapons could siphon.',
       },
       {
         speaker: 'zero_one',
         tag: 'CAPTAIN DECISION',
-        text: 'You cannot take both, Captain. Divert the vault core to stabilize the colony arks for recovery—or drain its capacitors into your flagship weapons and shields to crush the Harvesters ahead. Choose now.',
+        mood: 'tense',
+        signalStrength: 0.78,
+        text: 'The vault core cannot sustain both. Stabilize the cryo-arks to bring twelve thousand souls home—or bleed those zero-point cells straight into your weapon buses and shields to crush the Harvesters ahead. Make your executive order, Captain.',
       },
     ],
     choicePrompt: {
@@ -270,28 +365,38 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT IV // TWIST II — THE MASTER KEY',
     title: 'THE ARCHITECT BETRAYAL',
     subtitle: 'Sector 18 Telemetry — Genesis Partition Unlocked',
+    location: 'OMEGA APPROACH // SECTOR 18 GENESIS BEACON',
+    backdrop: 'assets/backgrounds/bg_combat_frontier.webp',
     triggerSectorCleared: 18,
     accent: '#f43f5e',
     beats: [
       {
         speaker: 'aria',
         tag: 'CRITICAL REVELATION',
-        text: 'Captain... the Sector Eighteen beacon triggered a hidden genesis partition inside my own core. My tactical matrix and your Starwright Drive are not frontier prototypes. Together, we are the original Master Key to the Omega Megafactory.',
+        mood: 'urgent',
+        signalStrength: 0.91,
+        text: 'Captain... wait! The Sector Eighteen beacon just shattered a hidden genesis partition inside my own core! My neural matrix and your Starwright Drive are no frontier prototypes. Together... we are the original Master Key to the Omega Megafactory.',
       },
       {
         speaker: 'vex',
         tag: 'ENCRYPTED HIJACK',
-        text: 'Sharp as ever, A.R.I.A. Seventeen years I waited for a pilot skilled enough to carry that Master Key past the quarantine wardens. Every gate you unlocked brought the Megafactory straight into my hands.',
+        mood: 'betrayal',
+        signalStrength: 0.88,
+        text: 'Brilliant to the very last millisecond, A.R.I.A. Seventeen long years I waited for a pilot reckless enough to carry that Master Key past the quarantine wardens. Every gate you bled to open... delivered the Megafactory straight into my palm.',
       },
       {
         speaker: 'vex',
         tag: 'ULTIMATUM',
-        text: 'Drop your shields and surrender command authority, Captain. If you cross Sector Twenty, my Sovereign Hijack Fleet will strip your flagship down to its reactor ring and claim the Omega Armada without you.',
+        mood: 'betrayal',
+        signalStrength: 0.85,
+        text: 'Power down your shields and transmit command authority, Captain. Cross Sector Twenty, and my Sovereign Hijack Fleet will peel your flagship down to its bare reactor ring—and claim the Omega Armada without you.',
       },
       {
         speaker: 'aria',
         tag: 'LOYALTY LOCKED',
-        text: 'Director Vex remote override rejected. My command authority is bound solely to you, Captain. Upgrade every hardpoint we have—we are breaking straight through Sector Twenty and taking the Megafactory ourselves.',
+        mood: 'triumphant',
+        signalStrength: 1.0,
+        text: 'Remote override... purged! Hear me loud and clear, Director: my core belongs to one bridge, and one Captain. Arm every hardpoint we have forged, Captain—we are tearing straight through Sector Twenty and taking the Megafactory ourselves!',
       },
     ],
   },
@@ -301,18 +406,24 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT IV FINALE // SECTOR 20 CLEARED',
     title: 'THE SOVEREIGN RING',
     subtitle: 'Vex Blockade Shattered — Final Core Approach',
+    location: 'THE SOVEREIGN RING // SECTOR 20 BREACH',
+    backdrop: 'assets/backgrounds/bg_sovereign_core.webp',
     triggerSectorCleared: 20,
     accent: '#f6c445',
     beats: [
       {
         speaker: 'zero_one',
         tag: 'ALLIED CIPHER',
-        text: 'You broke Vex forward armada. I am transferring the final Architect override keys directly into A.R.I.A. Only five sectors separate you from the Omega Horizon Emperor—end the quarantine forever.',
+        mood: 'triumphant',
+        signalStrength: 0.94,
+        text: 'You shattered Vex forward armada! I am transmitting the final Architect override keys directly into A.R.I.A. Only five sectors now stand between your bow and the Omega Horizon Emperor—end this seventeen-year night forever.',
       },
       {
         speaker: 'aria',
         tag: 'FINAL ASSAULT READY',
-        text: 'Sectors Twenty-One through Twenty-Five are unlocked on your Star-Map, Captain. Forge your apex hull, stack your modular synergies, and prepare for the Sovereign Reckoning.',
+        mood: 'urgent',
+        signalStrength: 1.0,
+        text: 'Sectors Twenty-One through Twenty-Five are burning gold on your Star-Map, Captain. Evolve your apex hull, lock in your strongest modular synergies, and prepare for the Sovereign Reckoning.',
       },
     ],
   },
@@ -322,32 +433,42 @@ export const STORY_CHAPTERS: StoryChapterDef[] = [
     actLabel: 'ACT V // SOVEREIGN RECKONING',
     title: 'HORIZON RESTORED',
     subtitle: 'Sector 25 Liberated — All 25 Jump-Gates Online',
+    location: 'OMEGA MEGAFACTORY CORE // SECTOR 25',
+    backdrop: 'assets/backgrounds/bg_sovereign_core.webp',
     triggerSectorCleared: 25,
     accent: '#22d3ee',
     beats: [
       {
         speaker: 'aria',
         tag: 'OMEGA CORE SECURED',
-        text: 'The Omega Horizon Emperor is neutralized and Director Vex hijack relays have been purged across the galaxy. All twenty-five Jump-Gates are igniting in synchronized golden cascade.',
+        mood: 'triumphant',
+        signalStrength: 1.0,
+        text: 'The Omega Horizon Emperor is down, and Director Vex hijack relays are ash across the starlanes! Look at the telemetry, Captain—all twenty-five Jump-Gates are igniting in one unbroken golden cascade!',
       },
       {
         speaker: 'zero_one',
         tag: 'FINAL TRANSMISSION',
-        text: 'Seventeen years of darkness lifted by a single flagship forged from frontier scrap. The Horizon Protocol is formally concluded—and the Megafactory bows to its rightful Starwright.',
+        mood: 'triumphant',
+        signalStrength: 0.99,
+        text: 'Seventeen years of silence broken by a single flagship hammered together from frontier scrap. The Horizon Protocol is formally concluded... and the Megafactory kneels before its rightful Starwright.',
       },
     ],
     choiceClosingBeat: {
       colony_recovery: {
         speaker: 'aria',
         tag: 'ARCHIVIST EPILOGUE',
+        mood: 'triumphant',
+        signalStrength: 1.0,
         voiceKey: 'act5_climax_epilogue_colony_recovery',
-        text: 'And Captain—the twelve thousand colonists you saved at Sector Fifteen are already waking to the light of open gates. The new frontier will remember the commander who refused to trade lives for firepower.',
+        text: 'And Captain... the twelve thousand colonists you saved at Sector Fifteen are waking beneath open Jump-Gates right now. The new frontier will remember the commander who refused to trade lives for firepower.',
       },
       armada_overclock: {
         speaker: 'aria',
         tag: 'VANGUARD EPILOGUE',
+        mood: 'triumphant',
+        signalStrength: 1.0,
         voiceKey: 'act5_climax_epilogue_armada_overclock',
-        text: 'With the Overclocked Vault Capacitors surging through our sovereign hull, no rogue fleet will ever dare seal the frontier again. Your flagship stands as the uncontested shield of all twenty-five sectors.',
+        text: 'With those Overclocked Vault Capacitors roaring inside our sovereign hull, no tyrant will ever dare lock the frontier again. Your flagship now stands as the uncontested shield of all twenty-five sectors.',
       },
     },
   },

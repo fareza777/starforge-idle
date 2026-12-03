@@ -34,16 +34,31 @@
 }
 
 body.theme-light-command {
-  --bg-void: #d4e0ef;
-  --hud-glass: linear-gradient(162deg, rgba(242, 247, 255, 0.90) 0%, rgba(226, 236, 248, 0.95) 100%);
-  --hud-glass-card: linear-gradient(165deg, rgba(248, 251, 255, 0.90) 0%, rgba(232, 240, 250, 0.95) 100%);
-  --melvor-shell: rgba(238, 244, 252, 0.94);
-  --melvor-panel: rgba(246, 250, 255, 0.92);
-  --melvor-well: rgba(218, 229, 243, 0.85);
-  --melvor-border: rgba(30, 64, 115, 0.25);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  --bg-void: #dce7f5;
+  --hud-glass: linear-gradient(162deg, rgba(252, 254, 255, 0.94) 0%, rgba(235, 243, 252, 0.96) 100%);
+  --hud-glass-card: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 246, 253, 0.96) 100%);
+  --hud-glass-gold: linear-gradient(162deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.94) 100%);
+  --hud-glass-danger: linear-gradient(162deg, rgba(255, 241, 242, 0.96) 0%, rgba(254, 226, 226, 0.95) 100%);
+  --hud-carbon: repeating-linear-gradient(
+    -45deg,
+    rgba(15, 41, 78, 0.018) 0px,
+    rgba(15, 41, 78, 0.018) 2px,
+    transparent 2px,
+    transparent 7px
+  );
+  --melvor-shell: rgba(244, 248, 254, 0.96);
+  --melvor-panel: rgba(255, 255, 255, 0.95);
+  --melvor-well: rgba(226, 236, 248, 0.88);
+  --melvor-border: rgba(15, 52, 96, 0.18);
+  --melvor-gold: #b45309;
+  --melvor-emerald: #047857;
+  --melvor-crimson: #be123c;
+  --melvor-teal: #0e7490;
+  --melvor-cyan: #0284c7;
+  --melvor-amber: #b45309;
+  --text-primary: #0c1829;
+  --text-secondary: #283b54;
+  --text-muted: #4b627f;
 }
 
 body.theme-tactical-amber {
@@ -879,4 +894,589 @@ html, body, #root {
   color: #f8fafc;
   font-family: var(--font-display);
   font-size: 13px;
+}
+
+
+/* ==================== 8-STAGE STARWRIGHT ACADEMY ONBOARDING & SPOTLIGHT ==================== */
+.guided-bar-shell {
+  padding: 8px 14px;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.28), rgba(8, 15, 30, 0.96));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.guided-bar-shell.is-complete {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.26), rgba(8, 18, 34, 0.95));
+  border-bottom-color: rgba(52, 211, 153, 0.58);
+}
+
+.guided-bar-title {
+  color: #f6c445;
+}
+
+.guided-bar-shell.is-complete .guided-bar-title {
+  color: #6ee7b7;
+}
+
+.guided-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(8, 16, 32, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  color: #cbd5e1;
+  transition: all 0.14s ease;
+}
+
+.guided-chip.is-current {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.guided-chip.is-done {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  color: #86efac;
+}
+
+.guided-ctrl-btn {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guided-ctrl-btn.is-finish {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: #34d399;
+  color: #ffffff;
+}
+
+.guided-directive-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(4, 10, 22, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+.guided-directive-text {
+  color: #dbe7f5;
+}
+
+.guided-accent-label {
+  color: #38bdf8;
+}
+
+.guided-tip-text {
+  color: #9fb4d1;
+}
+
+.guided-reward-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(246, 196, 69, 0.16);
+  border: 1px solid rgba(246, 196, 69, 0.45);
+  color: #f6c445;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.guided-manual-drawer {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1150px) {
+  .guided-manual-drawer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.guided-manual-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(6, 13, 26, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #f8fafc;
+}
+
+.guided-manual-card.is-current {
+  border-color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
+.guided-manual-card.is-done {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(6, 26, 24, 0.72);
+}
+
+.spotlight-title {
+  color: #f6c445;
+}
+
+.spotlight-meta {
+  color: #7dd3fc;
+}
+
+.spotlight-reward {
+  color: #6ee7b7;
+}
+
+.spotlight-body {
+  color: #e6effa;
+}
+
+.spotlight-hint {
+  color: #94a3b8;
+}
+
+.spotlight-why-box {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(5, 11, 23, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+
+/* ==================== AAA STORY THEATER ANIMATIONS ==================== */
+@keyframes storyBackdropPan {
+  0% { transform: scale(1.04) translate(0px, 0px); }
+  50% { transform: scale(1.10) translate(-10px, -5px); }
+  100% { transform: scale(1.04) translate(0px, 0px); }
+}
+
+.story-backdrop-pan {
+  animation: storyBackdropPan 24s ease-in-out infinite;
+}
+
+@keyframes storyBetrayalPulse {
+  0%, 100% { box-shadow: 0 32px 90px rgba(0,0,0,0.92), 0 0 42px rgba(244, 63, 94, 0.35); }
+  50% { box-shadow: 0 32px 90px rgba(0,0,0,0.92), 0 0 72px rgba(244, 63, 94, 0.65); }
+}
+
+.story-mood-betrayal {
+  animation: storyBetrayalPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes storyEmblemPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.018); }
+}
+
+.story-emblem-speaking {
+  animation: storyEmblemPulse 1.8s ease-in-out infinite;
+}
+
+/* ==================== COMPLETE AAA LIGHT COMMAND THEME (AEROSPACE DAYLIGHT CONSOLE) ==================== */
+body.theme-light-command .baked-panel,
+body.theme-light-command .baked-panel-gold,
+body.theme-light-command .baked-panel-danger,
+body.theme-light-command .baked-card {
+  border-image: none;
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: rgba(15, 52, 96, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 24px rgba(15, 23, 42, 0.08);
+  filter: none;
+  color: var(--text-primary);
+}
+
+body.theme-light-command .baked-panel-gold {
+  border-color: rgba(180, 83, 9, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 28px rgba(180, 83, 9, 0.14);
+}
+
+body.theme-light-command .baked-panel-danger {
+  border-color: rgba(190, 18, 60, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 28px rgba(190, 18, 60, 0.12);
+}
+
+body.theme-light-command .baked-card:hover {
+  border-color: rgba(2, 132, 199, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 24px rgba(2, 132, 199, 0.12);
+  filter: none;
+}
+
+body.theme-light-command .baked-card-active {
+  background-image:
+    var(--hud-carbon),
+    linear-gradient(162deg, rgba(209, 250, 229, 0.95) 0%, rgba(236, 253, 245, 0.98) 100%);
+  border-color: #059669;
+  box-shadow:
+    inset 0 0 0 1px rgba(5, 150, 105, 0.45),
+    0 6px 18px rgba(5, 150, 105, 0.14);
+  filter: none;
+}
+
+body.theme-light-command .baked-header {
+  background: linear-gradient(180deg, rgba(252, 254, 255, 0.96) 0%, rgba(232, 241, 252, 0.98) 100%) !important;
+  border-top: 2px solid #d97706;
+  border-bottom: 1px solid rgba(15, 52, 96, 0.18);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+  color: #0c1829;
+}
+
+body.theme-light-command .ship-deck-rail {
+  background: linear-gradient(180deg, rgba(248, 251, 255, 0.96) 0%, rgba(232, 241, 252, 0.98) 100%) !important;
+  border-right: 1px solid rgba(15, 52, 96, 0.18) !important;
+  color: #0c1829;
+}
+
+body.theme-light-command .bottom-telemetry-bar {
+  background: linear-gradient(180deg, rgba(248, 251, 255, 0.96) 0%, rgba(232, 241, 252, 0.98) 100%) !important;
+  border-top: 1px solid rgba(15, 52, 96, 0.18) !important;
+  color: #0c1829 !important;
+}
+
+body.theme-light-command .melvor-well {
+  background: rgba(226, 236, 248, 0.85);
+  border: 1px solid rgba(15, 52, 96, 0.16);
+  box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.07);
+}
+
+body.theme-light-command .baked-slot {
+  background: rgba(230, 239, 250, 0.92);
+  border-image: none;
+  border: 1px solid rgba(15, 52, 96, 0.20);
+}
+
+body.theme-light-command .baked-progress-shell {
+  background: rgba(203, 218, 236, 0.92);
+  border-image: none;
+  border: 1px solid rgba(15, 52, 96, 0.24);
+}
+
+body.theme-light-command .baked-progress-shell span {
+  color: #0c1829 !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85) !important;
+}
+
+body.theme-light-command .baked-btn {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+body.theme-light-command .top-nav-btn,
+body.theme-light-command .top-util-btn,
+body.theme-light-command .top-clock-pill {
+  background: linear-gradient(155deg, #ffffff, #e6effa) !important;
+  border-color: rgba(15, 52, 96, 0.22) !important;
+  color: #0c1829 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+body.theme-light-command .top-nav-btn:hover,
+body.theme-light-command .top-util-btn:hover {
+  background: linear-gradient(155deg, #ffffff, #dbeafe) !important;
+  border-color: #0284c7 !important;
+}
+
+body.theme-light-command .combat-mini-hud,
+body.theme-light-command .skill-mini-hud {
+  background-image:
+    var(--hud-carbon),
+    linear-gradient(158deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 244, 253, 0.98) 100%);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  color: #0c1829;
+}
+
+body.theme-light-command .combat-hostile-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(236, 244, 253, 0.96));
+  border-color: rgba(15, 52, 96, 0.18);
+  color: #0c1829;
+}
+
+body.theme-light-command .combat-hostile-card:hover {
+  background: linear-gradient(160deg, #ffffff, #e0f2fe);
+  border-color: #0284c7;
+}
+
+body.theme-light-command .combat-hostile-card.is-fighting {
+  background: linear-gradient(155deg, rgba(255, 228, 230, 0.96), rgba(255, 241, 242, 0.98));
+  border-color: #e11d48;
+}
+
+body.theme-light-command .combat-hostile-card.is-boss {
+  background: linear-gradient(155deg, rgba(254, 243, 199, 0.95), rgba(255, 251, 235, 0.98));
+  border-color: #d97706;
+}
+
+body.theme-light-command .combat-toggle-btn {
+  background: rgba(241, 245, 249, 0.95);
+  border-color: rgba(15, 52, 96, 0.22);
+  color: #1e293b;
+}
+
+body.theme-light-command .combat-toggle-btn:hover:not(:disabled) {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0c1829;
+}
+
+body.theme-light-command .combat-toggle-btn.active-cyan {
+  background: linear-gradient(155deg, #0284c7, #0369a1);
+  border-color: #0369a1;
+  color: #ffffff !important;
+}
+
+body.theme-light-command .combat-toggle-btn.active-gold {
+  background: linear-gradient(155deg, #d97706, #b45309);
+  border-color: #b45309;
+  color: #ffffff !important;
+}
+
+body.theme-light-command .combat-stat-chip {
+  background: rgba(232, 241, 252, 0.92);
+  border-color: rgba(15, 52, 96, 0.16);
+  color: #334155;
+}
+
+body.theme-light-command .combat-stat-chip strong {
+  color: #0c1829;
+}
+
+body.theme-light-command .combat-section-label {
+  color: #0369a1;
+}
+
+body.theme-light-command .keycap {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+body.theme-light-command .levelup-card {
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.97), rgba(235, 244, 255, 0.97));
+  color: #0c1829;
+}
+
+body.theme-light-command .levelup-skill {
+  color: #0c1829;
+}
+
+body.theme-light-command ::-webkit-scrollbar-track {
+  background: rgba(219, 231, 245, 0.85);
+}
+
+body.theme-light-command ::-webkit-scrollbar-thumb {
+  background: rgba(15, 52, 96, 0.28);
+}
+
+body.theme-light-command ::-webkit-scrollbar-thumb:hover {
+  background: rgba(2, 132, 199, 0.55);
+}
+
+body.theme-light-command textarea,
+body.theme-light-command input[type="text"],
+body.theme-light-command select {
+  background: #ffffff !important;
+  color: #0c1829 !important;
+  border-color: rgba(15, 52, 96, 0.25) !important;
+}
+
+/* Light Command — 8-Stage Onboarding & Spotlight Surfaces */
+body.theme-light-command .guided-bar-shell {
+  background: linear-gradient(90deg, rgba(224, 242, 254, 0.96), rgba(244, 249, 255, 0.98));
+  border-bottom-color: rgba(2, 132, 199, 0.32);
+}
+
+body.theme-light-command .guided-bar-shell.is-complete {
+  background: linear-gradient(90deg, rgba(209, 250, 229, 0.96), rgba(240, 253, 244, 0.98));
+  border-bottom-color: rgba(5, 150, 105, 0.42);
+}
+
+body.theme-light-command .guided-bar-title {
+  color: #b45309;
+}
+
+body.theme-light-command .guided-bar-shell.is-complete .guided-bar-title {
+  color: #047857;
+}
+
+body.theme-light-command .guided-chip {
+  background: #ffffff;
+  border-color: rgba(15, 52, 96, 0.22);
+  color: #334155;
+}
+
+body.theme-light-command .guided-chip.is-current {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0c1829;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.22);
+}
+
+body.theme-light-command .guided-chip.is-done {
+  background: #d1fae5;
+  border-color: #059669;
+  color: #065f46;
+}
+
+body.theme-light-command .guided-ctrl-btn {
+  background: #ffffff;
+  border-color: rgba(15, 52, 96, 0.24);
+  color: #1e293b;
+}
+
+body.theme-light-command .guided-ctrl-btn.is-finish {
+  background: #059669;
+  border-color: #047857;
+  color: #ffffff;
+}
+
+body.theme-light-command .guided-directive-strip {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(2, 132, 199, 0.26);
+}
+
+body.theme-light-command .guided-directive-text,
+body.theme-light-command .spotlight-body {
+  color: #0f172a;
+}
+
+body.theme-light-command .guided-accent-label,
+body.theme-light-command .spotlight-meta {
+  color: #0369a1;
+}
+
+body.theme-light-command .guided-tip-text,
+body.theme-light-command .spotlight-hint {
+  color: #475569;
+}
+
+body.theme-light-command .guided-reward-pill {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+body.theme-light-command .guided-manual-card {
+  background: #ffffff;
+  border-color: rgba(15, 52, 96, 0.18);
+  color: #0c1829;
+}
+
+body.theme-light-command .guided-manual-card.is-done {
+  background: #ecfdf5;
+  border-color: #059669;
+}
+
+body.theme-light-command .spotlight-title {
+  color: #b45309;
+}
+
+body.theme-light-command .spotlight-reward {
+  color: #047857;
+}
+
+body.theme-light-command .spotlight-why-box {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(15, 52, 96, 0.18);
+  color: #334155;
+}
+
+/* ==================== BULLETPROOF LIGHT-MODE CONTRAST GUARD FOR INLINE DARK SURFACES & WHITE INK ==================== */
+/* Lift hardcoded dark inline sub-containers inside light UI panels (excluding 3D canvases & dark Story Theater) */
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell):not(.live-combat-dot):not(.live-skill-dot)[style*="rgba(5, 10, 22"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(6, 11, 22"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(6, 12, 24"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(8, 15, 29"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(10, 18, 34"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(12, 21, 38"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(13, 22, 40"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(15, 25, 44"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(16, 28, 50"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(16, 30, 56"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(14, 24, 42"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(2, 6, 23"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(4, 9, 18"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(9, 17, 32"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(10, 22, 36"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card) :is(div, button, span, section):not(.baked-btn):not(.hangar-badge):not(.part-thumb):not(.combat-arena-cell)[style*="rgba(12, 22, 42"] {
+  background: rgba(235, 243, 252, 0.92) !important;
+  border-color: rgba(15, 52, 96, 0.18) !important;
+}
+
+/* Convert hardcoded white / pale-gray inline text to crisp high-contrast dark ink on Light surfaces */
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(255, 255, 255)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(248, 250, 252)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(243, 247, 255)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(238, 245, 255)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(226, 232, 240)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(219, 231, 245)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(216, 228, 245)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(216, 227, 242)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(212, 224, 239)"] {
+  color: #0c1829 !important;
+}
+
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(203, 213, 225)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(200, 214, 234)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(180, 198, 223)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(159, 180, 209)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.hangar-badge):not(.hangar-badge *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(148, 163, 184)"] {
+  color: #3b506b !important;
+}
+
+/* Deepen bright neon yellows/cyans/mints on Light panels so accents pop crisply instead of washing out */
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(246, 196, 69)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(240, 190, 74)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(229, 185, 76)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(253, 224, 71)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(251, 191, 36)"] {
+  color: #b45309 !important;
+}
+
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(125, 211, 252)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(56, 189, 248)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(34, 211, 238)"] {
+  color: #0369a1 !important;
+}
+
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(110, 231, 183)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(52, 211, 153)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(134, 239, 172)"] {
+  color: #047857 !important;
+}
+
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(253, 164, 175)"],
+body.theme-light-command :is(.baked-header, .ship-deck-rail, .bottom-telemetry-bar, .baked-panel, .baked-panel-gold, .baked-panel-danger, .baked-card, .combat-mini-hud) :not(.baked-btn):not(.baked-btn *):not(.combat-arena-cell):not(.combat-arena-cell *)[style*="color: rgb(248, 113, 113)"] {
+  color: #be123c !important;
 }

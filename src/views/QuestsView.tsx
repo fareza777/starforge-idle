@@ -154,7 +154,7 @@ export const QuestsView: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: 12, overflow: 'hidden' }}>
       {/* Top 6-Mode Story & Operations Switcher */}
-      <div className="baked-panel" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, flexShrink: 0 }}>
+      <div data-onboard="quests-hub-tabs" className="baked-panel" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, flexShrink: 0 }}>
         {tabs.map((t) => {
           const active = hubMode === t.id;
           const Icon = t.icon;

@@ -360,12 +360,28 @@ export type FleetEmblemId =
   | 'orbital_compass'
   | 'quantum_prism';
 
+export type GuidedOnboardingStepId =
+  | 'mining'
+  | 'refining'
+  | 'equip'
+  | 'forge'
+  | 'combat'
+  | 'market'
+  | 'starmap'
+  | 'missions';
+
 export interface GuidedOnboardingState {
   active: boolean;
   storyOpeningDone: boolean;
   miningDone: boolean;
+  refiningDone: boolean;
   equipDone: boolean;
+  forgeDone: boolean;
   combatDone: boolean;
+  marketDone: boolean;
+  starmapDone: boolean;
+  missionsDone: boolean;
+  spotlightMinimized?: boolean;
 }
 
 export type RadioSpeakerId =

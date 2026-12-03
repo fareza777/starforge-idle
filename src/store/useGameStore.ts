@@ -7,6 +7,7 @@ import {
   EscortDroneSlot,
   FleetEmblemId,
   GuidedOnboardingState,
+  GuidedOnboardingStepId,
   LootPopup,
   MainViewMode,
   NewCampaignConfig,
@@ -353,8 +354,10 @@ export interface GameState {
   setLogisticsRoute: (slot: number, itemId: string | null, reserve: number) => void;
   getLogisticsSlots: () => number;
   dismissLevelUp: () => void;
-  completeGuidedStep: (step: 'mining' | 'equip' | 'combat') => void;
+  completeGuidedStep: (step: GuidedOnboardingStepId) => void;
   dismissGuidedOnboarding: () => void;
+  toggleOnboardingSpotlight: () => void;
+  replayGuidedOnboarding: () => void;
   openStoryChapter: (chapterId: string) => void;
   completeStoryChapter: (chapterId: string, choice?: Exclude<StasisVaultChoice, null>) => void;
   claimFactionStep: (stepId: string) => boolean;
@@ -451,7 +454,19 @@ export const useGameStore = create<GameState>((set, get) => ({
   showMasteryModal: false,
   offlineReport: null,
   activeSlotId: getActiveSlotId(),
-  guidedOnboarding: { active: false, storyOpeningDone: false, miningDone: false, equipDone: false, combatDone: false },
+  guidedOnboarding: {
+    active: false,
+    storyOpeningDone: false,
+    miningDone: false,
+    refiningDone: false,
+    equipDone: false,
+    forgeDone: false,
+    combatDone: false,
+    marketDone: false,
+    starmapDone: false,
+    missionsDone: false,
+    spotlightMinimized: false,
+  },
   story: {
     seenStoryIds: [],
     activeStoryId: null,
@@ -739,6 +754,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     if (skillId === 'asteroid_mining' && st.guidedOnboarding.active && !st.guidedOnboarding.miningDone) {
       get().completeGuidedStep('mining');
+    } else if (skillId === 'ore_refining' && st.guidedOnboarding.active && !st.guidedOnboarding.refiningDone) {
+      get().completeGuidedStep('refining');
     }
   },
 
@@ -965,8 +982,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         },
       ],
     });
-    if (st.guidedOnboarding.active && !st.guidedOnboarding.equipDone) {
-      get().completeGuidedStep('equip');
+    if (st.guidedOnboarding.active) {
+      if (!st.guidedOnboarding.equipDone) get().completeGuidedStep('equip');
+      if (!st.guidedOnboarding.forgeDone) get().completeGuidedStep('forge');
     }
     get().saveGame();
     return true;
@@ -1032,8 +1050,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         },
       ],
     });
-    if (st.guidedOnboarding.active && !st.guidedOnboarding.equipDone) {
-      get().completeGuidedStep('equip');
+    if (st.guidedOnboarding.active) {
+      if (!st.guidedOnboarding.equipDone) get().completeGuidedStep('equip');
+      if (!st.guidedOnboarding.forgeDone) get().completeGuidedStep('forge');
     }
     get().saveGame();
     return true;
@@ -1454,6 +1473,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('vfx'), kind: 'level_up', value: `${family.toUpperCase()} +1`, color: '#22d3ee', timestamp: Date.now() },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.forgeDone) {
+      get().completeGuidedStep('forge');
+    }
     get().saveGame();
     return true;
   },
@@ -1493,6 +1515,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('pop'), text: `+${earned.toLocaleString()} CR`, color: '#fbbf24', createdAt: Date.now() },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.marketDone) {
+      get().completeGuidedStep('market');
+    }
   },
 
   buyMarketItem: (itemId, qty) => {
@@ -1510,6 +1535,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('pop'), text: `Purchased ${qty}× ${item.name}`, color: '#38bdf8', createdAt: Date.now() },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.marketDone) {
+      get().completeGuidedStep('market');
+    }
   },
 
   claimMission: (missionId) => {
@@ -1534,6 +1562,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         { id: uid('pop'), text: `Mission Claimed: +${m.rewardCredits.toLocaleString()} CR`, color: '#4ade80', createdAt: Date.now() },
       ],
     });
+    if (st.guidedOnboarding.active && !st.guidedOnboarding.missionsDone) {
+      get().completeGuidedStep('missions');
+    }
     get().saveGame();
   },
 
@@ -1614,6 +1645,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const st = get();
     if (st.catchUp) return; // bulk re-simulation owns the world until it finishes
     liveTickCount += 1;
+    const prevKills = st.stats.totalEnemiesDefeated;
+    const prevActions = st.stats.totalActionsCompleted;
     const patch = simulateStep(st, dtSec, nowMs, {
       silent: false,
       checkAchievements: liveTickCount % ACHIEVEMENT_CHECK_EVERY_TICKS === 0,
@@ -1621,8 +1654,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (patch) {
       set(patch);
       const after = get();
-      if (after.guidedOnboarding.active && !after.guidedOnboarding.combatDone && after.stats.totalEnemiesDefeated >= 1) {
-        after.completeGuidedStep('combat');
+      if (after.guidedOnboarding.active) {
+        if (!after.guidedOnboarding.miningDone && after.activeSkillTask?.skillId === 'asteroid_mining' && after.stats.totalActionsCompleted > prevActions) {
+          after.completeGuidedStep('mining');
+        }
+        if (!after.guidedOnboarding.refiningDone && after.activeSkillTask?.skillId === 'ore_refining' && after.stats.totalActionsCompleted > prevActions) {
+          after.completeGuidedStep('refining');
+        }
+        if (!after.guidedOnboarding.combatDone && after.stats.totalEnemiesDefeated > prevKills) {
+          after.completeGuidedStep('combat');
+        }
       }
       // Auto-trigger next 5-Act story transmission upon clearing milestone sector bosses
       if (!after.story.activeStoryId) {
@@ -1717,34 +1758,61 @@ export const useGameStore = create<GameState>((set, get) => ({
     const st = get();
     const go = st.guidedOnboarding;
     if (!go.active) return;
-    if (step === 'mining' && go.miningDone) return;
-    if (step === 'equip' && go.equipDone) return;
-    if (step === 'combat' && go.combatDone) return;
+    const flagMap: Record<GuidedOnboardingStepId, keyof GuidedOnboardingState> = {
+      mining: 'miningDone',
+      refining: 'refiningDone',
+      equip: 'equipDone',
+      forge: 'forgeDone',
+      combat: 'combatDone',
+      market: 'marketDone',
+      starmap: 'starmapDone',
+      missions: 'missionsDone',
+    };
+    const flagKey = flagMap[step];
+    if (go[flagKey]) return;
 
     const nextGo: GuidedOnboardingState = {
       ...go,
-      miningDone: go.miningDone || step === 'mining',
-      equipDone: go.equipDone || step === 'equip',
-      combatDone: go.combatDone || step === 'combat',
+      [flagKey]: true,
     };
-    const allDone = nextGo.miningDone && nextGo.equipDone && nextGo.combatDone;
-    const rewardCr = step === 'mining' ? 150 : step === 'equip' ? 200 : 300;
+    const allDone =
+      nextGo.miningDone &&
+      nextGo.refiningDone &&
+      nextGo.equipDone &&
+      nextGo.forgeDone &&
+      nextGo.combatDone &&
+      nextGo.marketDone &&
+      nextGo.starmapDone &&
+      nextGo.missionsDone;
+
+    const rewardMap: Record<GuidedOnboardingStepId, { cr: number; itemId?: string; qty?: number; label: string }> = {
+      mining: { cr: 150, itemId: 'ferrite_ore', qty: 12, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
+      refining: { cr: 200, itemId: 'ferrite_plate', qty: 8, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
+      equip: { cr: 250, itemId: 'ferrite_plate', qty: 8, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
+      forge: { cr: 300, itemId: 'nav_data_core', qty: 4, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
+      combat: { cr: 350, itemId: 'patch_gel', qty: 12, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
+      market: { cr: 300, itemId: 'titanium_alloy', qty: 8, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
+      starmap: { cr: 350, itemId: 'cryo_crystal', qty: 10, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
+      missions: { cr: 500, itemId: 'aether_composite', qty: 6, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
+    };
+    const rw = rewardMap[step];
     const inv = { ...st.inventory };
-    if (step === 'equip') inv.ferrite_plate = (inv.ferrite_plate ?? 0) + 5;
-    if (step === 'combat') inv.patch_gel = (inv.patch_gel ?? 0) + 10;
+    if (rw.itemId && rw.qty) {
+      inv[rw.itemId] = (inv[rw.itemId] ?? 0) + rw.qty;
+    }
 
     sfxEngine.playUpgrade();
     set({
       guidedOnboarding: nextGo,
-      credits: st.credits + rewardCr,
+      credits: st.credits + rw.cr,
       inventory: inv,
       lootPopups: [
         ...st.lootPopups.slice(-4),
         {
           id: uid('pop'),
           text: allDone
-            ? `ONBOARDING COMPLETE! +${rewardCr} CR — Command Bridge Fully Operational!`
-            : `STEP COMPLETE (+${rewardCr} CR)`,
+            ? `STARWRIGHT ACADEMY COMPLETE (8/8)! +${rw.cr} CR — Full Command Unlocked!`
+            : `${rw.label} (+${rw.cr} CR)`,
           color: '#34d399',
           createdAt: Date.now(),
         },
@@ -1755,7 +1823,40 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   dismissGuidedOnboarding: () => {
     const st = get();
-    set({ guidedOnboarding: { ...st.guidedOnboarding, active: false } });
+    set({ guidedOnboarding: { ...st.guidedOnboarding, active: false, spotlightMinimized: false } });
+    get().saveGame();
+  },
+
+  toggleOnboardingSpotlight: () => {
+    const st = get();
+    sfxEngine.playClick();
+    set({
+      guidedOnboarding: {
+        ...st.guidedOnboarding,
+        spotlightMinimized: !st.guidedOnboarding.spotlightMinimized,
+      },
+    });
+  },
+
+  replayGuidedOnboarding: () => {
+    sfxEngine.playClick();
+    set({
+      activeView: 'skill',
+      selectedSkillId: 'asteroid_mining',
+      guidedOnboarding: {
+        active: true,
+        storyOpeningDone: true,
+        miningDone: false,
+        refiningDone: false,
+        equipDone: false,
+        forgeDone: false,
+        combatDone: false,
+        marketDone: false,
+        starmapDone: false,
+        missionsDone: false,
+        spotlightMinimized: false,
+      },
+    });
     get().saveGame();
   },
 
@@ -2050,7 +2151,19 @@ export const useGameStore = create<GameState>((set, get) => ({
       offlineReport: null,
       catchUp: null,
       levelUpEvent: null,
-      guidedOnboarding: { active: true, storyOpeningDone: false, miningDone: false, equipDone: false, combatDone: false },
+      guidedOnboarding: {
+        active: true,
+        storyOpeningDone: false,
+        miningDone: false,
+        refiningDone: false,
+        equipDone: false,
+        forgeDone: false,
+        combatDone: false,
+        marketDone: false,
+        starmapDone: false,
+        missionsDone: false,
+        spotlightMinimized: false,
+      },
       story: {
         seenStoryIds: [],
         activeStoryId: 'act1_opening',
@@ -2281,8 +2394,29 @@ export const useGameStore = create<GameState>((set, get) => ({
         theme,
         showOnboarding: false,
         guidedOnboarding: data.guidedOnboarding
-          ? { storyOpeningDone: true, ...data.guidedOnboarding }
-          : { active: false, storyOpeningDone: true, miningDone: false, equipDone: false, combatDone: false },
+          ? {
+              storyOpeningDone: true,
+              refiningDone: false,
+              forgeDone: false,
+              marketDone: false,
+              starmapDone: false,
+              missionsDone: false,
+              spotlightMinimized: false,
+              ...data.guidedOnboarding,
+            }
+          : {
+              active: false,
+              storyOpeningDone: true,
+              miningDone: false,
+              refiningDone: false,
+              equipDone: false,
+              forgeDone: false,
+              combatDone: false,
+              marketDone: false,
+              starmapDone: false,
+              missionsDone: false,
+              spotlightMinimized: false,
+            },
         story: data.story
           ? {
               seenStoryIds: Array.isArray(data.story.seenStoryIds) ? data.story.seenStoryIds : [],
