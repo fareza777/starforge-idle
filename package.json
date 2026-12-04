@@ -1,7 +1,7 @@
 {
   "name": "starforge-idle-horizon-protocol",
   "version": "1.0.0",
-  "description": "STARFORGE IDLE: Horizon Protocol — Massive Galactic Spaceship Idle RPG for Steam",
+  "description": "STARWRIGHT — 3D Flagship Evolution, Tactical Boss Combat & 50-Discipline Sci-Fi Idle RPG",
   "author": "F7 Developer",
   "license": "Proprietary",
   "main": "electron/main.cjs",
@@ -39,8 +39,8 @@
     "wait-on": "^8.0.2"
   },
   "build": {
-    "appId": "com.f7developer.starforgeidle",
-    "productName": "STARFORGE IDLE - Horizon Protocol",
+    "appId": "com.f7developer.starwright",
+    "productName": "STARWRIGHT",
     "directories": {
       "output": "release"
     },

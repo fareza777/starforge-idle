@@ -69,6 +69,7 @@ import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { ACHIEVEMENTS, DAILY_REWARDS, isMissionCompleted, MISSIONS } from '../data/questsAndAchievements';
+import { computeDisciplineEffects } from '../data/disciplineEffects';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { LOOTED_PART_ALLOY_REFUND, MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, getPlanetVisitReward, UNCHARTED_PLANETS } from '../data/endgameSystems';
@@ -1318,7 +1319,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     const refundCr = part.looted ? 0 : Math.round(baseCraftCr * (0.45 + Math.min(0.35, part.enhanceLevel * 0.08)));
     const primaryInput = bp?.craftInputs[0] ?? (customPrev?.valid ? customPrev.materials[0] : undefined);
     const alloyId = primaryInput?.itemId ?? 'ferrite_plate';
-    const refundQty = Math.max(2, Math.round((primaryInput?.qty ?? 4) * (part.looted ? LOOTED_PART_ALLOY_REFUND : 0.45)));
+    const salvFx = computeDisciplineEffects(st.skills);
+    const refundQty = Math.max(
+      2,
+      Math.round((primaryInput?.qty ?? 4) * (part.looted ? LOOTED_PART_ALLOY_REFUND : 0.45) * (1 + salvFx.salvageAlloyBonusPct))
+    );
     const nextEq = { ...st.equippedParts };
     if (nextEq[part.family] === partUid) delete nextEq[part.family];
 
@@ -2160,8 +2165,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (anom.sectorId > maxUnlocked) return false;
 
     const shipStats = st.getShipComputedStats();
-    const gainedCr = Math.round(anom.rewardCredits * shipStats.lootBonusMult);
-    const gainedXp = Math.round(anom.rewardXp * shipStats.xpMult);
+    const anomFx = computeDisciplineEffects(st.skills);
+    const gainedCr = Math.round(anom.rewardCredits * shipStats.lootBonusMult * anomFx.anomalyRewardMult);
+    const gainedXp = Math.round(anom.rewardXp * shipStats.xpMult * anomFx.anomalyRewardMult);
     const itemDef = ITEMS[anom.rewardItemId];
 
     // Award Cartography XP (or Mining XP if Cartography not unlocked yet)

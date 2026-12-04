@@ -8,7 +8,7 @@ import {
 } from '../../data/progression';
 import { useGameStore } from '../../store/useGameStore';
 
-/** Skill-wide mastery pool with its four checkpoint bonuses. */
+/** Discipline-wide Crew Expertise gauge with its four doctrine checkpoints. */
 export function MasteryPoolBar({ skill }: { skill: SkillDef }) {
   const pool = useGameStore((s) => s.skills[skill.id]?.masteryPoolXp ?? 0);
   const cap = masteryPoolCap(skill);
@@ -16,7 +16,7 @@ export function MasteryPoolBar({ skill }: { skill: SkillDef }) {
   return (
     <div className="baked-panel" style={{ padding: '7px 12px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 700, color: '#d5e2f2', marginBottom: 5 }}>
-        <span className="font-display" style={{ color: '#f0be4a', letterSpacing: '0.06em' }}>MASTERY POOL</span>
+        <span className="font-display" style={{ color: '#f0be4a', letterSpacing: '0.06em' }}>CREW EXPERTISE</span>
         <span>
           {pool.toLocaleString()} / {cap.toLocaleString()} ({(ratio * 100).toFixed(1)}%)
         </span>
@@ -46,7 +46,7 @@ export function MasteryPoolBar({ skill }: { skill: SkillDef }) {
             {Math.round(cp.pct * 100)}% · {cp.label}
           </span>
         ))}
-        <span style={{ color: '#94a3b8', fontWeight: 600 }}>Spend pool XP on an action card (↑) to raise its Action Mastery.</span>
+        <span style={{ color: '#94a3b8', fontWeight: 600 }}>Spend Crew Expertise on any operation card (↑) to raise its Proficiency.</span>
       </div>
     </div>
   );

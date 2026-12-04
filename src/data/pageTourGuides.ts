@@ -29,9 +29,9 @@ export const PAGE_TOUR_GUIDES: Partial<Record<ActiveView, PageTourGuide>> = {
       {
         id: 'skill_rail',
         selectors: ['[data-tour="skill-deck-rail"]'],
-        title: 'Five Ship Compartments (50 Disciplines)',
-        body: 'All 50 ship disciplines are organized into five compartments: TAC (Combat), EXT (Extraction), FAB (Fabrication), SCI (Science), and OPS (Operations). New skills unlock progressively via ranks, sector bosses, and hull tiers.',
-        tacticalTip: 'Every skill reaching Rank 25, 50, 75, or 100 permanently empowers your entire fleet with global Speed, XP, and Attack milestones.',
+        title: '10 Naval Departments (50 Specializations)',
+        body: 'All 50 shipboard specializations are organized into 10 Naval Departments. Only departments unlocked by your campaign appear at first — new disciplines unfold as you clear sectors, evolve your hull, and advance operations.',
+        tacticalTip: 'Toggle ALL in the Departments console anytime to preview classified specializations and their unlock requirements.',
       },
       {
         id: 'skill_stage',
@@ -57,8 +57,8 @@ export const PAGE_TOUR_GUIDES: Partial<Record<ActiveView, PageTourGuide>> = {
       {
         id: 'skill_ops',
         selectors: ['[data-tour="skill-operations"]'],
-        title: 'Operations Deck & Mastery Pool',
-        body: 'Select an operation card to engage it, or spend accumulated Mastery Pool XP to raise individual Action Mastery for faster cycles and higher yield. Keep Mastery Pool above 10%, 25%, 50%, and 95% for passive global bonuses.',
+        title: 'Operations Deck & Crew Expertise',
+        body: 'Select an operation card to engage it, or spend accumulated Crew Expertise to raise individual Operation Proficiency for faster cycles and higher yield. Keep Crew Expertise above 10%, 25%, 50%, and 95% for passive fleet bonuses.',
         tacticalTip: 'Missing feedstock for a Fabrication recipe? Click Auto-Chain on the card to harvest prerequisites automatically first.',
       },
     ],

@@ -7,6 +7,7 @@ import { checkAchievements, pruneTransient, stepAnomalies, stepDrones, stepEcono
 import { stepStrongholds } from './strongholdStep';
 import { stepEndgame } from './endgameStep';
 import { getLogisticsSlotCount } from './modifiers';
+import { computeDisciplineEffectsCached } from '../../data/disciplineEffects';
 
 /**
  * Advances the whole game world by `dtSec` of simulated time ending at `nowMs`.
@@ -34,13 +35,15 @@ export function stepInto(st: GameState, d: SimDraft, dtSec: number, nowMs: numbe
     endgame: d.endgame,
     story: st.story,
   });
+  const disciplineFx = computeDisciplineEffectsCached(d.skills);
   const env: StepEnv = {
     dtSec,
     nowMs,
     shipStats,
     researchNodes: st.researchNodes,
-    burstChargeMult: 1 + (st.ascensionPerks?.asc_overdrive_charge ?? 0) * 0.25,
+    burstChargeMult: (1 + (st.ascensionPerks?.asc_overdrive_charge ?? 0) * 0.25) * disciplineFx.overdriveChargeMult,
     autoAdvanceQueue: st.autopilot?.autoAdvanceQueue ?? true,
+    disciplineFx,
   };
 
   stepAnomalies(d, nowMs);

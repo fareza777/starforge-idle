@@ -2,6 +2,7 @@ import type { GameState, OfflineReport } from '../useGameStore';
 import { SKILL_MAP } from '../../data/skills';
 import { ENEMY_MAP } from '../../data/combat';
 import { clampOfflineCargoGains, effectiveOfflineSeconds } from '../../data/progression';
+import { computeDisciplineEffects } from '../../data/disciplineEffects';
 import { createDraft, diffDraft, SimContext, SimDraft } from './draft';
 import { stepInto } from './simulateStep';
 
@@ -76,7 +77,9 @@ export function runChunkedCatchUp(api: StoreApi, seconds: number, reason: 'offli
   const before = api.get();
   if (before.catchUp || seconds <= 0) return;
   const draft = createDraft(before);
-  const simSeconds = effectiveOfflineSeconds(seconds, reason);
+  const startFx = computeDisciplineEffects(before.skills);
+  const baseSimSec = effectiveOfflineSeconds(seconds, reason);
+  const simSeconds = reason === 'offline' || seconds > 180 ? baseSimSec * (1 + startFx.offlineYieldBonusPct) : baseSimSec;
   const totalSteps = Math.ceil(simSeconds / CATCH_UP_STEP_SEC);
   const startSimMs = Date.now() - simSeconds * 1000;
   let done = 0;
@@ -104,11 +107,13 @@ export function runChunkedCatchUp(api: StoreApi, seconds: number, reason: 'offli
       let cargoCapped = false;
       let cargoStackCap: number | undefined;
       if (reason === 'offline' || seconds > 180) {
+        const endFx = computeDisciplineEffects(draft.skills);
         const clamped = clampOfflineCargoGains(
           before.inventory,
           draft.inventory,
           draft.ship.hullTier,
-          draft.ship.modules.cargo_pod ?? 0
+          draft.ship.modules.cargo_pod ?? 0,
+          1 + endFx.offlineCargoBonusPct
         );
         draft.inventory = clamped.inventory;
         cargoCapped = clamped.cargoCapped;

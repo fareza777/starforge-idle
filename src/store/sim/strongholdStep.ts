@@ -107,9 +107,10 @@ export function stepStrongholds(d: SimDraft, ctx: SimContext, env: StepEnv): voi
               [m.targetKey]: { ...targetTile, vaultClaimed: true },
             };
             updated.rover.vaultsExcavated = (updated.rover.vaultsExcavated ?? 0) + 1;
-            const rpGain = Math.round(25 * Math.max(1, planet.sectorId * 0.7) * stats.vaultLootMult);
+            const vaultMult = stats.vaultLootMult * (env.disciplineFx?.vaultLootMult ?? 1);
+            const rpGain = Math.round(25 * Math.max(1, planet.sectorId * 0.7) * vaultMult);
             const cipherId = planet.sectorId >= 8 ? 'precursor_cipher' : 'nav_data_core';
-            const cipherQty = Math.max(1, Math.round(2 * stats.vaultLootMult));
+            const cipherQty = Math.max(1, Math.round(2 * vaultMult));
             d.researchPoints += rpGain;
             d.inventory = { ...d.inventory, [cipherId]: (d.inventory[cipherId] ?? 0) + cipherQty };
             if (!nextLore.includes(planet.surfaceLoreId)) {
@@ -134,8 +135,9 @@ export function stepStrongholds(d: SimDraft, ctx: SimContext, env: StepEnv): voi
     const isRepairing = col.repairUntil > env.nowMs;
     if (!isRepairing && (stats.rawPerMin > 0 || stats.refinedPerMin > 0)) {
       ensureCopy();
-      const rawAdd = stats.rawPerMin * (env.dtSec / 60);
-      const refAdd = stats.refinedPerMin * (env.dtSec / 60);
+      const shMult = env.disciplineFx?.strongholdOutputMult ?? 1;
+      const rawAdd = stats.rawPerMin * shMult * (env.dtSec / 60);
+      const refAdd = stats.refinedPerMin * shMult * (env.dtSec / 60);
       const maxRawBuf = stats.hasElevator ? 999 : 30;
       const maxRefBuf = stats.hasElevator ? 999 : 16;
       updated.exportBufferRaw = Math.min(maxRawBuf, updated.exportBufferRaw + rawAdd);

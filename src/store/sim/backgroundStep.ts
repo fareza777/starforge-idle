@@ -57,7 +57,9 @@ export function stepPassiveRegen(d: SimDraft, env: StepEnv): void {
 /** Escort drones run their own operations in parallel (primary recipe, salvage fallback; no vein depletion). */
 export function stepDrones(d: SimDraft, ctx: SimContext, env: StepEnv): void {
   if (d.escortDrones.length === 0) return;
-  const droneEff = (0.72 + Math.min(0.45, (d.skills.drone_warfare?.level ?? 1) * 0.005)) * (1 + (env.researchNodes.res_drone_ai ?? 0) * 0.05);
+  const droneEff =
+    (0.72 + Math.min(0.45, (d.skills.drone_warfare?.level ?? 1) * 0.005) + (env.disciplineFx?.droneSpeedBonus ?? 0)) *
+    (1 + (env.researchNodes.res_drone_ai ?? 0) * 0.05);
   const next: EscortDroneSlot[] = [];
   for (const dr of d.escortDrones) {
     const sk = SKILL_MAP[dr.skillId];
@@ -260,7 +262,7 @@ export function stepEconomy(d: SimDraft, ctx: SimContext, env: StepEnv): void {
         brokerageLevel: brokerageLvl,
         logisticsLevel: logisticsLvl,
       });
-      const dur = Math.max(8, calc.durationSec);
+      const dur = Math.max(8, calc.durationSec * (env.disciplineFx?.voyageTimeMult ?? 1));
       const nextProg = cv.progress + env.dtSec / dur;
       if (nextProg < 1) {
         nextConvoys.push({ ...cv, progress: nextProg, durationSec: dur });
@@ -274,22 +276,29 @@ export function stepEconomy(d: SimDraft, ctx: SimContext, env: StepEnv): void {
       const stockHave = d.inventory[cv.itemId] ?? 0;
       const neededUnits = calc.batchUnits * completedCycles;
       const shippedUnits = Math.min(stockHave, neededUnits);
+      const convoyBonusMult = 1 + (env.disciplineFx?.convoyProfitBonus ?? 0);
       let runCr = 0;
       if (shippedUnits > 0) {
         d.inventory = { ...d.inventory, [cv.itemId]: stockHave - shippedUnits };
         const fullFrac = shippedUnits / Math.max(1, neededUnits);
         runCr = Math.round(
-          calc.cargoHaulCredits * completedCycles * fullFrac +
-            calc.charterCredits * completedCycles * (1 - fullFrac)
+          (calc.cargoHaulCredits * completedCycles * fullFrac +
+            calc.charterCredits * completedCycles * (1 - fullFrac)) *
+            convoyBonusMult
         );
       } else {
-        runCr = calc.charterCredits * completedCycles;
+        runCr = Math.round(calc.charterCredits * completedCycles * convoyBonusMult);
+      }
+
+      // Smuggler Interception: chance to seize bonus contraband salvage on convoy docking
+      if ((env.disciplineFx?.convoyBonusCargoChance ?? 0) > 0 && Math.random() < (env.disciplineFx?.convoyBonusCargoChance ?? 0)) {
+        d.inventory = { ...d.inventory, salvage_scrap: (d.inventory.salvage_scrap ?? 0) + Math.max(1, cv.hullTier) };
       }
 
       convoyEarnedCr += runCr;
       convoyRuns += completedCycles;
 
-      // Grant matching specialty Outpost Standing on each convoy docking
+      // Grant matching specialty Outpost Standing on each convoy docking (boosted by Fleet Diplomacy)
       const itemCat = ITEMS[cv.itemId]?.category;
       const targetOutpost: BarterOutpostId =
         itemCat === 'ration'
@@ -299,7 +308,8 @@ export function stepEconomy(d: SimDraft, ctx: SimContext, env: StepEnv): void {
           : itemCat === 'artifact'
           ? 'precursor_clearing'
           : 'salvage_guild';
-      standingCopy[targetOutpost] = (standingCopy[targetOutpost] ?? 0) + calc.standingPerRun * completedCycles;
+      const standingGain = Math.max(1, Math.round(calc.standingPerRun * completedCycles * (env.disciplineFx?.standingGainMult ?? 1)));
+      standingCopy[targetOutpost] = (standingCopy[targetOutpost] ?? 0) + standingGain;
       standingUpdated = true;
 
       nextConvoys.push({

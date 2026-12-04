@@ -158,8 +158,9 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
   // Adaptive Boss Deflector: matching weakness deals 1.30x; ignoring a Boss's weakness suffers 0.84x glancing deflection!
   const weaknessMult = activeStyle === weakness ? 1.30 : enemy.isBoss ? 0.84 : 1.0;
   const bossMult = enemy.isBoss ? 1 + (env.researchNodes.res_boss_analysis ?? 0) * 0.06 : 1;
+  const fx = env.disciplineFx;
   const voidDmgMult = parseDeepVoidDepth(enemy.id) !== null
-    ? 1 + computeMegastructureBonuses(d.endgame?.megastructures).deepVoidDmgPct
+    ? (1 + computeMegastructureBonuses(d.endgame?.megastructures).deepVoidDmgPct) * (fx?.deepVoidDmgMult ?? 1)
     : 1;
 
   // Phase 4: Boss Subsystem break modifiers & Perfect Parry Chain counter-strike buff!
@@ -192,7 +193,7 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
 
   if (enemy.isBoss && c.subsystems && targetSub !== 'hull' && !c.subsystems[targetSub].destroyed) {
     const prevSub = c.subsystems[targetSub];
-    const subDmg = Math.max(1, Math.round(dmg * 0.85));
+    const subDmg = Math.max(1, Math.round(dmg * 0.85 * (fx?.subsystemDmgMult ?? 1)));
     const nextSubHp = Math.max(0, prevSub.hp - subDmg);
     const justBroken = nextSubHp <= 0;
     c.subsystems = {
@@ -256,8 +257,17 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   d.credits += gainedCr;
 
   const styleSkillId = STYLE_SKILL[cfg.combatStyle] ?? 'kinetic_ballistics';
-  for (const [sid, frac] of [[styleSkillId, 0.55], ['hull_integrity', 0.25], ['deflector_shields', 0.2]] as const) {
+  for (const [sid, frac] of [[styleSkillId, 0.55], ['hull_integrity', 0.25], ['deflector_shields', 0.2], ['evasive_piloting', 0.1]] as const) {
     grantSkillXp(d, ctx, sid, Math.max(1, Math.round(gainedXp * frac)), nowMs);
+  }
+  if (enemy.isBoss) {
+    grantSkillXp(d, ctx, 'electronic_warfare', Math.max(2, Math.round(gainedXp * 0.12)), nowMs);
+    grantSkillXp(d, ctx, 'tactical_command', Math.max(2, Math.round(gainedXp * 0.12)), nowMs);
+  }
+  // Ship Maintenance: automated post-battle hull patch
+  const postHealPct = env.disciplineFx?.postBattleHealPct ?? 0;
+  if (postHealPct > 0 && d.ship.currentHp > 0 && d.ship.currentHp < shipStats.maxHp) {
+    d.ship = { ...d.ship, currentHp: Math.min(shipStats.maxHp, d.ship.currentHp + Math.round(shipStats.maxHp * postHealPct)) };
   }
 
   // Loot
@@ -313,7 +323,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   const wasFirstKill = d.enemyKillCounts[enemy.id] === 1;
   if (enemy.isBoss && !enemy.isRival && enemy.sectorId > d.highestSectorBossCleared) d.highestSectorBossCleared = enemy.sectorId;
 
-  progressBounty(d, ctx, enemy, gainedXp, nowMs);
+  progressBounty(d, ctx, env, enemy, gainedXp, nowMs);
 
   d.stats = {
     ...d.stats,
@@ -460,14 +470,14 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   c.respawnTimer = c.respawnDuration;
 }
 
-function progressBounty(d: SimDraft, ctx: SimContext, enemy: EnemyDef, gainedXp: number, nowMs: number): void {
+function progressBounty(d: SimDraft, ctx: SimContext, env: StepEnv, enemy: EnemyDef, gainedXp: number, nowMs: number): void {
   if (d.bounty.enemyId !== enemy.id) return;
   const nextCount = d.bounty.currentCount + 1;
   if (nextCount < d.bounty.targetCount) {
     d.bounty = { ...d.bounty, currentCount: nextCount };
     return;
   }
-  const payout = d.bounty.rewardCredits;
+  const payout = Math.round(d.bounty.rewardCredits * (env.disciplineFx?.bountyRewardMult ?? 1));
   d.credits += payout;
   d.stats = { ...d.stats, totalCreditsEarned: d.stats.totalCreditsEarned + payout };
   grantSkillXp(d, ctx, 'bounty_hunting', Math.round(gainedXp * 1.4), nowMs);
@@ -528,10 +538,17 @@ function damageShip(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSetti
 
   const repairItem = ITEMS[cfg.equippedRepairItemId];
   if (curHp > 0 && curHp / shipStats.maxHp <= cfg.autoRepairThresholdPct / 100 && repairItem?.healAmount && (d.inventory[cfg.equippedRepairItemId] ?? 0) > 0) {
-    d.inventory = { ...d.inventory, [cfg.equippedRepairItemId]: (d.inventory[cfg.equippedRepairItemId] ?? 0) - 1 };
-    curHp = Math.min(shipStats.maxHp, curHp + repairItem.healAmount);
+    const activeEnemy = d.activeCombat ? resolveCombatEnemy(d.activeCombat.enemyId) : null;
+    const isBossFight = Boolean(activeEnemy?.isBoss);
+    const preserveProb = isBossFight ? 0 : (env.disciplineFx?.repairPreserveChance ?? 0);
+    const preservedKit = preserveProb > 0 && Math.random() < preserveProb;
+    if (!preservedKit) {
+      d.inventory = { ...d.inventory, [cfg.equippedRepairItemId]: (d.inventory[cfg.equippedRepairItemId] ?? 0) - 1 };
+    }
+    const effectiveHeal = Math.round(repairItem.healAmount * (isBossFight ? 1 : (env.disciplineFx?.repairHealMult ?? 1)));
+    curHp = Math.min(shipStats.maxHp, curHp + effectiveHeal);
     if (!ctx.silent) sfxEngine.playRepair();
-    pushVfx(d, ctx, { kind: 'repair', value: `AUTO +${repairItem.healAmount}`, color: '#4ade80', timestamp: nowMs });
+    pushVfx(d, ctx, { kind: 'repair', value: preservedKit ? `AUTO +${effectiveHeal} (SAVED)` : `AUTO +${effectiveHeal}`, color: '#4ade80', timestamp: nowMs });
   }
   d.ship = { ...d.ship, currentHp: curHp, currentShield: curShield };
   return { hullBroken: curHp <= 0, absorbedOnly: rem === 0 };
@@ -548,7 +565,12 @@ function emergencyWarp(d: SimDraft, ctx: SimContext, env: StepEnv, c: ActiveComb
 function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSettings, c: ActiveCombatState, enemy: EnemyDef): boolean {
   const { dtSec, nowMs, shipStats } = env;
   const weaponBroken = Boolean(c.subsystems?.weapon_array.destroyed);
-  const windup = BOSS_CHARGE_BASE_WINDUP_SEC + (env.researchNodes.res_boss_analysis ?? 0) * 0.4 + (weaponBroken ? 0.75 : 0);
+  const warningBonus = env.disciplineFx?.bossWarningBonusSec ?? 0;
+  const windup =
+    BOSS_CHARGE_BASE_WINDUP_SEC +
+    (env.researchNodes.res_boss_analysis ?? 0) * 0.4 +
+    (weaponBroken ? 0.75 : 0) +
+    warningBonus;
   if (!c.bossCharging) {
     c.bossChargeIn = (c.bossChargeIn ?? BOSS_CHARGE_INTERVAL_SEC) - dtSec;
     if (c.bossChargeIn > 0) return false;
@@ -584,8 +606,8 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
     c.parryBuffUntil = nowMs + 8500;
     c.enemyStunUntil = nowMs + BOSS_PARRY_STUN_MS + (nextChain - 1) * 450;
     d.overdriveCharge = Math.min(100, d.overdriveCharge + 25 + nextChain * 5);
-    // Perfect Parry Counter-Shockwave damages boss immediately!
-    const counterDmg = Math.max(10, Math.round(shipStats.attackPower * (0.9 + nextChain * 0.25)));
+    // Perfect Parry Counter-Shockwave damages boss immediately (boosted by Electronic Warfare)!
+    const counterDmg = Math.max(10, Math.round(shipStats.attackPower * (0.9 + nextChain * 0.25) * (1 + (env.disciplineFx?.parryCounterBonusPct ?? 0))));
     c.enemyHp = Math.max(1, c.enemyHp - counterDmg);
     pushVfx(d, ctx, {
       kind: 'shield_absorb',
@@ -632,7 +654,8 @@ function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSett
     d.activeCombat = c;
     return;
   }
-  if (nextE < c.enemyAttackInterval) {
+  const effectiveInterval = c.enemyAttackInterval * (enemy.isBoss ? 1 : 1 + (env.disciplineFx?.bossAttackSlowPct ?? 0));
+  if (nextE < effectiveInterval) {
     c.enemyAttackElapsed = nextE;
     d.activeCombat = c;
     return;
@@ -641,16 +664,19 @@ function enemyAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSett
   const weaponPenalty = c.subsystems?.weapon_array.destroyed ? 0.75 : 1.0;
   const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
   const rawEDmg = enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * (0.85 + Math.random() * 0.3);
-  const finalDmg = Math.max(1, Math.round(rawEDmg - shipStats.defense * 0.25));
+  // Evasive Graze protects against patrols passively, and against Bosses when actively defending or riding a Parry Chain!
+  const canGraze = !enemy.isBoss || cfg.combatStance === 'defensive' || (c.parryBuffUntil ?? 0) > nowMs;
+  const grazed = canGraze && Math.random() < (env.disciplineFx?.evadeGrazeChance ?? 0);
+  const finalDmg = Math.max(1, Math.round((rawEDmg - shipStats.defense * 0.25) * (grazed ? 0.5 : 1)));
   const res = damageShip(d, ctx, env, cfg, finalDmg);
   if (!ctx.silent) sfxEngine.playEnemyHit();
   pushVfx(d, ctx, {
     kind: res.absorbedOnly ? 'shield_absorb' : 'enemy_hit',
-    value: res.absorbedOnly ? `SHIELD -${finalDmg}` : `-${finalDmg}`,
-    color: res.absorbedOnly ? '#38bdf8' : '#f43f5e',
+    value: grazed ? `GRAZE -${finalDmg}` : res.absorbedOnly ? `SHIELD -${finalDmg}` : `-${finalDmg}`,
+    color: grazed ? '#67e8f9' : res.absorbedOnly ? '#38bdf8' : '#f43f5e',
     timestamp: nowMs,
   });
-  c.enemyAttackElapsed = Math.min(nextE - c.enemyAttackInterval, c.enemyAttackInterval * 0.5);
+  c.enemyAttackElapsed = Math.min(nextE - effectiveInterval, effectiveInterval * 0.5);
   c.enemyPulseUntil = nowMs + 145;
   if (res.hullBroken) emergencyWarp(d, ctx, env, c);
   else d.activeCombat = c;

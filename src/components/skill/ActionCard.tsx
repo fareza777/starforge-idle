@@ -131,7 +131,7 @@ export const ActionCard = React.memo(function ActionCard({ skill, action, rank, 
         {action.outputItemId ? <ItemBakedIcon itemId={action.outputItemId} size={44} /> : <SkillIcon skillId={skill.id} size={42} />}
         {unlocked && (
           <span
-            title={`Action Mastery ${mLvl}/99 — +${(mods.masteryLevel * 0.2).toFixed(1)}% speed`}
+            title={`Operation Proficiency ${mLvl}/99 — +${(mods.masteryLevel * 0.2).toFixed(1)}% speed`}
             style={{
               position: 'absolute',
               bottom: -6,
@@ -147,7 +147,7 @@ export const ActionCard = React.memo(function ActionCard({ skill, action, rank, 
               whiteSpace: 'nowrap',
             }}
           >
-            M{mLvl}
+            P{mLvl}
           </span>
         )}
       </div>
@@ -202,7 +202,7 @@ export const ActionCard = React.memo(function ActionCard({ skill, action, rank, 
               <button
                 onClick={() => spendMasteryPool(skill.id, action.id)}
                 disabled={!canSpend}
-                title={`Spend ${poolCost.toLocaleString()} pool XP to raise this action to Mastery ${mLvl + 1}`}
+                title={`Spend ${poolCost.toLocaleString()} Crew Expertise to raise this operation to Proficiency ${mLvl + 1}`}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

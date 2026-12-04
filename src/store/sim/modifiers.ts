@@ -7,6 +7,7 @@ import {
   poolBonuses,
 } from '../../data/progression';
 import type { ShipComputedStats } from './shipStats';
+import type { ComputedDisciplineEffects } from '../../data/disciplineEffects';
 
 interface UnlockInput {
   skills: Record<string, SkillProgress>;
@@ -42,23 +43,30 @@ export function getActionModifiers(
   sp: SkillProgress | undefined,
   shipStats: ShipComputedStats,
   researchNodes: Record<string, number>,
-  speedEfficiency = 1
+  speedEfficiency = 1,
+  disciplineFx?: ComputedDisciplineEffects
 ): ActionModifiers {
   const masteryLevel = masteryLevelFromXp(sp?.actionMastery?.[action.id] ?? 0, action.masteryXp);
   const me = masteryEffects(masteryLevel);
   const pb = poolBonuses(sp?.masteryPoolXp ?? 0, masteryPoolCap(skill));
   const hasInputs = Boolean(action.inputs?.length || action.altInputs?.length);
-  const speed = (shipStats.actionSpeedMult + me.speedPct + pb.speedPct) * speedEfficiency;
+  const catSpeedBonus =
+    skill.category === 'fabrication' || skill.category === 'science'
+      ? disciplineFx?.fabSpeedBonus ?? 0
+      : 0;
+  const catDoubleBonus = skill.category === 'extraction' ? disciplineFx?.extractionDoubleBonus ?? 0 : 0;
+  const catPreserveBonus = skill.category === 'fabrication' ? disciplineFx?.fabPreserveBonus ?? 0 : 0;
+  const speed = (shipStats.actionSpeedMult + me.speedPct + pb.speedPct + catSpeedBonus) * speedEfficiency;
   return {
     masteryLevel,
     duration: Math.max(0.65, action.baseTime / speed),
-    doubleChance: Math.min(0.9, shipStats.doubleOutputChance + me.doublePct + pb.doublePct),
+    doubleChance: Math.min(0.9, shipStats.doubleOutputChance + me.doublePct + pb.doublePct + catDoubleBonus),
     preserveChance: hasInputs
-      ? Math.min(0.5, me.preservePct + pb.preservePct + (researchNodes.res_material_saver ?? 0) * 0.02)
+      ? Math.min(0.55, me.preservePct + pb.preservePct + (researchNodes.res_material_saver ?? 0) * 0.02 + catPreserveBonus)
       : 0,
     xpMult: shipStats.xpMult + pb.xpPct,
     creditMult: shipStats.lootBonusMult + pb.lootPct,
-    masteryXpMult: 1 + (researchNodes.res_mastery_accel ?? 0) * 0.06,
+    masteryXpMult: 1 + (researchNodes.res_mastery_accel ?? 0) * 0.06 + (disciplineFx?.masteryXpBonusPct ?? 0),
   };
 }
 

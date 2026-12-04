@@ -14,6 +14,7 @@ import type { StageLootDrop } from '../useGameStore';
 import { SimContext, SimDraft, pushPopup, pushVfx } from './draft';
 import { getActionModifiers, resolveRecipe } from './modifiers';
 import type { ShipComputedStats } from './shipStats';
+import type { ComputedDisciplineEffects } from '../../data/disciplineEffects';
 import { uid } from './ids';
 
 const PULSE_HOLD_MS = 155;
@@ -25,11 +26,18 @@ export interface StepEnv {
   researchNodes: Record<string, number>;
   burstChargeMult: number;
   autoAdvanceQueue?: boolean;
+  disciplineFx?: ComputedDisciplineEffects;
 }
 
-function freshVein(action: SkillActionDef, masteryLevel: number, researchNodes: Record<string, number>): VeinState {
-  const max = veinCapacity(action.tier, masteryLevel, researchNodes.res_deep_veins ?? 0);
-  return { hp: max, max, rich: Math.random() < richVeinChance(researchNodes.res_rich_veins ?? 0), respawnUntil: 0 };
+function freshVein(
+  action: SkillActionDef,
+  masteryLevel: number,
+  researchNodes: Record<string, number>,
+  fx?: ComputedDisciplineEffects
+): VeinState {
+  const max = veinCapacity(action.tier, masteryLevel, researchNodes.res_deep_veins ?? 0) + (fx?.veinCapBonus ?? 0);
+  const richChance = Math.min(0.45, richVeinChance(researchNodes.res_rich_veins ?? 0) + (fx?.richVeinBonusChance ?? 0));
+  return { hp: max, max, rich: Math.random() < richChance, respawnUntil: 0 };
 }
 
 /** Returns the vein for an extraction action, regenerating it once its re-scan timer has elapsed. */
@@ -38,12 +46,13 @@ export function currentVein(
   action: SkillActionDef,
   masteryLevel: number,
   researchNodes: Record<string, number>,
-  nowMs: number
+  nowMs: number,
+  fx?: ComputedDisciplineEffects
 ): VeinState {
   const v = d.veins[action.id];
   const maxRespawn = veinRespawnMs(action.tier) + 3000;
   if (!v || (v.hp <= 0 && (v.respawnUntil <= nowMs || v.respawnUntil > nowMs + maxRespawn))) {
-    const nv = freshVein(action, masteryLevel, researchNodes);
+    const nv = freshVein(action, masteryLevel, researchNodes, fx);
     d.veins = { ...d.veins, [action.id]: nv };
     return nv;
   }
@@ -57,7 +66,7 @@ export function stepActiveSkill(d: SimDraft, ctx: SimContext, env: StepEnv): voi
   const action = skill?.actions.find((a) => a.id === task.actionId);
   if (!skill || !action) return;
   const { nowMs, dtSec } = env;
-  const mods = getActionModifiers(skill, action, d.skills[skill.id], env.shipStats, env.researchNodes);
+  const mods = getActionModifiers(skill, action, d.skills[skill.id], env.shipStats, env.researchNodes, 1, env.disciplineFx);
   const duration = mods.duration;
 
   if (task.pulseUntil > nowMs) {
@@ -68,7 +77,7 @@ export function stepActiveSkill(d: SimDraft, ctx: SimContext, env: StepEnv): voi
 
   // Extraction: wait while the deposit is being re-scanned
   if (skill.category === 'extraction') {
-    const vein = currentVein(d, action, mods.masteryLevel, env.researchNodes, nowMs);
+    const vein = currentVein(d, action, mods.masteryLevel, env.researchNodes, nowMs, env.disciplineFx);
     if (vein.hp <= 0) {
       if (task.elapsed !== 0 || task.duration !== duration) d.activeSkillTask = { ...task, elapsed: 0, duration };
       return;
@@ -186,7 +195,7 @@ function completeAction(
     inv[action.outputItemId] = (inv[action.outputItemId] ?? 0) + qty;
     itemsGained[action.outputItemId] = qty;
   }
-  if (action.bonusDropId && Math.random() < (action.bonusDropChance ?? 0) * env.shipStats.lootBonusMult) {
+  if (action.bonusDropId && Math.random() < (action.bonusDropChance ?? 0) * env.shipStats.lootBonusMult * (env.disciplineFx?.rareBonusDropMult ?? 1)) {
     inv[action.bonusDropId] = (inv[action.bonusDropId] ?? 0) + 1;
     itemsGained[action.bonusDropId] = (itemsGained[action.bonusDropId] ?? 0) + 1;
   }
@@ -212,7 +221,9 @@ function completeAction(
       actionMastery: { ...prev.actionMastery, [action.id]: (prev.actionMastery[action.id] ?? 0) + mxp },
     },
   };
-  if (skill.category === 'science') d.researchPoints += researchPointsForAction(action);
+  if (skill.category === 'science') {
+    d.researchPoints += Math.max(1, Math.round(researchPointsForAction(action) * (env.disciplineFx?.researchPointMult ?? 1)));
+  }
 
   d.stats = {
     ...d.stats,

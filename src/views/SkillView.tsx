@@ -2,6 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Play, Square, Compass, Zap, Sparkles, Hammer, Lock } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { ITEMS, SKILL_MAP } from '../data/skills';
+import { SKILL_TO_DEPARTMENT_MAP } from '../data/departments';
+import {
+  DISCIPLINE_SIGNATURE_MAP,
+  getSynergiesForSkill,
+} from '../data/disciplineEffects';
 import { ESCORT_DRONE_BLUEPRINTS } from '../data/phase4Systems';
 import { getActionModifiers } from '../store/sim/modifiers';
 import { ActionCard } from '../components/skill/ActionCard';
@@ -82,7 +87,8 @@ export const SkillView: React.FC = () => {
   const [filter, setFilter] = useState<'available' | 'all' | 'locked'>('available');
   const [droneTargetBySkill, setDroneTargetBySkill] = useState<Record<string, string>>({});
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
-  const sp = useGameStore((s) => s.skills[s.selectedSkillId]);
+  const allSkills = useGameStore((s) => s.skills);
+  const sp = allSkills[selectedSkillId];
   const inventory = useGameStore((s) => s.inventory);
   const activeTaskSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
   const activeTaskActionId = useGameStore((s) => s.activeSkillTask?.actionId ?? null);
@@ -180,6 +186,14 @@ export const SkillView: React.FC = () => {
     return true;
   });
   const activeMods = activeAction ? getActionModifiers(skill, activeAction, sp, shipStats, researchNodes) : null;
+  const signatureDef = DISCIPLINE_SIGNATURE_MAP[skill.id];
+  const linkedSynergies = getSynergiesForSkill(skill.id);
+  const deptEntry = SKILL_TO_DEPARTMENT_MAP[skill.id];
+  const deptSpecs = deptEntry
+    ? deptEntry.department.skillIds
+        .map((id) => SKILL_MAP[id])
+        .filter((sk): sk is NonNullable<typeof sk> => Boolean(sk && isSkillUnlocked(sk.id)))
+    : [];
 
   return (
     <div className="command-deck-layout">
@@ -189,7 +203,7 @@ export const SkillView: React.FC = () => {
         <div data-tour="skill-stage" data-loot-source="skill-stage" style={{ position: 'relative', flex: 1, minHeight: 165, width: '100%' }}>
           <SkillAnimationStage skillId={skill.id} />
 
-          {/* Top-Left Subtle System Mission Briefing Badge */}
+          {/* Top-Left Subtle System Mission Briefing Badge + Department Context */}
           <div
             style={{
               position: 'absolute',
@@ -209,14 +223,75 @@ export const SkillView: React.FC = () => {
           >
             <SkillIcon skillId={skill.id} size={24} />
             <div style={{ minWidth: 0 }}>
-              <div className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', letterSpacing: '0.05em' }}>
-                {skill.name.toUpperCase()}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                <span className="font-display" style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', letterSpacing: '0.05em' }}>
+                  {skill.name.toUpperCase()}
+                </span>
+                {deptEntry && (
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: deptEntry.department.accent,
+                      background: `${deptEntry.department.accent}22`,
+                      border: `1px solid ${deptEntry.department.accent}55`,
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    {deptEntry.department.name.toUpperCase()}
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 12.5, color: '#cbd9ec', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {skill.description}
               </div>
             </div>
           </div>
+
+          {/* Bottom-Left Quick Specialization Switcher (only shows unlocked specializations in this Department) */}
+          {deptSpecs.length > 1 && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 12,
+                bottom: 8,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                flexWrap: 'wrap',
+              }}
+            >
+              {deptSpecs.map((spec) => {
+                const isCur = spec.id === skill.id;
+                const isSpecRunning = activeTaskSkillId === spec.id;
+                return (
+                  <button
+                    key={spec.id}
+                    onClick={() => selectSkill(spec.id)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '3px 9px',
+                      borderRadius: 4,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: isCur ? `${spec.accent}36` : 'rgba(6, 12, 24, 0.78)',
+                      border: `1px solid ${isCur ? spec.accent : isSpecRunning ? '#34d399' : 'rgba(148, 178, 214, 0.28)'}`,
+                      color: isCur ? '#ffffff' : '#cbd5e1',
+                      backdropFilter: 'blur(8px)',
+                    }}
+                  >
+                    {isSpecRunning && <span className="live-skill-dot" style={{ width: 6, height: 6 }} />}
+                    {spec.shortName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Sleek Bottom-Docked Bridge Telemetry Strip (100% Sync Cycle + Rank XP + Live Yields + Trigger) */}
@@ -335,6 +410,108 @@ export const SkillView: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* Unique Discipline Signature Effect + Cross-Discipline Synergies */}
+        {signatureDef && (
+          <div
+            className="baked-panel"
+            style={{
+              padding: '8px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              borderColor: `${skill.accent}55`,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 800,
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    background: `${skill.accent}28`,
+                    border: `1px solid ${skill.accent}66`,
+                    color: skill.accent,
+                    letterSpacing: '0.07em',
+                  }}
+                >
+                  {signatureDef.systemTag} SPECIALTY
+                </span>
+                <span className="font-display" style={{ fontSize: 14, fontWeight: 800, color: '#ffffff' }}>
+                  {signatureDef.title}
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#6ee7b7',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    border: '1px solid rgba(52, 211, 153, 0.35)',
+                    padding: '1px 7px',
+                    borderRadius: 4,
+                  }}
+                >
+                  {signatureDef.formatLiveBonus(rank)}
+                </span>
+              </div>
+
+              {skill.category === 'combat' && (
+                <button
+                  className="baked-btn baked-btn-danger"
+                  style={{ padding: '4px 10px', fontSize: 11.5 }}
+                  onClick={() => setView('combat')}
+                >
+                  Train in Live Combat →
+                </button>
+              )}
+            </div>
+
+            <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.45 }}>
+              {signatureDef.summary}{' '}
+              <span style={{ color: rank >= 50 ? '#fde047' : '#94a3b8', fontWeight: 700 }}>
+                ({rank >= 50 ? '✓ ACTIVE — ' : ''}{signatureDef.keystoneLv50})
+              </span>
+            </div>
+
+            {linkedSynergies.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 1 }}>
+                {linkedSynergies.map((syn) => {
+                  const partnerId = syn.skillA === skill.id ? syn.skillB : syn.skillA;
+                  const partnerSkill = SKILL_MAP[partnerId];
+                  const partnerLv = allSkills[partnerId]?.level ?? 1;
+                  const active = rank >= syn.reqLevel && partnerLv >= syn.reqLevel;
+                  return (
+                    <button
+                      key={syn.id}
+                      onClick={() => partnerSkill && selectSkill(partnerSkill.id)}
+                      title={`Cross-Discipline Synergy with ${partnerSkill?.name ?? partnerId} (click to open)`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '3px 8px',
+                        borderRadius: 5,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: active ? `${syn.accent}24` : 'rgba(10, 18, 34, 0.78)',
+                        border: `1px solid ${active ? syn.accent : 'rgba(148, 163, 184, 0.25)'}`,
+                        color: active ? '#ffffff' : '#94a3b8',
+                      }}
+                    >
+                      <span style={{ color: syn.accent }}>{active ? '★' : '◇'} {syn.name}</span>
+                      <span>
+                        ({partnerSkill?.shortName ?? partnerId} R{partnerLv}/{syn.reqLevel}) → {syn.bonusLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         <MasteryPoolBar skill={skill} />
         {skill.category === 'science' && <ResearchPanel />}

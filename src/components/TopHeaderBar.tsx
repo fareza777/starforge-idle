@@ -6,6 +6,7 @@ import { HULL_TIERS } from '../data/shipEvolution';
 import { getStoryOpsReadyBreakdown } from '../data/storyPhase2';
 import { MASTERY_WEB_NODE_MAP } from '../data/phase6Endgame';
 import { PAGE_TOUR_GUIDES } from '../data/pageTourGuides';
+import { getUnlockedBridgeDecks } from '../data/departments';
 import { NavBakedIcon, SkillIcon } from './SkillIcon';
 
 interface TopHeaderBarProps {
@@ -48,10 +49,25 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const hasPageTour = Boolean(PAGE_TOUR_GUIDES[activeView]);
   const story = useGameStore((s) => s.story);
   const stats = useGameStore((s) => s.stats);
+  const ascensionCount = useGameStore((s) => s.ascensionCount);
+  const guidedOnboarding = useGameStore((s) => s.guidedOnboarding);
   const equippedParts = useGameStore((s) => s.equippedParts);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
   const getActiveSynergies = useGameStore((s) => s.getActiveSynergies);
   const getTotalSkillLevel = useGameStore((s) => s.getTotalSkillLevel);
+
+  const unlockedDecks = getUnlockedBridgeDecks({
+    activeView,
+    highestSectorBossCleared,
+    hullTier,
+    credits,
+    ascensionCount,
+    totalActionsCompleted: stats.totalActionsCompleted,
+    totalEnemiesDefeated: stats.totalEnemiesDefeated,
+    miningLevel: skills.asteroid_mining?.level ?? 1,
+    strongholdLandedCount,
+    guidedOnboarding,
+  });
 
   const shipStats = getShipComputedStats();
   const storyOpsReady = getStoryOpsReadyBreakdown({
@@ -218,20 +234,22 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         overflow: 'hidden',
       }}
     >
-      {/* Left Quick-Nav Bridge Controls — Star Map + Core Decks */}
+      {/* Left Quick-Nav Bridge Controls — Progressive Unfolding keeps early bridge uncluttered */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-        {navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
+        {unlockedDecks.starmap &&
+          navBtn('starmap', 'starmap', 'Star Map', `S${String(selectedSectorId).padStart(2, '0')} (${Math.min(25, highestSectorBossCleared + 1)}/25)`, '#22d3ee')}
         {navBtn('combat', 'combat', 'Combat', '25 Zones', '#f45b69')}
         {navBtn('shipyard', 'shipyard', 'Ship Builder', `T${hullTier} • 3D`, '#38bdf8')}
-        {navBtn(
-          'stronghold',
-          'starmap',
-          'Stronghold',
-          strongholdSiegeActive ? 'SIEGE!' : `${strongholdLandedCount}/5 Worlds`,
-          strongholdSiegeActive ? '#f45b69' : '#34d399'
-        )}
+        {unlockedDecks.stronghold &&
+          navBtn(
+            'stronghold',
+            'starmap',
+            'Stronghold',
+            strongholdSiegeActive ? 'SIEGE!' : `${strongholdLandedCount}/5 Worlds`,
+            strongholdSiegeActive ? '#f45b69' : '#34d399'
+          )}
         {navBtn('cargo', 'cargo', 'Cargo', `${totalItems.toLocaleString()}`, '#34d399')}
-        {navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
+        {unlockedDecks.market && navBtn('market', 'market', 'Market', `${credits.toLocaleString()} CR`, '#f6c445')}
         {navBtn('missions', 'missions', 'Story & Ops', '5-Act + Ops', '#c084fc')}
       </div>
 
@@ -286,47 +304,51 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         )}
       </div>
 
-      {/* Right Utility Controls — always visible, never clipped */}
+      {/* Right Utility Controls — unfolds Endgame & Codex organically as progress advances */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-        <button
-          className="top-util-btn"
-          onClick={() => setView('ascension')}
-          title="Endgame Hub — Orbital Megastructures, Deep-Void S26+, Endless Defense, Mastery Web & Ascension"
-          style={{
-            ...utilBtnStyle,
-            borderColor: activeView === 'ascension' ? '#f59e0b' : endlessDefenseRunning ? '#f43f5e' : unspentMasteryCores > 0 ? '#34d399' : 'rgba(148,178,214,0.28)',
-            boxShadow: endlessDefenseRunning ? '0 0 10px rgba(244, 63, 94, 0.4)' : undefined,
-          }}
-        >
-          <NavBakedIcon id="slot_drone" size={20} />
-          <span className="top-util-label">Endgame</span>
-          {endlessDefenseRunning ? (
-            <span className="live-combat-dot" title="Endless Orbital Defense Active" />
-          ) : unspentMasteryCores > 0 ? (
-            <span
-              title={`${unspentMasteryCores} Unspent Engineering Mastery Core(s)`}
-              style={{
-                minWidth: 16,
-                height: 16,
-                padding: '0 4px',
-                borderRadius: 99,
-                background: '#10b981',
-                color: '#ffffff',
-                fontSize: 10,
-                fontWeight: 800,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {unspentMasteryCores}
-            </span>
-          ) : null}
-        </button>
-        <button className="top-util-btn" onClick={() => setView('codex')} title="Galactic 3D Codex & Milestones" style={{ ...utilBtnStyle, borderColor: activeView === 'codex' ? '#38bdf8' : 'rgba(148,178,214,0.28)' }}>
-          <NavBakedIcon id="mastery" size={20} />
-          <span className="top-util-label">Codex</span>
-        </button>
+        {unlockedDecks.ascension && (
+          <button
+            className="top-util-btn"
+            onClick={() => setView('ascension')}
+            title="Endgame Hub — Orbital Megastructures, Deep-Void S26+, Endless Defense, Mastery Web & Ascension"
+            style={{
+              ...utilBtnStyle,
+              borderColor: activeView === 'ascension' ? '#f59e0b' : endlessDefenseRunning ? '#f43f5e' : unspentMasteryCores > 0 ? '#34d399' : 'rgba(148,178,214,0.28)',
+              boxShadow: endlessDefenseRunning ? '0 0 10px rgba(244, 63, 94, 0.4)' : undefined,
+            }}
+          >
+            <NavBakedIcon id="slot_drone" size={20} />
+            <span className="top-util-label">Endgame</span>
+            {endlessDefenseRunning ? (
+              <span className="live-combat-dot" title="Endless Orbital Defense Active" />
+            ) : unspentMasteryCores > 0 ? (
+              <span
+                title={`${unspentMasteryCores} Unspent Engineering Mastery Core(s)`}
+                style={{
+                  minWidth: 16,
+                  height: 16,
+                  padding: '0 4px',
+                  borderRadius: 99,
+                  background: '#10b981',
+                  color: '#ffffff',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {unspentMasteryCores}
+              </span>
+            ) : null}
+          </button>
+        )}
+        {unlockedDecks.codex && (
+          <button className="top-util-btn" onClick={() => setView('codex')} title="Galactic 3D Codex & Milestones" style={{ ...utilBtnStyle, borderColor: activeView === 'codex' ? '#38bdf8' : 'rgba(148,178,214,0.28)' }}>
+            <NavBakedIcon id="mastery" size={20} />
+            <span className="top-util-label">Codex</span>
+          </button>
+        )}
         <button
           className="top-util-btn"
           onClick={() => setShowDailyModal(true)}

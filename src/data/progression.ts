@@ -178,17 +178,18 @@ export function effectiveOfflineSeconds(rawSec: number, reason: 'offline' | 'bac
 }
 
 /** Max units gained per item type during a single offline session (scales with Hull Tier & Cargo Pods). */
-export function offlineCargoItemCap(hullTier: number, cargoPodLevel = 0): number {
-  return Math.round(120 * Math.pow(1.45, Math.max(0, hullTier - 1)) * (1 + Math.max(0, cargoPodLevel) * 0.12));
+export function offlineCargoItemCap(hullTier: number, cargoPodLevel = 0, bonusMult = 1): number {
+  return Math.round(120 * Math.pow(1.45, Math.max(0, hullTier - 1)) * (1 + Math.max(0, cargoPodLevel) * 0.12) * Math.max(1, bonusMult));
 }
 
 export function clampOfflineCargoGains(
   beforeInv: Record<string, number>,
   afterInv: Record<string, number>,
   hullTier: number,
-  cargoPodLevel = 0
+  cargoPodLevel = 0,
+  bonusMult = 1
 ): { inventory: Record<string, number>; cargoCapped: boolean; cargoStackCap: number } {
-  const cargoStackCap = offlineCargoItemCap(hullTier, cargoPodLevel);
+  const cargoStackCap = offlineCargoItemCap(hullTier, cargoPodLevel, bonusMult);
   let cargoCapped = false;
   let nextInv: Record<string, number> | null = null;
   for (const [itemId, afterQty] of Object.entries(afterInv)) {

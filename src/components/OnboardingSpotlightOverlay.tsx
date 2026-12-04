@@ -77,7 +77,7 @@ export const OnboardingSpotlightOverlay: React.FC = () => {
           instruction:
             'Click this highlighted Asteroid Mining operation to ignite your extraction laser and start harvesting Ferrite Ore automatically.',
           whyItMatters:
-            'Mining supplies raw ores for the Foundry, earns Discipline XP & Mastery Pool, and continues running while you manage other decks or go offline.',
+            'Mining supplies raw ores for the Foundry, builds Discipline Rank & Crew Expertise, and continues running while you manage other decks or go offline.',
           reward: '+50 CR & +10 Ferrite Ore',
           selectors: ['[data-onboard="mining-first-action"]'],
           badgeText: 'CLICK TO START MINING',
