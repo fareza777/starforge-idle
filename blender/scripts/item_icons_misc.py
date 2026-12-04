@@ -49,7 +49,7 @@ def emergency_sealant():
 def patch_gel():
     green = mat_paint("gel_tube", (0.18, 0.72, 0.3), wear=0.2, metallic_paint=0.2)
     white = M.m_plastic("gel_cap", (0.88, 0.9, 0.9), rough=0.3)
-    gel = M.m_liquid("gel", (0.2, 0.9, 0.35), emit=1.0, glow=(0.3, 1.0, 0.4))
+    gel = M.m_gel("gel", (0.01, 0.4, 0.04), (0.05, 0.85, 0.12), emit=1.8)
     steel = M.m_metal("gel_crimp", (0.7, 0.72, 0.74), rough=0.25)
     bm = bmesh.new()
     rings = []
@@ -67,7 +67,7 @@ def patch_gel():
     bm.faces.new(list(reversed(rings[0])))
     bm.faces.new(rings[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    with K.Group("tube", rot=D(0, 72, 20)):
+    with K.Group("tube", rot=D(0, 60, 40)):
         bm_to_obj("gel_body", bm, [green])
         box("gel_crimp", (1.0, 0.08, 0.14), loc=(0, 0, 0.78), mat=steel, bev=0.01)
         for k in range(6):
@@ -76,10 +76,17 @@ def patch_gel():
         lathe("gel_nozzle", [(0, -1.05), (0.1, -1.05), (0.12, -0.88), (0, -0.88)], 32, white, bev=0.005)
         for k in range(3):
             K.torus("gel_thread", 0.115, 0.012, white, segs=32, ring=6, loc=(0, 0, -0.92 - k * 0.04))
-        tube("gel_bead", [(0, 0, -1.02), (0.02, 0, -1.2), (0.12, -0.05, -1.36), (0.32, -0.05, -1.42), (0.5, -0.02, -1.36)],
-             0.075, gel, taper=[1.0, 1.25, 1.35, 1.2, 0.6])
+        rnd = random.Random(21)
+        blob = [((0, 0, -1.08), 0.16), ((0.02, 0.0, -1.24), 0.24), ((0.1, -0.04, -1.42), 0.32), ((0.3, -0.05, -1.5), 0.3),
+                ((0.5, 0.0, -1.44), 0.22), ((0.62, 0.05, -1.3), 0.15)]
+        for _ in range(6):
+            blob.append(((rnd.uniform(0.0, 0.5), rnd.uniform(-0.12, 0.08), rnd.uniform(-1.55, -1.3)), rnd.uniform(0.12, 0.2)))
+        K.metaballs("gel_blob", blob, gel, res=0.025)
+        for i in range(7):
+            uvsphere(f"gel_bub{i}", rnd.uniform(0.02, 0.04), loc=(rnd.uniform(0.05, 0.45), -0.14, rnd.uniform(-1.5, -1.3)),
+                     mat=M.mat_emit(f"gel_bub{i}", (0.85, 1.0, 0.8), 2.0), segs=10, rings=6)
     cap = lathe("gel_cap", [(0, -0.16), (0.2, -0.16), (0.22, -0.11), (0.22, 0.16), (0, 0.16)], 40, white, bev=0.01)
-    cap.location, cap.rotation_euler = (-0.55, -0.55, -0.75), D(90, 0, 60)
+    cap.location, cap.rotation_euler = (0.45, -0.85, -0.65), D(90, 0, 70)
     for k in range(16):
         a = k * 2 * math.pi / 16
         box("gel_rib", (0.02, 0.02, 0.26), loc=(math.cos(a) * 0.222, math.sin(a) * 0.222, 0), rot=(0, 0, a), mat=white, bev=0).parent = cap

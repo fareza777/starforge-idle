@@ -34,8 +34,8 @@ def _bolt(name, loc, rot, mat, r=0.05):
 
 
 def ferrite_plate():
-    steel = M.m_metal("fe_plate", (0.78, 0.77, 0.76), rough=0.34, brushed='X', edge=0.4, grime=0.35)
-    dark = M.m_metal("fe_dark", (0.2, 0.2, 0.22), rough=0.4)
+    steel = M.m_rusty_steel("fe_plate", steel=(0.4, 0.3, 0.24), rust=(0.36, 0.11, 0.03), amount=0.42)
+    dark = M.m_metal("fe_dark", (0.12, 0.08, 0.06), rough=0.4)
     for i, (z, rz, dx) in enumerate(((-0.24, -6, -0.05), (0.0, 5, 0.06), (0.24, -2, 0.0))):
         p = box(f"plate{i}", (1.7, 1.15, 0.2), mat=steel, bev=0.03)
         p.location, p.rotation_euler = (dx, 0, z), D(0, 0, rz)
@@ -60,8 +60,9 @@ def cobalt_steel_bar():
 
 def titanium_alloy():
     carbon = M.m_carbon("ti_carbon", tint=(0.06, 0.065, 0.075))
-    ti = M.m_metal("ti_honey", (0.85, 0.87, 0.9), rough=0.3, grime=0.3)
-    anod = M.m_metal("ti_anod", (0.45, 0.75, 0.95), rough=0.3, film=250, film_ior=2.2, grime=0.3)
+    ti = M.m_metal("ti_honey", (0.74, 0.8, 0.9), rough=0.28, grime=0.3)
+    anod = M.m_heat_tint("ti_anod", base=(0.7, 0.76, 0.88), axis=0, lo=-1.0, hi=1.0, t0=230.0, t1=480.0)
+    skin = M.m_heat_tint("ti_skin", base=(0.74, 0.8, 0.9), axis=1, lo=0.0, hi=0.7, t0=260.0, t1=420.0, rough=0.2)
     bm = bmesh.new()
     r = 0.13
     w = r * math.sqrt(3)
@@ -80,7 +81,7 @@ def titanium_alloy():
     sol = core.modifiers.new("sol", 'SOLIDIFY')
     sol.thickness = 0.014
     box("skin_bot", (1.8, 1.3, 0.05), loc=(0, 0, -0.19), mat=carbon, bev=0.01)
-    box("skin_top", (1.8, 0.62, 0.05), loc=(0, 0.34, 0.19), mat=carbon, bev=0.01)
+    box("skin_top", (1.8, 0.62, 0.05), loc=(0, 0.34, 0.19), mat=skin, bev=0.01)
     for sx in (-1, 1):
         box("rail", (0.08, 1.3, 0.44), loc=(sx * 0.94, 0, 0), mat=anod, bev=0.015)
     box("rail_back", (1.96, 0.08, 0.44), loc=(0, 0.69, 0), mat=anod, bev=0.015)
@@ -88,8 +89,8 @@ def titanium_alloy():
 
 
 def tungsten_plate():
-    gun = M.m_metal("w_plate", (0.4, 0.41, 0.44), rough=0.36, edge=0.6, grime=0.6)
-    bright = M.m_metal("w_bolt", (0.55, 0.56, 0.58), rough=0.2)
+    gun = M.m_metal("w_plate", (0.1, 0.1, 0.11), rough=0.3, edge=1.0, grime=0.5, edge_col=(0.85, 0.52, 0.22))
+    bright = M.m_metal("w_bolt", (0.82, 0.55, 0.28), rough=0.22)
     scorch = M.m_rock("w_scorch", (0.03, 0.025, 0.02), (0.12, 0.09, 0.06), rough=0.6, bump=0.3)
     outline = [(-0.95, -0.5), (-0.7, -0.75), (0.7, -0.75), (0.95, -0.5), (0.95, 0.5), (0.7, 0.75), (-0.7, 0.75), (-0.95, 0.5)]
     base = K.poly_prism("w_base", outline, 0.32, gun, bev=0.06, seg=3)
@@ -105,37 +106,47 @@ def tungsten_plate():
         box("w_groove", (0.03, 0.9, 0.01), loc=(0.58 + i * 0.07, 0.05, 0.302), mat=bright, bev=0.0)
 
 
+def _helix_frame(t, R, pitch, turns):
+    a = t * 2 * math.pi * turns
+    p = Vector((R * math.cos(a), R * math.sin(a), (t - 0.5) * pitch * turns))
+    tan = Vector((-R * math.sin(a) * 2 * math.pi * turns, R * math.cos(a) * 2 * math.pi * turns, pitch * turns)).normalized()
+    out = Vector((math.cos(a), math.sin(a), 0))
+    return p, tan, out
+
+
 def platinum_conduit():
-    pt = M.m_metal("pt_sheath", (0.9, 0.9, 0.93), rough=0.3, brushed='Z', edge=0.25, grime=0.3)
+    """Compact coiled super-conduit: platinum sheath with a glowing core stripe, ceramic collars, plugs."""
+    pt = M.m_metal("pt_sheath", (0.9, 0.9, 0.93), rough=0.28, brushed='Z', edge=0.25, grime=0.3)
     dark = M.m_metal("pt_dark", (0.07, 0.07, 0.08), rough=0.35)
     ceramic = M.m_plastic("pt_ceramic", (0.88, 0.9, 0.92), rough=0.18, coat=0.6)
     glow = M.mat_emit("pt_glow", (0.55, 0.9, 1.0), 4.5)
-    path = [(-1.0, 0, -0.55), (-0.45, 0, -0.55), (0.0, 0, 0.0), (0.45, 0, 0.55), (1.0, 0, 0.55)]
-    tube("pt_body", path, 0.23, pt, res=24)
-    steps = 120
-    from mathutils import geometry
-    curve = [Vector(p) for p in path]
-    pts = []
-    for i in range(steps + 1):
-        t = i / steps
-        seg = min(int(t * 4), 3)
-        u = t * 4 - seg
-        c = curve[seg].lerp(curve[seg + 1], u)
-        a = t * 2 * math.pi * 7
-        pts.append((c.x, math.cos(a) * 0.24, c.z + math.sin(a) * 0.24))
-    tube("pt_helix", pts, 0.03, glow, res=4)
-    for x in (-0.6, 0.6):
-        z = -0.55 if x < 0 else 0.55
-        cyl("ins", 0.31, 0.3, loc=(x, 0, z), rot=D(0, 90, 0), mat=ceramic, segs=48, bev=0.02)
-        for k in (-1, 0, 1):
-            K.torus("ins_rib", 0.32, 0.035, ceramic, segs=48, ring=8, loc=(x + k * 0.09, 0, z), rot=D(0, 90, 0))
-    for sx, z in ((-1, -0.55), (1, 0.55)):
-        cyl("plug", 0.31, 0.3, loc=(sx * 1.12, 0, z), rot=D(0, 90, 0), mat=dark, segs=32, bev=0.02)
-        cyl("plug_ring", 0.33, 0.06, loc=(sx * 1.0, 0, z), rot=D(0, 90, 0), mat=pt, segs=32)
-        for k in range(3):
-            a = k * 2 * math.pi / 3
-            cyl("pin", 0.035, 0.18, loc=(sx * 1.34, math.cos(a) * 0.12, z + math.sin(a) * 0.12), rot=D(0, 90, 0), mat=pt, segs=12)
-        cyl("plug_glow", 0.05, 0.02, loc=(sx * 1.28, 0, z), rot=D(0, 90, 0), mat=glow, segs=16)
+    R, pitch, turns, rad = 0.62, 0.62, 1.75, 0.2
+    with K.Group("conduit", rot=D(-28, 0, 15)):
+        body, stripe = [], []
+        for i in range(141):
+            p, tan, out = _helix_frame(i / 140, R, pitch, turns)
+            body.append(tuple(p))
+            up = tan.cross(out).normalized()
+            stripe.append(tuple(p + (out * 0.9 + up * 0.44).normalized() * rad * 1.0))
+        K.poly_tube("pt_body", body, rad, pt, bev_res=6)
+        K.poly_tube("pt_stripe", stripe, 0.045, glow, bev_res=2)
+        for t in (0.22, 0.5, 0.78):
+            p, tan, _ = _helix_frame(t, R, pitch, turns)
+            q = tan.to_track_quat('Z', 'Y').to_euler()
+            cyl("ins", rad + 0.07, 0.22, loc=tuple(p), rot=q, mat=ceramic, segs=40, bev=0.015)
+            for k in (-1, 1):
+                K.torus("ins_rib", rad + 0.08, 0.03, ceramic, segs=40, ring=8, loc=tuple(p + tan * k * 0.07), rot=q)
+        for t, sgn in ((0.0, -1), (1.0, 1)):
+            p, tan, _ = _helix_frame(t, R, pitch, turns)
+            d = tan * sgn
+            q = d.to_track_quat('Z', 'Y').to_euler()
+            cyl("plug", rad + 0.08, 0.3, loc=tuple(p + d * 0.15), rot=q, mat=dark, segs=32, bev=0.02)
+            cyl("plug_ring", rad + 0.1, 0.06, loc=tuple(p + d * 0.02), rot=q, mat=pt, segs=32)
+            cyl("plug_glow", 0.07, 0.02, loc=tuple(p + d * 0.31), rot=q, mat=glow, segs=16)
+            side = d.orthogonal().normalized()
+            for k in range(3):
+                off = Matrix.Rotation(k * 2 * math.pi / 3, 3, d) @ side * 0.12
+                cyl("pin", 0.035, 0.16, loc=tuple(p + d * 0.38 + off), rot=q, mat=pt, segs=12)
 
 
 def _curved_slab(name, r, thick, y0, y1, arc, mat, segs=40, start=None):

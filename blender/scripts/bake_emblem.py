@@ -88,6 +88,7 @@ def lights(cam):
     P.add_sun('RimCyan', d(1.2, 0.7, -0.9), 12.0, (0.25, 0.7, 1.0), angle=1.5)
     P.add_sun('RimCyan2', d(-1.3, -0.3, -0.9), 6.0, (0.3, 0.78, 1.0), angle=1.5)
     P.add_sun('Fill', d(0.4, -0.8, 0.8), 0.9, (0.6, 0.72, 1.0), angle=20)
+    P.add_sun('LeftLift', d(-1.0, 0.15, 0.45), 2.2, (0.6, 0.78, 1.0), angle=10)
     P.add_sun('FrontGold', d(0.12, 0.2, 1.0), 1.8, (1.0, 0.85, 0.6), angle=12)
 
 

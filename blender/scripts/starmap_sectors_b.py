@@ -93,37 +93,36 @@ def s14_azure_ringworld():
 
 
 def s15_amethyst_nebula():
-    """Amethyst Shard Nebula: violet nebula veils around a crystal-studded amethyst planetoid."""
-    kit.setup(rim_col=(0.8, 0.4, 1.0), rim_e=3.0, key_e=3.6)
-    for i, (sz, loc, st, seed) in enumerate([(5.0, (0, 0.8, 0), 0.9, 1.0), (3.8, (-0.6, 0.5, 0.4), 0.7, 4.0),
-                                             (3.4, (0.8, 0.6, -0.3), 0.6, 7.0)]):
-        kit.card(f"Neb{i}", loc, sz, M.nebula(f"NebM{i}", [(0.0, (0.05, 0.0, 0.1)), (0.35, (0.45, 0.1, 0.75)),
-                                                           (0.7, (0.85, 0.4, 1.0)), (1.0, (1.0, 0.85, 1.0))],
-                                              st, 2.0, seed, 1.4))
-    from prop_kit import rock_mesh, orient
-    core = rock_mesh("Planetoid", 61, squash=(1.1, 1.0, 0.95), subdiv=5, rough=0.2, craters=4,
-                     mat=M.rock("PlanM", (0.36, 0.2, 0.48), (0.06, 0.03, 0.09), accent=((0.85, 0.5, 1.0), 0.8),
-                                seed=3, emit_rgb=(0.85, 0.35, 1.0), emit_str=8.0))
-    core.scale = (0.9,) * 3
+    """Amethyst Shard Nebula: a planetoid overgrown with large glowing amethyst crystals,
+    framed by a single soft violet nebula veil."""
+    kit.setup(rim_col=(0.85, 0.5, 1.0), rim_e=3.6, key_e=4.4, fill_e=0.3)
+    kit.card("Neb", (0, 0.9, 0), 4.6, M.nebula("NebM", [(0.0, (0.05, 0.0, 0.1)), (0.4, (0.4, 0.1, 0.7)),
+                                                         (1.0, (0.85, 0.5, 1.0))], 0.45, 1.8, 1.0, 1.8))
+    from prop_kit import rock_mesh, orient, surface_point
+    core = rock_mesh("Planetoid", 61, squash=(1.1, 1.0, 0.95), subdiv=5, rough=0.16, craters=3,
+                     mat=M.rock("PlanM", (0.42, 0.32, 0.52), (0.1, 0.06, 0.14), accent=((0.9, 0.6, 1.0), 0.8),
+                                seed=3, emit_rgb=(0.85, 0.4, 1.0), emit_str=8.0))
+    core.scale = (0.78,) * 3
     bpy.context.view_layer.update()
-    ame = M.faceted("Amethyst", (0.35, 0.08, 0.6), (0.85, 0.55, 1.0), (0.9, 0.5, 1.0), 10.0, scale=2.0, rough=0.04,
-                    tints=[(0.0, (0.5, 0.15, 0.8)), (0.6, (0.75, 0.4, 1.0)), (1.0, (1.0, 0.85, 1.0))])
+    gem_a = M.gem("AmeA", (0.34, 0.02, 0.78), (0.5, 0.06, 1.0), 0.9)
+    gem_b = M.gem("AmeB", (0.55, 0.08, 0.92), (0.72, 0.15, 1.0), 1.0)
     rnd = random.Random(15)
-    from prop_kit import surface_point
-    for i in range(16):
-        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, -0.1), rnd.uniform(-1, 1))).normalized()
-        p, n = surface_point(core, d)
-        for k in range(2):
-            c = crystal(f"Ame{i}_{k}", r=0.07, h=rnd.uniform(0.25, 0.6) * (1 - 0.35 * k), tip=0.15, mat=ame,
-                        seed=i * 3 + k)
-            nn = (n + Vector((rnd.gauss(0, 0.25), rnd.gauss(0, 0.25), rnd.gauss(0, 0.25)))).normalized()
-            orient(c, p, nn, roll=rnd.uniform(0, 6), sink=0.04)
-    for i in range(14):
-        a = rnd.uniform(0, math.tau)
-        rr = rnd.uniform(1.45, 2.15)
-        c = crystal(f"Drift{i}", r=0.045, h=0.15, tip=0.07, mat=ame, seed=80 + i)
-        c.location = kit.cam_pos(rr * math.cos(a), rr * math.sin(a) * 0.6, rnd.uniform(-0.5, 0.5))
+    dirs = [(-0.2, -0.8, 0.55), (0.55, -0.6, 0.55), (-0.75, -0.45, 0.25), (0.85, -0.35, -0.1), (-0.5, -0.6, -0.5),
+            (0.25, -0.7, -0.6), (0.05, -0.25, 0.95), (-0.9, 0.1, 0.4), (0.8, 0.0, 0.55)]
+    for i, d in enumerate(dirs):
+        p, n = surface_point(core, Vector(d))
+        for k in range(3):
+            c = crystal(f"Ame{i}_{k}", r=0.15 - 0.03 * k, h=rnd.uniform(0.6, 0.95) * (1 - 0.28 * k), tip=0.28,
+                        mat=gem_a if (i + k) % 2 else gem_b, seed=i * 3 + k)
+            nn = (n + Vector((rnd.gauss(0, 0.22), rnd.gauss(0, 0.22), rnd.gauss(0, 0.22)))).normalized()
+            orient(c, p, nn, roll=rnd.uniform(0, 6), sink=0.06)
+    for i in range(7):
+        a = math.tau * i / 7 + rnd.uniform(-0.3, 0.3)
+        rr = rnd.uniform(1.7, 2.15)
+        c = crystal(f"Drift{i}", r=0.08, h=0.26, tip=0.12, mat=gem_b, seed=80 + i)
+        c.location = kit.cam_pos(rr * math.cos(a), rr * math.sin(a) * 0.55, rnd.uniform(-0.3, 0.3))
         c.rotation_euler = (rnd.uniform(0, 6), rnd.uniform(0, 6), 0)
+    B.glow_ball("AmeGlow", (0, 0, 0), 3.2, (0.75, 0.35, 1.0), 0.45, 2.2)
 
 
 def s16_jade_dyson():

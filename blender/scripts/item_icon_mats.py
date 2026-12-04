@@ -79,7 +79,7 @@ def m_cracks(name, rock, glow, strength=8.0, scale=2.2, width=0.05, rough=0.7, g
 
 
 def m_metal(name, color, rough=0.28, brushed=None, film=0.0, film_ior=1.8, edge=0.3, aniso=0.0, grime=0.5,
-            bump=0.12, coat=0.0):
+            bump=0.12, coat=0.0, edge_col=(0.95, 0.95, 0.97)):
     """Metal with AO grime, bright worn edges; brushed='X'|'Y'|'Z' streaks along that axis."""
     nb = NB(name)
     co = nb.coord('Object')
@@ -92,7 +92,7 @@ def m_metal(name, color, rough=0.28, brushed=None, film=0.0, film_ior=1.8, edge=
     n1 = nb.noise(co, scale=7, detail=8)
     col = nb.mix(n1, tuple(c * 0.82 for c in color), color)
     col = nb.mix(nb.math('MULTIPLY', streak, 0.25), col, tuple(c * 0.7 for c in color))
-    col = nb.mix(nb.math('MULTIPLY', nb.edge_mask(0.02, 6), edge), col, (0.95, 0.95, 0.97))
+    col = nb.mix(nb.math('MULTIPLY', nb.edge_mask(0.02, 6), edge), col, edge_col)
     col = nb.mix(nb.math('MULTIPLY', nb.math('SUBTRACT', 1, nb.ao(0.3)), grime), col, (0.03, 0.03, 0.035))
     rgh = nb.math('ADD', nb.math('MULTIPLY', nb.math('ADD', n1, nb.math('MULTIPLY', streak, 0.6)), 0.14), rough - 0.1)
     ins = dict(Base_Color=col, Metallic=1.0, Roughness=rgh, Anisotropic=aniso, Coat_Weight=coat,
@@ -296,3 +296,63 @@ def m_label(name, base, band, stripes=3, rough=0.4, metal=0.2, axis=2, scale=1.0
     col = nb.mix(w2, col, (0.7, 0.7, 0.72))
     return nb.done(nb.bsdf(Base_Color=col, Metallic=nb.math('ADD', nb.math('MULTIPLY', w2, 0.8), metal, clamp=True),
                            Roughness=nb.math('ADD', nb.math('MULTIPLY', n1, 0.15), rough), Coat_Weight=0.3))
+
+
+def m_rusty_steel(name, steel=(0.36, 0.3, 0.26), rust=(0.32, 0.1, 0.03), amount=0.45, rough=0.38):
+    """Dark warm iron: brushed steel with patchy rust that gathers in cavities and edges."""
+    nb = NB(name)
+    co = nb.coord('Object')
+    n = nb.noise(co, scale=3.2, detail=10, rough=0.65)
+    cav = nb.math('SUBTRACT', 1, nb.ao(0.25))
+    m = nb.math('ADD', n, nb.math('MULTIPLY', nb.math('ADD', cav, nb.edge_mask(0.03, 5)), 0.35))
+    rm = nb.ramp(m, [(1.0 - amount - 0.05, (0, 0, 0)), (1.0 - amount + 0.1, (1, 1, 1))])
+    fine = nb.noise(co, scale=45, detail=6)
+    streak = nb.noise(nb.vmath('MULTIPLY', co, (2.0, 60.0, 60.0)), scale=3.0, detail=4)
+    st = nb.mix(nb.math('MULTIPLY', streak, 0.4), steel, tuple(c * 0.65 for c in steel))
+    rc = nb.mix(fine, rust, tuple(min(1, c * 1.8) for c in rust))
+    col = nb.mix(rm, st, rc)
+    return nb.done(nb.bsdf(Base_Color=col, Metallic=nb.math('SUBTRACT', 1, rm),
+                           Roughness=nb.mix(rm, (rough,) * 3, (0.85,) * 3),
+                           Normal=nb.bump(nb.math('ADD', nb.math('MULTIPLY', rm, fine), nb.math('MULTIPLY', streak, 0.2)), 0.35, 0.02)))
+
+
+def m_heat_tint(name, base=(0.72, 0.78, 0.86), axis=0, lo=-1.0, hi=1.0, t0=180.0, t1=520.0, rough=0.24):
+    """Titanium with anodized / heat-tint bands: thin-film thickness ramps along an object axis."""
+    nb = NB(name)
+    co = nb.coord('Object')
+    s_ = _sep(nb, nb.vmath('ADD', co, nb.vmath('SCALE', nb.noise(co, scale=2.0, detail=3, out='Color'), scale=0.12)))
+    u = nb.n("ShaderNodeMapRange", ins={0: s_.outputs[axis], 1: lo, 2: hi, 3: 0.0, 4: 1.0}).outputs[0]
+    t = nb.n("ShaderNodeMapRange", ins={0: u, 1: 0.0, 2: 1.0, 3: t0, 4: t1}).outputs[0]
+    streak = nb.noise(nb.vmath('MULTIPLY', co, (2.0, 60.0, 60.0)), scale=3.0, detail=4)
+    tint = nb.ramp(u, [(0.0, base), (0.3, (0.8, 0.66, 0.4)), (0.55, (0.5, 0.32, 0.8)), (0.8, (0.25, 0.45, 0.95)),
+                       (1.0, (0.45, 0.65, 0.95))])
+    col = nb.mix(nb.math('MULTIPLY', streak, 0.25), tint, (0.3, 0.32, 0.4))
+    return nb.done(nb.bsdf(Base_Color=col, Metallic=1.0, Roughness=nb.math('ADD', nb.math('MULTIPLY', streak, 0.1), rough),
+                           Thin_Film_Thickness=t, Thin_Film_IOR=2.1, Normal=nb.bump(streak, 0.08, 0.01)))
+
+
+def m_cracked_screen(name, glow=(0.15, 0.85, 1.0), strength=4.0, scale=3.0):
+    """Shattered glowing display: bright emissive panes split by dark fracture lines."""
+    nb = NB(name)
+    co = nb.coord('Object')
+    edge = nb.voronoi(co, scale=scale, feature='DISTANCE_TO_EDGE')
+    crack = nb.ramp(edge, [(0.015, (1, 1, 1)), (0.04, (0, 0, 0))])
+    flick = nb.ramp(nb.voronoi(co, scale=scale, feature='F1', out='Color'), [(0.0, (0.35, 0.35, 0.35)), (1.0, (1, 1, 1))])
+    lines = nb.math('GREATER_THAN', nb.math('FRACT', nb.math('MULTIPLY', _sep(nb, co).outputs[1], 40.0)), 0.55)
+    e = nb.math('MULTIPLY', nb.math('MULTIPLY', nb.math('SUBTRACT', 1, crack), flick),
+                nb.math('ADD', nb.math('MULTIPLY', lines, 0.35), 0.65))
+    return nb.done(nb.bsdf(Base_Color=(0.01, 0.015, 0.02), Roughness=0.08, Coat_Weight=1.0, Emission_Color=glow,
+                           Emission_Strength=nb.math('MULTIPLY', e, strength)))
+
+
+def m_gel(name, color=(0.15, 0.85, 0.25), glow=(0.35, 1.0, 0.3), emit=1.5):
+    """Translucent gel: transmission + subsurface with a glowing core."""
+    nb = NB(name)
+    lw = nb.n("ShaderNodeLayerWeight", ins={'Blend': 0.45})
+    core = nb.math('POWER', nb.math('SUBTRACT', 1.0, lw.outputs['Facing'], clamp=True), 1.6)
+    co = nb.coord('Object')
+    return nb.done(nb.bsdf(Base_Color=color, Roughness=0.08, Transmission_Weight=0.2, IOR=1.36,
+                           Subsurface_Weight=0.6, Subsurface_Radius=(0.1, 1.0, 0.15), Subsurface_Scale=0.15,
+                           Coat_Weight=1.0, Coat_Roughness=0.03, Emission_Color=glow,
+                           Emission_Strength=nb.math('MULTIPLY', core, emit),
+                           Normal=nb.bump(nb.noise(co, scale=8, detail=3), 0.08, 0.02)))

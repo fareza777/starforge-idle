@@ -4,6 +4,9 @@ nav_models_b.py - hand-modelled ship hardpoint parts for the 14 slot_* icons
 Conventions as nav_models_a: Z up, front = -Y, camera front-right-above.
 """
 import math
+import random
+
+import bmesh
 
 import icon_kit as K
 from nav_kit import bolts, hexagon
@@ -89,29 +92,34 @@ def slot_shield(m):
 
 # ------------------------------------------------------------------------------ mining
 def slot_mining(m):
-    with K.grp(loc=(-1.0, 0.2, 0.9), rot=K.aim((0.9, -0.2, -0.4)), scale=1.2):
-        K.box((0.7, 0.6, 0.8), loc=(0, 0, -0.3), mat=m.paint, bevel=0.06)
-        K.box((0.74, 0.12, 0.6), loc=(0, -0.32, -0.3), mat=m.hazard, bevel=0.0)
-        K.cyl(0.2, 0.3, loc=(0, 0, 0.18), mat=m.dark, n=24, bevel=0.01)
-        K.cyl(0.13, 0.1, loc=(0, 0, 0.36), mat=m.hot, n=24)
-        for sx in (-1, 1):
-            K.bar((0.28 * sx, 0, 0.05), (0.2 * sx, 0, 0.75), 0.1, 0.14, mat=m.steel)
-            K.box((0.12, 0.16, 0.16), loc=(0.19 * sx, 0, 0.78), mat=m.gold, bevel=0.02)
-        K.box((0.4, 0.2, 0.3), loc=(0, 0.35, -0.55), mat=m.hull, bevel=0.03)
-        K.torus(0.2, 0.045, loc=(0, 0, 0.34), mat=m.gold, n=32, m=8)
-        for i in range(4):
-            K.box((0.8, 0.04, 0.14), loc=(0, 0, -0.62 + i * 0.12), rot=(0, 0, 45), mat=m.dark, bevel=0.0)
-    # beam into an ore asteroid
-    a, b = K.Vector((-0.61, 0.11, 0.73)), K.Vector((0.52, -0.14, 0.22))
-    laser = m.emit('#ff6a10', 3.5)
-    K.rod(a, b, 0.028, mat=m.white_hot)
-    K.rod(a, b, 0.06, mat=laser)
-    K.rod(a, b, 0.16, mat=K.emit(K._hex('#ff5a00'), 3.0, alpha=0.3))
-    K.rock(0.55, loc=(0.97, -0.24, 0.02), mat=K.pbr((0.11, 0.09, 0.08), rough=0.85, noise_amt=0.4), seed=4, amp=0.3)
-    for i, (dx, dy, dz) in enumerate(((0.0, 0.2, 0.42), (-0.3, 0.1, 0.25), (0.25, -0.15, 0.35))):
-        K.cyl(0.07, 0.28, loc=(0.97 + dx, -0.24 + dy, 0.02 + dz), rot=(20 * i - 15, 25, 0), r2=0.0, mat=m.glow, n=6)
-    K.sph(0.16, loc=(0.52, -0.14, 0.22), mat=m.white_hot)
-    K.sph(0.3, loc=(0.52, -0.14, 0.22), mat=K.emit(K._hex('#ff5a00'), 3.0, alpha=0.35))
+    d = K.Vector((0.9, -0.2, -0.4)).normalized()
+    o = K.Vector((-0.85, 0.2, 0.95))
+    laser = m.emit('#ff5a00', 2.0)
+    core = m.emit('#ffd070', 3.2)
+    halo = m.plume(K._hex('#ff5000'), 3.5)
+    with K.grp(loc=tuple(o), rot=K.aim(d)):
+        K.cyl(0.44, 1.0, loc=(0, 0, -0.55), mat=m.hull, n=6, bevel=0.03)
+        for z in (-0.9, -0.55, -0.2):
+            K.cyl(0.465, 0.1, loc=(0, 0, z), mat=m.paint, n=6)
+        K.cyl(0.34, 0.2, loc=(0, 0, 0.05), r2=0.24, mat=m.dark, n=32)
+        K.torus(0.23, 0.055, loc=(0, 0, 0.16), mat=m.gold, n=32, m=8)
+        K.cyl(0.19, 0.04, loc=(0, 0, 0.17), mat=core, n=32)
+        for i in range(3):
+            a = math.radians(90 + 120 * i)
+            c, s = math.cos(a), math.sin(a)
+            K.bar((0.34 * c, 0.34 * s, -0.05), (0.15 * c, 0.15 * s, 0.6), 0.09, 0.09, mat=m.steel)
+    rock_c = o + d * 2.0
+    hit = rock_c - d * 0.4
+    a = o + d * 0.2
+    K.rod(a, hit, 0.04, mat=core)
+    K.rod(a, hit, 0.075, mat=laser)
+    K.rod(a, hit, 0.22, mat=halo, n=24)
+    K.rock(0.46, loc=tuple(rock_c), mat=K.pbr((0.2, 0.16, 0.13), rough=0.75, noise_amt=0.3), seed=4, amp=0.3)
+    K.sph(0.2, loc=tuple(hit), mat=core)
+    K.sph(0.42, loc=tuple(hit), mat=halo)
+    for i, (dx, dy, dz) in enumerate(((0.1, -0.15, 0.38), (0.38, -0.05, 0.12), (0.15, -0.38, -0.12))):
+        tip = K.Vector((dx, dy, dz))
+        K.cyl(0.08, 0.3, loc=tuple(rock_c + tip * 0.95), rot=K.aim(tip), r2=0.0, mat=m.glow, n=6)
 
 
 # ------------------------------------------------------------------------------ armor
@@ -311,24 +319,52 @@ def slot_reactor(m):
 
 
 # ------------------------------------------------------------------------------ cloaking
+def _keep_negative_x(obj, x=0.0):
+    """Slice a mesh object at local x and keep only its -X half (capped)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    K._bisect(bm, (x, 0, 0), (1, 0, 0), keep_positive=False)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def _profile_r(prof, z):
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        if z0 <= z <= z1 and z1 > z0:
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return 0.0
+
+
 def slot_cloaking(m):
+    rnd = random.Random(7)
     hexagon(0.85, 0.18, loc=(0, 0, 0.09), mat=m.hull, bevel=0.025)
     hexagon(0.88, 0.04, loc=(0, 0, 0.2), mat=m.glow, bevel=0.0)
-    prof = [(0.0, 0.2), (0.62, 0.2), (0.72, 0.6), (0.38, 1.45), (0.0, 1.6)]
-    K.lathe(prof, mat=m.dark, n=6, flat=True, phase=math.radians(30))
-    for i in range(6):
-        a = math.radians(60 * i)
-        K.box((0.05, 0.03, 0.75), loc=(0.6 * math.cos(a), 0.6 * math.sin(a), 0.85), rot=(0, 0, 60 * i + 90),
-              mat=m.glow, bevel=0.0)
-    for i in range(3):
-        a = 120 * i + 30
-        with K.grp(rot=(0, 0, a)):
-            K.prism([(0.0, 0.0), (0.75, 0.0), (0.4, 0.95)], 0.06, loc=(0.7, 0, 0.25), rot=(90, 0, 0), mat=m.paint, bevel=0.01)
-    with K.grp(loc=(0, 0, 2.0)):
-        K.sph(0.24, scale=(1, 1, 1.7), seg=6, rings=2, mat=m.hot, flat=True)
-        K.torus(0.55, 0.03, rot=(75, 0, 20), mat=m.holo, n=48, m=6)
-        K.torus(0.8, 0.02, rot=(70, 0, -30), mat=m.holo_soft, n=48, m=6)
-    K.lathe(prof, loc=(0.0, 0.0, 0.0), mat=m.holo_soft, n=6, flat=True, phase=math.radians(30)).scale = (1.25, 1.25, 1.15)
+    prof = [(0.0, 0.2), (0.6, 0.2), (0.72, 0.65), (0.42, 1.45), (0.0, 1.62)]
+    # solid faceted emitter: only the -X half stays solid, the +X half dissolves
+    _keep_negative_x(K.lathe(prof, mat=m.hull, n=6, flat=True, phase=math.radians(90)))
+    seam = [(0.01, _profile_r(prof, z) * 0.99, z) for z in (0.21, 0.65, 1.45)] + [(0.01, 0.0, 1.61)]
+    seam += [(x, -y, z) for x, y, z in reversed(seam[:-1])]
+    K.tube(seam, 0.03, mat=m.hot, smooth=False)
+    for z in (0.45, 0.9, 1.25):
+        r = _profile_r(prof, z)
+        K.box((r * 0.8, 0.03, 0.04), loc=(-r * 0.44, -r * 0.765, z), rot=(0, 0, -30), mat=m.glow, bevel=0.0)
+    # refractive hex shards peeling off the dissolving half
+    for z in [0.3 + 0.16 * i for i in range(8)]:
+        r = _profile_r(prof, z)
+        for ang in range(-80, 81, 22):
+            drift = (1.0 - abs(ang) / 100.0) * rnd.uniform(0.05, 0.55)
+            a = math.radians(ang + rnd.uniform(-6, 6))
+            n = K.Vector((math.cos(a), math.sin(a), 0.15))
+            pos = (r + drift) * K.Vector((math.cos(a), math.sin(a), 0)) + K.Vector((drift * 0.6, 0, z + rnd.uniform(-0.04, 0.04)))
+            size = 0.11 * (1.0 - drift * 0.9) + 0.02
+            mat = rnd.choice((m.glass, m.glass, m.holo, m.holo_soft)) if drift > 0.15 else m.hull
+            tilt = K.aim(n + K.Vector((rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(-0.4, 0.4))))
+            hexagon(size, 0.025, loc=tuple(pos), rot=tilt, mat=mat, bevel=0.004)
+    # shimmering distortion shell over the cloaked side + emitter crystal
+    K.shell(1.05, loc=(0, 0, 0.9), scale=(1, 1, 0.95), cuts=[((0, 0, 0), (1, 0, 0))], mat=m.glass)
+    K.torus(1.0, 0.018, loc=(0, 0, 0.9), rot=(0, 90, 0), arc=180, start=-90, mat=m.holo, n=40, m=6)
+    K.sph(0.17, loc=(0, 0, 1.88), scale=(1, 1, 1.6), seg=6, rings=2, mat=m.hot, flat=True)
 
 
 BUILDERS = {

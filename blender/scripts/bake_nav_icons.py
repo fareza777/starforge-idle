@@ -4,8 +4,8 @@ bake_nav_icons.py - Cycles bake of the header nav icons, ship-slot icons and dai
 Usage (from the repo root):
   blender --background --python blender/scripts/bake_nav_icons.py -- [names/groups ...] [--out DIR]
 
-  groups : nav (10 header icons), slots (14 slot_* icons), daily (day_1..day_7), all (default)
-  names  : any single icon id, e.g. credits slot_engine day_7
+  groups : nav (10 header icons), slots (14 slot_* icons), crates (day_1..day_7), all (default)
+  names  : any single icon id, e.g. credits daily slot_engine day_7
   --out  : write PNGs to DIR instead of public/assets/baked/icons/{nav,daily}
 
 Writes 256x256 RGBA PNGs; convert with
@@ -32,7 +32,7 @@ TMP_DIR = os.path.join(tempfile.gettempdir(), 'sf_nav_icons')
 GROUPS = {
     'nav': list(nav_models_a.BUILDERS),
     'slots': list(nav_models_b.BUILDERS),
-    'daily': list(daily_crates.BUILDERS),
+    'crates': list(daily_crates.BUILDERS),
 }
 
 
@@ -43,12 +43,12 @@ def _parse(argv):
         if a == '--out':
             out_dir = next(it)
         elif a == 'all':
-            names += GROUPS['nav'] + GROUPS['slots'] + GROUPS['daily']
+            names += GROUPS['nav'] + GROUPS['slots'] + GROUPS['crates']
         elif a in GROUPS:
             names += GROUPS[a]
         else:
             names.append(a)
-    return names or GROUPS['nav'] + GROUPS['slots'] + GROUPS['daily'], out_dir
+    return names or GROUPS['nav'] + GROUPS['slots'] + GROUPS['crates'], out_dir
 
 
 def bake_one(name, out_dir):

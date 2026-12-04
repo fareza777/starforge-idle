@@ -21,8 +21,9 @@ def _deep(rim_col, key_e=1.6, rim_e=2.6):
               ambient=(0.008, 0.01, 0.02))
 
 
-def _fracture(seed, cuts, radius, outer_mat, inner_mat, gap=0.12):
-    """Split a sculpted sphere into chunks with random planes; caps get inner_mat."""
+def _fracture(seed, cuts, radius, outer_mat, inner_mat, gap=0.12, normals=None):
+    """Split a sculpted sphere into chunks with random planes (or the given plane normals);
+    caps get inner_mat."""
     from prop_kit import rock_mesh
     src = rock_mesh("FracSrc", seed, radius=radius, squash=(1, 1, 1), subdiv=5, rough=0.08, craters=6)
     base = bmesh.new()
@@ -30,8 +31,9 @@ def _fracture(seed, cuts, radius, outer_mat, inner_mat, gap=0.12):
     bpy.data.objects.remove(src)
     rnd = random.Random(seed)
     pieces = [base]
-    for _ in range(cuts):
-        no = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized()
+    for ci in range(cuts):
+        no = (Vector(normals[ci]) if normals else
+              Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))).normalized()
         co = no * rnd.uniform(-0.2, 0.2) * radius
         nxt = []
         for bm in pieces:
@@ -70,22 +72,24 @@ def _fracture(seed, cuts, radius, outer_mat, inner_mat, gap=0.12):
 
 
 def u01_shattered_world():
-    """Shattered Precursor World: an obsidian moon cracked into drifting plates, its exposed
-    interior and core burning cyan."""
-    _deep((0.3, 0.9, 1.0))
-    outer = M.terrain("ShellM", [(0.3, (0.02, 0.025, 0.035)), (0.6, (0.1, 0.11, 0.14)), (0.8, (0.25, 0.27, 0.3))],
-                      crater=0.8, crater_scale=4.0, seed=21.0, bump=0.5, rough=0.4, coat=0.5)
-    inner = M.terrain("InnerM", [(0.3, (0.05, 0.3, 0.4)), (0.7, (0.2, 0.8, 0.9))],
-                      cracks=((0.3, 1.0, 1.0), 14.0, 0.08, 6.0), seed=3.0, rough=0.3)
-    _fracture(101, 4, 1.15, outer, inner, gap=0.32)
-    kit.sphere("Core", 0.5, M.star("CoreM", [(0.2, (0.0, 0.4, 0.7)), (0.6, (0.3, 0.95, 1.0)), (0.9, (0.9, 1, 1))], 3.5))
-    B.glow_ball("CoreGlow", (0, 0, 0), 3.4, (0.25, 0.85, 1.0), 1.1, 2.6)
-    rocks = kit.rock_meshes("Frag", 4, 102, subdiv=2)
+    """Shattered Precursor World: a dark moon split into a few large drifting plates whose
+    broken faces glow cyan around a blazing exposed core."""
+    _deep((0.35, 0.92, 1.0), key_e=2.8, rim_e=3.6)
+    outer = M.terrain("ShellM", [(0.3, (0.06, 0.07, 0.09)), (0.6, (0.2, 0.22, 0.26)), (0.8, (0.42, 0.45, 0.5))],
+                      crater=0.8, crater_scale=4.0, seed=21.0, bump=0.5, rough=0.45, coat=0.4)
+    inner = M.terrain("InnerM", [(0.3, (0.1, 0.55, 0.7)), (0.7, (0.4, 0.95, 1.0))],
+                      cracks=((0.6, 1.0, 1.0), 16.0, 0.05, 5.0), seed=3.0, rough=0.3)
+    # cut planes contain the view axis, so the plates part in screen space and bare the core
+    _fracture(101, 2, 1.2, outer, inner, gap=0.4,
+              normals=[kit.cam_pos(1.0, 0.35, 0.0), kit.cam_pos(-0.3, 1.0, 0.0)])
+    kit.sphere("Core", 0.55, M.star("CoreM", [(0.2, (0.05, 0.6, 0.9)), (0.6, (0.4, 0.95, 1.0)), (0.9, (0.9, 1, 1))], 6.5))
+    B.glow_ball("CoreGlow", (0, 0, 0), 3.6, (0.25, 0.85, 1.0), 2.0, 2.4)
+    rocks = kit.rock_meshes("Frag", 3, 102, subdiv=3)
     rnd = random.Random(5)
-    for i in range(22):
-        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.7, 0.7))).normalized()
-        kit.instance(f"Frag{i}", rocks[i % 4], outer, d * rnd.uniform(1.5, 2.1), (rnd.random() * 6, 0, rnd.random() * 6),
-                     rnd.uniform(0.03, 0.09))
+    for i in range(7):
+        a = math.tau * i / 7 + rnd.uniform(-0.3, 0.3)
+        p = kit.cam_pos(1.95 * math.cos(a), 1.5 * math.sin(a), rnd.uniform(-0.4, 0.4))
+        kit.instance(f"Frag{i}", rocks[i % 3], outer, p, (rnd.random() * 6, 0, rnd.random() * 6), rnd.uniform(0.1, 0.16))
 
 
 def u02_prism_moon():

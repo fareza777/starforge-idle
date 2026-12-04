@@ -125,13 +125,43 @@ def tungsten_ore():
     _stud(r, items, sink=0.1)
 
 
+def _iridium_rock():
+    """Near-black dense stone with a cool thin-film sheen and bright metallic flecks."""
+    nb = NB("ir_rock")
+    co = nb.coord('Object')
+    n1 = nb.noise(co, scale=2.5, detail=10, rough=0.6)
+    base = nb.mix(n1, (0.012, 0.012, 0.018), (0.05, 0.05, 0.065))
+    base = nb.mix(nb.math('MULTIPLY', nb.math('SUBTRACT', 1, nb.ao(0.4)), 0.8), base, (0.004, 0.004, 0.006))
+    fl = nb.voronoi(co, scale=16, feature='F1', out='Distance')
+    fm = nb.math('LESS_THAN', fl, 0.12)
+    col = nb.mix(fm, base, (0.92, 0.93, 0.97))
+    h = nb.math('ADD', nb.math('MULTIPLY', nb.noise(co, scale=14, detail=10, rough=0.7), 0.6), nb.math('MULTIPLY', fm, 0.4))
+    return nb.done(nb.bsdf(Base_Color=col, Metallic=nb.math('ADD', nb.math('MULTIPLY', fm, 0.85), 0.12),
+                           Roughness=nb.mix(fm, (0.42,) * 3, (0.16,) * 3),
+                           Thin_Film_Thickness=nb.math('ADD', nb.math('MULTIPLY', n1, 120.0), 330.0), Thin_Film_IOR=1.5,
+                           Coat_Weight=0.4, Coat_Roughness=0.2, Normal=nb.bump(h, 0.5, 0.04)))
+
+
 def iridium_ore():
-    crust = M.m_rock("meteor", (0.03, 0.026, 0.024), (0.12, 0.09, 0.07), speck=(0.35, 0.18, 0.08), speck_scale=14,
-                     speck_metal=0.0, rough=0.7)
-    face = M.m_widman("ir_face", (0.55, 0.52, 0.9))
-    r = rock_mesh("meteorite", 41, 1.0, squash=(1.25, 1.0, 1.0), rough=0.14, craters=14, mat=crust)
-    K.bisect_obj(r, (0.0, 0.0, 0.3), (0.12, -0.35, 0.93), cap_mat=face)
-    r.rotation_euler = D(0, 0, 0)
+    from mathutils import noise as mn
+    r = rock_mesh("ir_body", 41, 1.0, squash=(1.18, 1.0, 0.92), rough=0.12, craters=5, mat=_iridium_rock())
+    r.rotation_euler = D(0, 0, 10)
+    metal = M.m_metal("iridium", (0.93, 0.94, 0.98), rough=0.17, edge=0.2, grime=0.15, film=180, film_ior=1.5)
+    rnd = random.Random(19)
+    K.bpy.context.view_layer.update()
+    for i in range(30):
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1.0, 0.4), rnd.uniform(-0.2, 1))).normalized()
+        big = i < 9
+        bm = K.bmesh.new()
+        K.bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+        off = Vector((i * 1.3, i * 2.1, 0.7))
+        for v in bm.verts:
+            v.co = v.co * (1 + mn.noise(v.co * 1.6 + off) * 0.35)
+        nug = K.bm_to_obj(f"irn{i}", bm, [metal])
+        s = rnd.uniform(0.2, 0.3) if big else rnd.uniform(0.08, 0.14)
+        nug.scale = (s, s * rnd.uniform(0.8, 1.1), s * 0.75)
+        p, n = _sp(r, d)
+        orient(nug, p, n, rnd.uniform(0, 6), sink=s * 0.35)
 
 
 def platinum_ore():

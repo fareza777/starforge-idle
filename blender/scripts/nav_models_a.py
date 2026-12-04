@@ -7,6 +7,7 @@ camera front-right-above). Sizes are ~2 units; nav_kit.render auto-frames them.
 import math
 
 import icon_kit as K
+from daily_crates import day_7
 from nav_kit import bolts, gear, hexagon, star4
 
 
@@ -173,28 +174,6 @@ def mastery(m):
             K.cyl(0.05, 0.06, loc=(0.7 * math.cos(a), 0.7 * math.sin(a), 0.12), mat=m.glow, n=12)
 
 
-# ------------------------------------------------------------------------------ daily
-def daily(m):
-    W, D, H = 1.7, 1.15, 0.8
-    K.box((W, D, H), loc=(0, 0, H / 2), mat=m.hull, bevel=0.04)
-    for x in (-W / 2 + 0.12, W / 2 - 0.12):
-        K.box((0.2, D + 0.06, H + 0.04), loc=(x, 0, H / 2), mat=m.gold, bevel=0.025)
-    K.box((W + 0.04, D + 0.04, 0.1), loc=(0, 0, 0.05), mat=m.dark, bevel=0.02)
-    K.box((0.5, 0.06, 0.3), loc=(0, -D / 2 - 0.02, H * 0.55), mat=m.dark, bevel=0.02)
-    K.box((0.24, 0.04, 0.1), loc=(0, -D / 2 - 0.05, H * 0.55), mat=m.glow, bevel=0.0)
-    # inner glow + opened lid hinged at the back edge
-    K.box((W - 0.12, D - 0.12, 0.04), loc=(0, 0, H - 0.02), mat=m.glow, bevel=0.0)
-    with K.grp(loc=(0, D / 2, H), rot=(-112, 0, 0)):
-        K.box((W, D, 0.14), loc=(0, -D / 2, 0.07), mat=m.hull, bevel=0.035)
-        for x in (-W / 2 + 0.12, W / 2 - 0.12):
-            K.box((0.2, D + 0.04, 0.18), loc=(x, -D / 2, 0.07), mat=m.gold, bevel=0.02)
-        K.box((W - 0.5, D - 0.4, 0.02), loc=(0, -D / 2, -0.005), mat=m.glow, bevel=0.0)
-    # light shaft + rewards rising from the crate
-    hexagon(0.24, 0.06, loc=(-0.15, -0.05, H + 0.55), rot=(65, 0, 20), mat=m.gold, bevel=0.012)
-    hexagon(0.15, 0.04, loc=(-0.13, -0.08, H + 0.555), rot=(65, 0, 20), mat=m.hot, bevel=0.0)
-    K.sph(0.16, loc=(0.35, -0.1, H + 0.8), scale=(1, 1, 1.5), seg=6, rings=2, mat=m.cyan, flat=True)
-
-
 # ------------------------------------------------------------------------------ achievements
 def achievements(m):
     hexagon(0.82, 0.24, loc=(0, 0, 0.12), mat=m.hull, bevel=0.03)
@@ -291,7 +270,7 @@ BUILDERS = {
     'market': (market, '#f59e0b'),
     'missions': (missions, '#a855f7'),
     'mastery': (mastery, '#0ea5e9'),
-    'daily': (daily, '#f59e0b'),
+    'daily': (day_7, '#38bdf8'),   # same legendary vault as the day_7 streak crate
     'achievements': (achievements, '#f59e0b'),
     'settings': (settings, '#38bdf8'),
     'shipyard': (shipyard, '#0ea5e9'),

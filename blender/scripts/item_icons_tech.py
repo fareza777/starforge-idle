@@ -223,32 +223,36 @@ def antimatter_torpedo():
 
 
 def drone_chassis():
-    paint = mat_paint("dr_paint", (0.08, 0.6, 0.38), wear=0.5, panel=0.5, panel_scale=3.0)
-    white = mat_paint("dr_white", (0.8, 0.82, 0.84), wear=0.4)
+    """Quad drone, tilted toward camera; compact arms and big ducted rotors so it reads at 28px."""
+    paint = mat_paint("dr_paint", (0.08, 0.62, 0.38), wear=0.5, panel=0.5, panel_scale=3.0)
     dark = M.m_metal("dr_dark", (0.06, 0.065, 0.07), rough=0.35)
-    steel = M.m_metal("dr_steel", (0.55, 0.57, 0.6), rough=0.25)
+    steel = M.m_metal("dr_steel", (0.6, 0.62, 0.65), rough=0.25)
     glow = M.mat_emit("dr_glow", (0.25, 1.0, 0.6), 5.0)
-    lathe("dr_body", [(0, -0.25), (0.42, -0.25), (0.5, -0.12), (0.5, 0.08), (0.38, 0.22), (0, 0.28)], 48, paint, bev=0.01)
-    K.torus("dr_belt", 0.5, 0.035, dark, segs=64, ring=8)
-    p = Vector(K.facing(0.48, 0.0))
-    s = uvsphere("dr_sensor", 0.12, loc=tuple(p), mat=dark)
-    uvsphere("dr_lens", 0.08, loc=tuple(p * 1.12), mat=glow, segs=16, rings=8)
-    for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4
-        ca, sa = math.cos(a), math.sin(a)
-        box("dr_arm", (1.05, 0.14, 0.09), loc=(ca * 0.75, sa * 0.75, 0.02), rot=(0, 0, a), mat=dark, bev=0.02)
-        cx, cy = ca * 1.25, sa * 1.25
-        lathe("dr_duct", [(0.36, -0.1), (0.4, -0.08), (0.4, 0.08), (0.36, 0.1), (0.33, 0.08), (0.33, -0.08)], 48, paint,
-              loc=(cx, cy, 0.05), sharp=60)
-        K.torus("dr_ductglow", 0.4, 0.012, glow, segs=48, ring=6, loc=(cx, cy, -0.06))
-        cyl("dr_hub", 0.06, 0.12, loc=(cx, cy, 0.05), mat=steel, segs=16)
-        for b in range(3):
-            ba = b * 2 * math.pi / 3 + k
-            box("dr_blade", (0.28, 0.06, 0.012), loc=(cx + math.cos(ba) * 0.16, cy + math.sin(ba) * 0.16, 0.06),
-                rot=(0.35, 0, ba), mat=dark, bev=0.003)
-        tube("dr_leg", [(ca * 0.35, sa * 0.35, -0.2), (ca * 0.5, sa * 0.5, -0.45), (ca * 0.6, sa * 0.6, -0.5)], 0.025, steel)
-    cyl("dr_antenna", 0.015, 0.4, loc=(0.1, 0.15, 0.45), mat=steel, segs=8)
-    uvsphere("dr_tip", 0.035, loc=(0.1, 0.15, 0.66), mat=glow, segs=12, rings=6)
+    blur = M.m_rim_glow("dr_blur", (0.55, 1.0, 0.75), 0.8, 0.2, 0.18)
+    tilt = Vector((0, 0, 1)).rotation_difference((Vector((0, 0, 1)) + K.VIEW).normalized()).to_euler()
+    with K.Group("drone", rot=tuple(tilt)):
+        lathe("dr_body", [(0, -0.3), (0.52, -0.3), (0.62, -0.15), (0.62, 0.08), (0.48, 0.26), (0, 0.33)], 48, paint, bev=0.01)
+        K.torus("dr_belt", 0.62, 0.04, dark, segs=64, ring=8)
+        lathe("dr_dome", [(0, 0.3), (0.26, 0.3), (0.2, 0.42), (0, 0.46)], 32, dark)
+        uvsphere("dr_core", 0.12, loc=(0, 0, 0.42), mat=glow, segs=16, rings=8)
+        p = Vector(K.facing(0.6, -0.02))
+        uvsphere("dr_sensor", 0.13, loc=tuple(p), mat=dark)
+        uvsphere("dr_lens", 0.085, loc=tuple(p * 1.1), mat=glow, segs=16, rings=8)
+        for k in range(4):
+            a = k * math.pi / 2 + math.pi / 4
+            ca, sa = math.cos(a), math.sin(a)
+            box("dr_arm", (0.6, 0.18, 0.1), loc=(ca * 0.78, sa * 0.78, 0.02), rot=(0, 0, a), mat=dark, bev=0.02)
+            cx, cy = ca * 1.1, sa * 1.1
+            lathe("dr_duct", [(0.43, -0.12), (0.48, -0.1), (0.48, 0.1), (0.43, 0.12), (0.4, 0.1), (0.4, -0.1)], 48, paint,
+                  loc=(cx, cy, 0.05), sharp=60)
+            K.torus("dr_ductglow", 0.48, 0.016, glow, segs=48, ring=6, loc=(cx, cy, -0.07))
+            cyl("dr_hub", 0.07, 0.14, loc=(cx, cy, 0.05), mat=steel, segs=16)
+            K.flag(cyl("dr_blur", 0.38, 0.01, loc=(cx, cy, 0.07), mat=blur, segs=40))
+            for b in range(3):
+                ba = b * 2 * math.pi / 3 + k
+                box("dr_blade", (0.36, 0.08, 0.014), loc=(cx + math.cos(ba) * 0.2, cy + math.sin(ba) * 0.2, 0.07),
+                    rot=(0.35, 0, ba), mat=dark, bev=0.003)
+            tube("dr_leg", [(ca * 0.4, sa * 0.4, -0.25), (ca * 0.55, sa * 0.55, -0.5), (ca * 0.66, sa * 0.66, -0.55)], 0.03, steel)
 
 
 BUILDERS = {

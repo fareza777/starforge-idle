@@ -173,6 +173,20 @@ def faceted(name, base, edge_rgb, glow_rgb=None, glow_str=6.0, scale=5.0, rough=
     return nb.done(shader)
 
 
+def gem(name, base, glow_rgb, glow_str=3.0):
+    """Saturated glassy crystal for flat-shaded gems: each facet catches the key light, and an
+    internal glow is strongest on facets facing the camera."""
+    nb = NB(name)
+    f = nb.n("ShaderNodeLayerWeight", ins={'Blend': 0.5}).outputs['Facing']
+    inner = nb.math('POWER', nb.math('SUBTRACT', 1.0, f), 1.5)
+    col = nb.mix(f, base, tuple(min(1.0, c * 1.4 + 0.15) for c in base))
+    shader = nb.bsdf(Base_Color=col, Roughness=0.06, Metallic=0.0)
+    shader.inputs['Coat Weight'].default_value = 1.0
+    nb._plug(shader.inputs['Emission Color'], glow_rgb)
+    nb._plug(shader.inputs['Emission Strength'], nb.math('MULTIPLY', nb.math('ADD', inner, 0.25), glow_str))
+    return nb.done(shader)
+
+
 def ice(name, base=(0.72, 0.86, 0.95), deep=(0.12, 0.35, 0.62), crack_rgb=(0.3, 0.85, 1.0),
         crack_str=1.5, scale=3.0, seed=0.0):
     nb = NB(name)

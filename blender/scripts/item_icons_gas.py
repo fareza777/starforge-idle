@@ -208,29 +208,50 @@ def _crumpled_panel(name, w, h, seed, mat, nx=28, ny=20, amp=0.09, ragged=0.86):
 
 
 def salvage_scrap():
+    """Tangle of torn hull plates, a bent strut, ripped wiring and a cracked console still glowing."""
     hull = mat_paint("scrap_paint", (1.0, 0.32, 0.02), wear=0.5, grime=0.5, panel=0.6, panel_scale=2.5)
     haz = M.mat_hazard("scrap_haz", c1=(0.95, 0.65, 0.03), c2=(0.02, 0.02, 0.025), scale=5.0)
-    rust = M.m_rock("scrap_rust", (0.2, 0.08, 0.035), (0.45, 0.2, 0.08), rough=0.9, bump=0.4)
+    rust = M.m_rusty_steel("scrap_rust", amount=0.6)
     steel = M.m_metal("scrap_steel", (0.62, 0.62, 0.64), rough=0.34, grime=0.6)
-    cu = M.m_metal("scrap_cu", (0.92, 0.45, 0.2), rough=0.3)
-    p2 = _crumpled_panel("plate2", 1.2, 0.7, 3, haz, ragged=0.9)
-    p2.rotation_euler, p2.location = D(62, 0, 40), (0.75, -0.35, -0.35)
-    p3 = _crumpled_panel("plate3", 1.0, 0.75, 5, rust, ragged=0.9)
-    p3.rotation_euler, p3.location = D(10, 0, -25), (-0.45, -0.1, -0.55)
-    plate = _crumpled_panel("plate", 1.9, 1.3, 7, hull, ragged=0.92)
-    plate.rotation_euler, plate.location = D(46, 0, 26), (0.05, 0.0, 0.0)
-    for i in range(8):
-        x = -0.75 + i * 0.2
-        rv = cyl(f"rivet{i}", 0.03, 0.08, loc=(x, -0.5, 0.06 + x * x * 0.25), mat=steel, segs=10)
+    dark = M.m_metal("scrap_dark", (0.07, 0.07, 0.08), rough=0.4)
+    cu = M.m_metal("scrap_cu", (0.95, 0.5, 0.22), rough=0.25)
+    screen = M.m_cracked_screen("scrap_screen", (0.15, 0.85, 1.0), 4.5, 3.2)
+    p3 = _crumpled_panel("plate3", 1.1, 0.8, 5, rust, ragged=0.88)
+    p3.rotation_euler, p3.location = D(12, -10, -30), (-0.35, 0.15, -0.6)
+    p2 = _crumpled_panel("plate2", 1.25, 0.7, 3, haz, ragged=0.88)
+    p2.rotation_euler, p2.location = D(70, -25, 55), (0.55, 0.25, -0.05)
+    with K.Group("console", loc=(-0.55, 0.35, 0.3), rot=D(58, 0, 18)):
+        box("con_frame", (0.78, 0.56, 0.1), mat=dark, bev=0.02)
+        box("con_screen", (0.66, 0.44, 0.02), loc=(0, 0, 0.05), mat=screen, bev=0.0)
+        for sx in (-1, 1):
+            cyl("con_knob", 0.035, 0.05, loc=(sx * 0.3, -0.24, 0.05), mat=steel, segs=12)
+    plate = _crumpled_panel("plate", 1.6, 1.05, 7, hull, ragged=0.9)
+    plate.rotation_euler, plate.location = D(40, 8, 24), (0.1, -0.25, -0.05)
+    for i in range(7):
+        x = -0.6 + i * 0.2
+        rv = cyl(f"rivet{i}", 0.03, 0.08, loc=(x, -0.42, 0.06 + x * x * 0.25), mat=steel, segs=10)
         rv.parent = plate
-    tube("pipe", [(-1.0, -0.6, -0.5), (-0.4, -0.75, -0.35), (0.25, -0.6, -0.4), (0.8, -0.75, -0.2)], 0.08, steel)
-    cyl("pipe_flange", 0.14, 0.05, loc=(-1.0, -0.6, -0.5), rot=D(0, 80, -15), mat=steel, segs=6)
+    strut = K.poly_tube("strut", [(-1.05, -0.55, -0.75), (-0.25, -0.75, -0.45), (0.15, -0.7, -0.2), (0.95, -0.95, 0.15)],
+                        0.075, steel, bev_res=0)
+    strut.data.bevel_resolution = 0
+    for end, rot in (((-1.05, -0.55, -0.75), D(0, 70, -15)), ((0.95, -0.95, 0.15), D(0, 60, -20))):
+        box("strut_plate", (0.22, 0.22, 0.04), loc=end, rot=rot, mat=dark, bev=0.01)
     rnd = random.Random(3)
-    for i in range(6):
-        y = 0.1 + i * 0.04
-        pts = [(0.75, y, 0.1), (1.0, y + rnd.uniform(-0.1, 0.1), 0.35), (1.1 + rnd.uniform(0, 0.15), y + rnd.uniform(-0.2, 0.2), 0.6)]
-        tube(f"wire{i}", pts, 0.018, cu if i % 2 else M.m_plastic(f"ins{i}", (0.85, 0.1, 0.05) if i % 3 else (0.05, 0.35, 0.9)))
-    for i, loc in enumerate(((0.35, -0.85, -0.55), (-0.25, -0.9, -0.6))):
+    cols = [(0.85, 0.1, 0.05), (0.05, 0.35, 0.9), (0.95, 0.75, 0.05), (0.1, 0.7, 0.2)]
+    tips = []
+    for i in range(8):
+        a = -0.6 + i * 0.17
+        start = Vector((0.55 + math.cos(a) * 0.05, -0.55 + i * 0.03, -0.25))
+        mid = start + Vector((0.3 + rnd.uniform(-0.05, 0.1), -0.15 + rnd.uniform(-0.1, 0.1), 0.25))
+        end = mid + Vector((rnd.uniform(0.1, 0.3), rnd.uniform(-0.25, 0.1), rnd.uniform(0.1, 0.35)))
+        m = cu if i % 3 == 0 else M.m_plastic(f"ins{i}", cols[i % 4], rough=0.4)
+        tube(f"wire{i}", [tuple(start), tuple(mid), tuple(end)], 0.022, m)
+        tips.append(end)
+        tube(f"wire_cu{i}", [tuple(end), tuple(end + Vector((0.04, -0.02, 0.05)))], 0.012, cu)
+    spark = M.mat_emit("scrap_spark", (1.0, 0.75, 0.3), 12.0)
+    for i, t in enumerate(tips[::3]):
+        K.flag(sparks(f"spark{i}", 10, tuple(t + Vector((0.05, -0.03, 0.08))), 0.06, 0.014, spark, seed=i + 4))
+    for i, loc in enumerate(((0.3, -0.95, -0.6), (-0.4, -0.95, -0.7))):
         K.poly_prism(f"nut{i}", K.ngon(6, 0.09), 0.06, steel, bev=0.008, loc=loc, rot=D(70, 0, 20 * i))
 
 
@@ -331,20 +352,22 @@ def dark_matter_shard():
 
 
 def singularity_essence():
+    """Black hole: wide, gently tilted accretion disk + lensed halo, sized to fill the frame like compact icons."""
     black = M.NB("void_black")
     void_m = black.done(black.bsdf(Base_Color=(0, 0, 0), Roughness=0.0, Specular_IOR_Level=0.0))
-    uvsphere("bh", 0.48, mat=void_m)
-    K.torus("photon", 0.52, 0.012, M.mat_emit("photon", (1.0, 0.85, 0.75), 8.0), segs=128, ring=8,
-            rot=K.VIEW.to_track_quat('Z', 'Y').to_euler())
-    disk = M.m_disk("acc", (1.0, 0.45, 0.65), (0.55, 0.12, 0.6), strength=5.0, r0=0.55, r1=1.6)
-    d1 = lathe("disk", [(0.55, 0), (1.6, 0)], 128, disk)
+    uvsphere("bh", 0.62, mat=void_m)
+    face = K.VIEW.to_track_quat('Z', 'Y').to_euler()
+    K.torus("photon", 0.67, 0.016, M.mat_emit("photon", (1.0, 0.85, 0.75), 8.0), segs=128, ring=8, rot=face)
+    disk = M.m_disk("acc", (1.0, 0.45, 0.65), (0.6, 0.14, 0.65), strength=6.0, r0=0.7, r1=1.9, alpha=1.0)
+    d1 = lathe("disk", [(0.7, 0), (1.9, 0)], 160, disk)
     vh = Vector((K.VIEW.x, K.VIEW.y, 0)).normalized()
-    d1.rotation_euler = (Vector((0, 0, 1)) - vh * 0.25).normalized().to_track_quat('Z', 'Y').to_euler()
-    d2 = lathe("disk_lens", [(0.52, 0), (0.8, 0)], 96, M.m_disk("acc2", (1.0, 0.5, 0.7), (0.6, 0.15, 0.6), strength=3.0,
-                                                                 r0=0.52, r1=0.8, alpha=0.55))
-    d2.rotation_euler = K.VIEW.to_track_quat('Z', 'Y').to_euler()
-    d2.location = tuple(-K.VIEW * 0.6)
-    K.flag(sparks("bh_motes", 30, (0, 0, 0), 0.9, 0.016, M.mat_emit("bh_mote", (1.0, 0.6, 0.85), 6.0), seed=8))
+    d1.rotation_euler = (Vector((0, 0, 1)) + vh * 0.15).normalized().to_track_quat('Z', 'Y').to_euler()
+    d2 = lathe("disk_lens", [(0.66, 0), (1.15, 0)], 128, M.m_disk("acc2", (1.0, 0.55, 0.75), (0.65, 0.18, 0.65), strength=4.0,
+                                                                   r0=0.66, r1=1.15, alpha=0.8))
+    d2.rotation_euler = face
+    d2.location = tuple(-K.VIEW * 0.8)
+    K.flag(uvsphere("bh_glow", 1.25, mat=M.m_rim_glow("bh_glow", (0.85, 0.25, 0.6), 1.2, 0.6, 0.35), segs=48, rings=24))
+    K.flag(sparks("bh_motes", 40, (0, 0, 0), 1.0, 0.02, M.mat_emit("bh_mote", (1.0, 0.6, 0.85), 6.0), seed=8))
 
 
 BUILDERS = {

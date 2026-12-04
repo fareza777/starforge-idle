@@ -306,24 +306,26 @@ def s11_singularity_well():
 
 
 def s12_derelict_armada():
-    """Silent Derelict Armada: pale dead moon behind a graveyard of broken dreadnought hulls,
-    faint emergency lights still blinking in the wreckage."""
-    kit.setup(rim_col=(0.5, 0.7, 0.9), rim_e=1.6, key_e=3.6)
-    moon = M.terrain("DeadM", [(0.3, (0.18, 0.19, 0.2)), (0.55, (0.42, 0.42, 0.42)), (0.8, (0.7, 0.7, 0.68))],
-                     crater=1.0, crater_scale=4.5, seed=12.0, bump=0.6)
-    B.planet("DeadMoon", 0.95, moon, loc=(0.55, 1.6, 0.5), halo=((0.6, 0.75, 0.9), 0.07, 0.5))
-    grey = hull("Derelict", (0.62, 0.64, 0.68), (0.18, 0.18, 0.2), panel=7.0, wear=0.9, accent=((0.45, 0.25, 0.14), 0.3))
-    dark = hull("DerelictDk", (0.15, 0.15, 0.17), (0.04, 0.04, 0.05), panel=10.0)
-    B.wreck("Dread", 3.4, None, grey, dark, (0.3, 0.9, 1.0), loc=(-0.2, -1.2, -0.45), rot_deg=(6, -8, 18), seed=21)
-    B.glow_ball("DreadFire", kit.cam_pos(0.75, -0.2, 1.0), 0.9, (1.0, 0.45, 0.15), 1.0, 2.5)
-    B.wreck("Cruiser", 1.9, None, grey, dark, (1.0, 0.35, 0.2), loc=(1.05, -2.0, 0.85), rot_deg=(-10, 14, 200), seed=22)
-    B.wreck("Frigate", 0.8, None, dark, grey, (0.3, 0.9, 1.0), loc=(-1.5, -1.0, 0.75), rot_deg=(20, -25, 40), seed=23)
+    """Silent Derelict Armada: a large, well-lit pale dead moon with two big broken dreadnought
+    hulls silhouetted in front of it, emergency lights still burning, cool rim light."""
+    kit.setup(rim_col=(0.55, 0.78, 1.0), rim_e=3.6, key_e=4.0, fill_e=0.2)
+    moon = M.terrain("DeadM", [(0.3, (0.3, 0.31, 0.33)), (0.55, (0.55, 0.55, 0.56)), (0.8, (0.82, 0.82, 0.8))],
+                     crater=1.0, crater_scale=4.0, seed=12.0, bump=0.7)
+    B.planet("DeadMoon", 1.35, moon, loc=tuple(kit.cam_pos(0.25, 0.3, -1.2)),
+             atmo=((0.55, 0.75, 1.0), 1.2, 5.0), halo=((0.55, 0.78, 1.0), 0.08, 1.1))
+    grey = hull("Derelict", (0.66, 0.68, 0.72), (0.2, 0.2, 0.23), panel=7.0, wear=0.9, accent=((0.5, 0.28, 0.15), 0.3))
+    dark = hull("DerelictDk", (0.22, 0.23, 0.26), (0.06, 0.06, 0.07), panel=10.0)
+    B.wreck("Dread", 3.5, None, grey, dark, (0.3, 0.9, 1.0), loc=tuple(kit.cam_pos(-0.25, -0.85, 1.8)),
+            rot_deg=(4, -6, 16), seed=21)
+    B.glow_ball("DreadFire", kit.cam_pos(0.62, -0.62, 2.2), 0.8, (1.0, 0.45, 0.15), 1.4, 2.5)
+    B.wreck("Cruiser", 1.8, None, grey, dark, (1.0, 0.4, 0.2), loc=tuple(kit.cam_pos(1.15, 0.05, 2.0)),
+            rot_deg=(-8, 12, 205), seed=22)
     mb = MB(9)
     rnd = random.Random(9)
-    for i in range(60):
-        p = (rnd.uniform(-2.0, 2.0), rnd.uniform(-2.2, 0.5), rnd.uniform(-1.0, 1.0))
-        s = rnd.uniform(0.015, 0.06)
-        mb.box((s * 2, s, s * 0.3), p, (rnd.random() * 6, rnd.random() * 6, 0), mat=grey if i % 2 else dark)
+    for i in range(14):
+        p = tuple(kit.cam_pos(rnd.uniform(-1.6, 1.6), rnd.uniform(-1.3, -0.2), rnd.uniform(1.0, 2.4)))
+        s = rnd.uniform(0.05, 0.1)
+        mb.box((s * 2.2, s, s * 0.35), p, (rnd.random() * 6, rnd.random() * 6, 0), mat=grey if i % 2 else dark)
     kit.mb_object(mb, "Debris", None)
 
 
