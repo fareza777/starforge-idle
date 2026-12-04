@@ -5,6 +5,7 @@ import { ENEMY_MAP, getEffectiveWeakness, SECTORS } from '../data/combat';
 import { ITEMS } from '../data/skills';
 import { AUTOPILOT_RULE_LEVEL, computeArmadaBonuses, computeReactorGridBonuses, isAutopilotRuleUnlocked, simulateFiringRange } from '../data/phase4Systems';
 import { HULL_TIERS } from '../data/shipEvolution';
+import { computeDisciplineEffectsCached } from '../data/disciplineEffects';
 
 export const TelemetryDashboardModal: React.FC = () => {
   const open = useGameStore((s) => s.showTelemetryModal);
@@ -39,7 +40,7 @@ export const TelemetryDashboardModal: React.FC = () => {
 
   const stats = getShipComputedStats();
   const armadaB = computeArmadaBonuses(armada, unlockedHulls, ship.hullTier);
-  const gridB = computeReactorGridBonuses(reactorGrid, ship.hullTier);
+  const gridB = computeReactorGridBonuses(reactorGrid, ship.hullTier, computeDisciplineEffectsCached(skills).reactorGridMult);
   const synergies = getActiveSynergies();
   const hullDef = HULL_TIERS[Math.min(HULL_TIERS.length - 1, ship.hullTier - 1)];
 

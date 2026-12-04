@@ -6,11 +6,15 @@ export const PLANET_DISCOVERY_COOLDOWN_MS = 10 * 60 * 1000;
 export const PLANET_REVISIT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 export const PLANET_REVISIT_CREDIT_PCT = 0.1;
 
-export function getPlanetVisitReward(planet: UnchartedPlanetDef, discoveredBlueprints: string[]): { credits: number; cooldownMs: number; isDiscovery: boolean } {
+export function getPlanetVisitReward(
+  planet: UnchartedPlanetDef,
+  discoveredBlueprints: string[],
+  cooldownMult = 1
+): { credits: number; cooldownMs: number; isDiscovery: boolean } {
   const isDiscovery = planet.rewardBlueprintIds.some((id) => !discoveredBlueprints.includes(id));
   return isDiscovery
-    ? { credits: planet.rewardCredits, cooldownMs: PLANET_DISCOVERY_COOLDOWN_MS, isDiscovery }
-    : { credits: Math.round(planet.rewardCredits * PLANET_REVISIT_CREDIT_PCT), cooldownMs: PLANET_REVISIT_COOLDOWN_MS, isDiscovery };
+    ? { credits: planet.rewardCredits, cooldownMs: Math.round(PLANET_DISCOVERY_COOLDOWN_MS * cooldownMult), isDiscovery }
+    : { credits: Math.round(planet.rewardCredits * PLANET_REVISIT_CREDIT_PCT), cooldownMs: Math.round(PLANET_REVISIT_COOLDOWN_MS * cooldownMult), isDiscovery };
 }
 
 /**

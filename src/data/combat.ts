@@ -18,12 +18,12 @@ export function sectorCreditScale(sectorIndex: number): number {
   return CREDIT_PACING_START * Math.pow(CREDIT_PACING_DECAY, Math.max(0, sectorIndex));
 }
 
-export const BOSS_HP_TUNE = 2.8;
-export const BOSS_ATK_TUNE = 1.25;
+export const BOSS_HP_TUNE = 2.95;
+export const BOSS_ATK_TUNE = 1.3;
 export const BOSS_S1_HP_TUNE = 1.4;
 export const BOSS_S1_ATK_TUNE = 1.0;
 /** Unparried Siege Strikes hit for at least this share of the flagship's Max Hull + Shield. */
-export const BOSS_SIEGE_EHP_PCT = 0.32;
+export const BOSS_SIEGE_EHP_PCT = 0.35;
 export const BOSS_S1_SIEGE_EHP_PCT = 0.16;
 /** Deep-Void rifts already scale 1.18x/depth on top of the S25 anchor, so they take a lighter share of the boss tune. */
 export const DEEP_VOID_HP_TUNE = 1.6;
@@ -451,8 +451,8 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
   });
 
   // Multi-Phase Sector Boss (Enemy #7) — S25 Omega Emperor carries Final Boss Prestige Scaling
-  const omegaHpMult = seed.id === 25 ? 1.45 : 1.0;
-  const omegaAtkMult = seed.id === 25 ? 1.28 : 1.0;
+  const omegaHpMult = seed.id === 25 ? 1.8 : 1.0;
+  const omegaAtkMult = seed.id === 25 ? 1.6 : 1.0;
   const hpTune = seed.id === 1 ? BOSS_S1_HP_TUNE : BOSS_HP_TUNE;
   const atkTune = seed.id === 1 ? BOSS_S1_ATK_TUNE : BOSS_ATK_TUNE;
   const bossScale = Math.pow(1.515, earlyExp) * Math.pow(1.375, lateExp) * midRampHp * 4.6 * omegaHpMult;

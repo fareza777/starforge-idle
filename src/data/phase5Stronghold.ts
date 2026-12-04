@@ -477,12 +477,13 @@ export function createInitialStrongholdState(): StrongholdSystemState {
 export function getStrongholdBuildingCost(
   planet: StrongholdPlanetDef,
   kind: StrongholdBuildingKind,
-  nextLevel: number
+  nextLevel: number,
+  creditMult = 1
 ): { credits: number; materials: ResourceCost[] } {
   const def = STRONGHOLD_BUILDING_MAP[kind];
   const tierMult = Math.pow(1.42, Math.max(0, planet.sectorId - 1) * 0.55);
   const lvlMult = Math.pow(1.68, Math.max(0, nextLevel - 1));
-  const credits = Math.round(def.baseCredits * tierMult * lvlMult);
+  const credits = Math.round(def.baseCredits * tierMult * lvlMult * creditMult);
   const materials: ResourceCost[] = def.baseMaterials.map((m, idx) => ({
     // Swap base ferrite_plate on higher-sector planets to that planet's native refined alloy so every sector stays connected!
     itemId: idx === 0 && m.itemId === 'ferrite_plate' ? planet.refinedAlloyId : m.itemId,

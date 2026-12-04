@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import { useGameStore, getModuleCost, getPartEnhanceCost } from '../store/useGameStore';
 import { HULL_TIERS, moduleVisualTier, SHIP_MODULES } from '../data/shipEvolution';
+import { computeDisciplineEffectsCached, getDiscountedHullAlloyCost } from '../data/disciplineEffects';
 import { ITEMS } from '../data/skills';
 import {
   formatPartStatsShort,
+  PART_ENHANCE_STEP,
   ITEM_FARM_SKILL_MAP,
   MODULAR_SYNERGIES,
   PART_BLUEPRINT_MAP,
@@ -69,6 +71,7 @@ export const ShipyardView: React.FC = () => {
   const discoveredBlueprints = useGameStore((s) => s.discoveredBlueprints);
   const ownedParts = useGameStore((s) => s.ownedParts);
   const equippedParts = useGameStore((s) => s.equippedParts);
+  const skills = useGameStore((s) => s.skills);
   const loadoutPresets = useGameStore((s) => s.loadoutPresets);
 
   const evolveHull = useGameStore((s) => s.evolveHull);
@@ -91,6 +94,9 @@ export const ShipyardView: React.FC = () => {
   const curHull = HULL_TIERS[Math.min(HULL_TIERS.length - 1, ship.hullTier - 1)];
   const maxUnlockedTier = Math.max(ship.hullTier, ...unlockedHulls);
   const nextHull = maxUnlockedTier < HULL_TIERS.length ? HULL_TIERS[maxUnlockedTier] : null;
+  const disciplineFx = computeDisciplineEffectsCached(skills);
+  const nextHullAlloyNeed = nextHull ? getDiscountedHullAlloyCost(nextHull.alloyCost, disciplineFx) : 0;
+  const enhanceStep = PART_ENHANCE_STEP + disciplineFx.enhanceScalingAdd;
   const stats = getShipComputedStats();
   const activeSynergies = getActiveSynergies();
   const visualTiers = getEffectiveModuleVisualTiers();
@@ -106,7 +112,7 @@ export const ShipyardView: React.FC = () => {
     nextHull &&
       highestSectorBossCleared >= nextHull.requiredSectorCleared &&
       credits >= nextHull.creditsCost &&
-      (inventory[nextHull.alloyItemId] ?? 0) >= nextHull.alloyCost &&
+      (inventory[nextHull.alloyItemId] ?? 0) >= nextHullAlloyNeed &&
       (!nextHull.blueprintItemId || (inventory[nextHull.blueprintItemId] ?? 0) >= (nextHull.blueprintCost ?? 0))
   );
 
@@ -310,7 +316,7 @@ export const ShipyardView: React.FC = () => {
                           </div>
                           <div style={{ fontSize: 11.5, color: eqPart ? '#e2e8f0' : '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {eqPart && (eqPart.customStats ?? bp?.stats)
-                              ? formatPartStatsShort((eqPart.customStats ?? bp!.stats), eqPart.enhanceLevel).join(' • ')
+                              ? formatPartStatsShort((eqPart.customStats ?? bp!.stats), eqPart.enhanceLevel, enhanceStep).join(' • ')
                               : 'Craft or loot a part to mount'}
                           </div>
                         </div>
@@ -391,7 +397,7 @@ export const ShipyardView: React.FC = () => {
                           </div>
 
                           <div style={{ fontSize: 12, color: '#6ee7b7', fontWeight: 700 }}>
-                            {formatPartStatsShort(pStats, part.enhanceLevel).join(' • ')}
+                            {formatPartStatsShort(pStats, part.enhanceLevel, enhanceStep).join(' • ')}
                           </div>
                           {!isEquipped && hoverPartUid === part.uid && <StatDeltaPreview part={part} />}
 
@@ -618,10 +624,10 @@ export const ShipyardView: React.FC = () => {
                               cursor: 'pointer',
                               fontSize: 12,
                               fontWeight: 700,
-                              color: (inventory[nextHull.alloyItemId] ?? 0) >= nextHull.alloyCost ? '#38bdf8' : '#fda4af',
+                              color: (inventory[nextHull.alloyItemId] ?? 0) >= nextHullAlloyNeed ? '#38bdf8' : '#fda4af',
                             }}
                           >
-                            {inventory[nextHull.alloyItemId] ?? 0}/{nextHull.alloyCost} {ITEMS[nextHull.alloyItemId]?.name} ↗
+                            {inventory[nextHull.alloyItemId] ?? 0}/{nextHullAlloyNeed} {ITEMS[nextHull.alloyItemId]?.name} ↗
                           </button>
                           {nextHull.blueprintItemId && (nextHull.blueprintCost ?? 0) > 0 && (
                             <button

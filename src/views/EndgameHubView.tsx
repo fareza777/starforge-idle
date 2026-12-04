@@ -39,6 +39,7 @@ import {
   SharedBlueprintCard,
 } from '../data/phase6Endgame';
 import { computeStrongholdStats } from '../data/phase5Stronghold';
+import { computeDisciplineEffectsCached } from '../data/disciplineEffects';
 import { HULL_TIERS } from '../data/shipEvolution';
 import { ITEMS } from '../data/skills';
 import { ChallengeProtocolId, MegastructureId } from '../types/game';
@@ -311,6 +312,7 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
 
   // Primitive / low-frequency subscriptions (NO activeEndless here — stays 60fps!)
   const megastructures = useGameStore((s) => s.endgame.megastructures);
+  const skills = useGameStore((s) => s.skills);
   const deepVoidMaxDepth = useGameStore((s) => s.endgame.deepVoidMaxDepth);
   const deepVoidSelectedDepth = useGameStore((s) => s.endgame.deepVoidSelectedDepth);
   const deepVoidClears = useGameStore((s) => s.endgame.deepVoidClears);
@@ -600,7 +602,7 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {MEGASTRUCTURES.map((m) => {
                 const stg = megastructures[m.id] ?? 0;
-                const cost = getMegastructureStageCost(m.id, stg);
+                const cost = getMegastructureStageCost(m.id, stg, computeDisciplineEffectsCached(skills).citadelCostMult);
                 const unlocked = highestSectorBossCleared >= m.minSectorCleared && ship.hullTier >= m.minHullTier;
                 const hasCr = credits >= cost.credits;
                 const hasMats = cost.materials.every((mat) => (inventory[mat.itemId] ?? 0) >= mat.qty);

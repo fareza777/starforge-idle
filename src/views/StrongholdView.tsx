@@ -27,6 +27,7 @@ import {
 } from '../data/phase5Stronghold';
 import { ITEMS } from '../data/skills';
 import { useGameStore } from '../store/useGameStore';
+import { computeDisciplineEffectsCached } from '../data/disciplineEffects';
 import { StrongholdHexCanvas } from '../components/StrongholdHexCanvas';
 import { ItemBakedIcon } from '../components/SkillIcon';
 
@@ -591,7 +592,7 @@ export const StrongholdView: React.FC = () => {
                   const def = STRONGHOLD_BUILDING_MAP[b.kind];
                   const nextLvl = b.level + 1;
                   const isMax = b.level >= def.maxLevel;
-                  const upCost = !isMax ? getStrongholdBuildingCost(planet, b.kind, nextLvl) : null;
+                  const upCost = !isMax ? getStrongholdBuildingCost(planet, b.kind, nextLvl, computeDisciplineEffectsCached(skills).citadelCostMult) : null;
                   const okUp = upCost ? canAfford(upCost.credits, upCost.materials) : false;
                   const bonus = stats.tileBonuses[selectedTile.key];
 
@@ -678,7 +679,7 @@ export const StrongholdView: React.FC = () => {
                       CONSTRUCT STRONGHOLD MODULE:
                     </div>
                     {BUILDABLE_STRUCTURES.map((def) => {
-                      const cost = getStrongholdBuildingCost(planet, def.kind, 1);
+                      const cost = getStrongholdBuildingCost(planet, def.kind, 1, computeDisciplineEffectsCached(skills).citadelCostMult);
                       const ok = canAfford(cost.credits, cost.materials);
                       const recommended = def.preferredFeature && def.preferredFeature === selectedTile.feature;
                       return (

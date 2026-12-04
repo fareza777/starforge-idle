@@ -122,7 +122,7 @@ export const DISCIPLINE_SIGNATURES: DisciplineSignatureDef[] = [
     skillId: 'hull_forging',
     title: 'Reinforced Bulkhead Casting',
     systemTag: 'FABRICATION',
-    summary: 'Reduces alloy requirements for Flagship Hull Evolutions and adds hull armor.',
+    summary: 'Reduces alloy requirements for Flagship Hull Evolutions.',
     keystoneLv50: 'Rank 50: -8% extra alloy cost on Hull Evolution (up to -18% total).',
     formatLiveBonus: (lv) => `-${Math.min(18, Math.round(lv * 0.10) + (lv >= 50 ? 8 : 0))}% Hull Alloy Cost`,
   },
@@ -537,7 +537,7 @@ export const DISCIPLINE_SYNERGIES: DisciplineSynergyDef[] = [
     skillA: 'hull_forging',
     skillB: 'shield_engineering',
     reqLevel: 25,
-    bonusLabel: '+6% Equipped Armor & Shield Part Power',
+    bonusLabel: '+6% Equipped Shield Part Power',
     accent: '#60a5fa',
   },
   {
@@ -702,4 +702,10 @@ export function computeDisciplineEffectsCached(skills: Record<string, Pick<Skill
 
 export function getSynergiesForSkill(skillId: string): DisciplineSynergyDef[] {
   return DISCIPLINE_SYNERGIES.filter((s) => s.skillA === skillId || s.skillB === skillId);
+}
+
+/** Alloy actually consumed by a Hull Evolution after the Hull Forging discount (never below 1 when the base cost is positive). */
+export function getDiscountedHullAlloyCost(baseCost: number, fx: Pick<ComputedDisciplineEffects, 'hullAlloyDiscountPct'>): number {
+  if (baseCost <= 0) return 0;
+  return Math.max(1, Math.ceil(baseCost * (1 - fx.hullAlloyDiscountPct)));
 }

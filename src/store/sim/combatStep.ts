@@ -149,7 +149,9 @@ function playerAttack(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: CombatSet
     return;
   }
 
-  if ((cfg.directives.precisionLock || cfg.directives.aegisHarmonic || cfg.directives.salvageOverride) && (d.inventory.solar_cell_charge ?? 0) > 0 && Math.random() < 0.25) {
+  const directiveActive = cfg.directives.precisionLock || cfg.directives.aegisHarmonic || cfg.directives.salvageOverride;
+  // Munitions Synthesis: a share of directive volleys fire without spending a Photonic Cell.
+  if (directiveActive && (d.inventory.solar_cell_charge ?? 0) > 0 && Math.random() < 0.25 && !(Math.random() < (env.disciplineFx?.directiveSaveChance ?? 0))) {
     d.inventory = { ...d.inventory, solar_cell_charge: Math.max(0, (d.inventory.solar_cell_charge ?? 0) - 1) };
   }
 

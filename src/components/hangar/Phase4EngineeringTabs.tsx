@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
+import { computeDisciplineEffectsCached } from '../../data/disciplineEffects';
 import { HULL_TIERS } from '../../data/shipEvolution';
 import { ITEMS } from '../../data/skills';
 import { ALL_ENEMIES, getEffectiveWeakness } from '../../data/combat';
@@ -432,13 +433,15 @@ export const SubComponentForgePanel: React.FC<{ onPulse3D: () => void; onJumpToF
 export const InternalReactorGridPanel: React.FC = () => {
   const reactorGrid = useGameStore((s) => s.reactorGrid);
   const ship = useGameStore((s) => s.ship);
+  const skills = useGameStore((s) => s.skills);
   const credits = useGameStore((s) => s.credits);
   const inventory = useGameStore((s) => s.inventory);
   const installReactorGridCell = useGameStore((s) => s.installReactorGridCell);
   const removeReactorGridCell = useGameStore((s) => s.removeReactorGridCell);
 
   const [selectedKind, setSelectedKind] = useState<ReactorGridCellKind>('capacitor');
-  const computed = useMemo(() => computeReactorGridBonuses(reactorGrid, ship.hullTier), [reactorGrid, ship.hullTier]);
+  const gridMult = computeDisciplineEffectsCached(skills).reactorGridMult;
+  const computed = useMemo(() => computeReactorGridBonuses(reactorGrid, ship.hullTier, gridMult), [reactorGrid, ship.hullTier, gridMult]);
   const selDef = REACTOR_GRID_MODULE_MAP[selectedKind];
 
   return (

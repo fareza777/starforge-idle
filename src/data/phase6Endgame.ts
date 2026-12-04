@@ -104,12 +104,13 @@ const MEGA_STAGE_ALLOYS = [
 
 export function getMegastructureStageCost(
   id: MegastructureId,
-  currentStage: number
+  currentStage: number,
+  creditMult = 1
 ): { credits: number; materials: ResourceCost[]; isOverclock: boolean; nextStageLabel: string } {
   const def = MEGASTRUCTURE_MAP[id];
   const next = currentStage + 1;
   const isOverclock = next > 5;
-  const credits = Math.round(def.baseCredits * Math.pow(2.15, currentStage));
+  const credits = Math.round(def.baseCredits * Math.pow(2.15, currentStage) * creditMult);
   const alloyIdx = Math.min(
     MEGA_STAGE_ALLOYS.length - 1,
     Math.max(0, MEGA_STAGE_ALLOYS.indexOf(def.baseAlloyId) + Math.floor(currentStage / 2))

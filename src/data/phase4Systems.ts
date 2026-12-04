@@ -728,7 +728,7 @@ export interface ReactorGridComputed {
   installedCount: number;
 }
 
-export function computeReactorGridBonuses(grid: ReactorGridState | undefined, hullTier: number): ReactorGridComputed {
+export function computeReactorGridBonuses(grid: ReactorGridState | undefined, hullTier: number, outputMult = 1): ReactorGridComputed {
   const cells = grid?.cells ?? {};
   let attackPct = 0;
   let critPct = 0;
@@ -799,13 +799,13 @@ export function computeReactorGridBonuses(grid: ReactorGridState | undefined, hu
   }
 
   return {
-    attackPct: Math.min(1.4, attackPct),
-    critPct: Math.min(0.22, critPct),
-    shieldPct: Math.min(1.5, shieldPct),
-    shieldRegenPct: Math.min(1.2, shieldRegenPct),
-    defensePct: Math.min(0.6, defensePct),
-    fireRatePct: Math.min(0.75, fireRatePct),
-    actionSpeedPct: Math.min(0.75, actionSpeedPct),
+    attackPct: Math.min(1.4, attackPct * outputMult),
+    critPct: Math.min(0.22, critPct * outputMult),
+    shieldPct: Math.min(1.5, shieldPct * outputMult),
+    shieldRegenPct: Math.min(1.2, shieldRegenPct * outputMult),
+    defensePct: Math.min(0.6, defensePct * outputMult),
+    fireRatePct: Math.min(0.75, fireRatePct * outputMult),
+    actionSpeedPct: Math.min(0.75, actionSpeedPct * outputMult),
     adjacencyLinks,
     installedCount,
   };

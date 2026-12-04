@@ -360,8 +360,10 @@ export const ITEM_FARM_SKILL_MAP: Record<string, string> = {
   xeno_relic: 'xeno_archaeology',
 };
 
-export function formatPartStatsShort(stats: ShipPartStats, enhanceLevel = 0): string[] {
-  const m = 1 + enhanceLevel * 0.14;
+export const PART_ENHANCE_STEP = 0.14;
+
+export function formatPartStatsShort(stats: ShipPartStats, enhanceLevel = 0, enhanceStep = PART_ENHANCE_STEP): string[] {
+  const m = 1 + enhanceLevel * enhanceStep;
   const out: string[] = [];
   if (stats.attackFlat) out.push(`+${Math.round(stats.attackFlat * m)} ATK`);
   if (stats.attackPct) out.push(`+${Math.round(stats.attackPct * m * 100)}% ATK`);

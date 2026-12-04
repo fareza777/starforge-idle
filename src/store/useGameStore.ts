@@ -69,7 +69,7 @@ import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { ACHIEVEMENTS, DAILY_REWARDS, isMissionCompleted, MISSIONS } from '../data/questsAndAchievements';
-import { computeDisciplineEffects } from '../data/disciplineEffects';
+import { computeDisciplineEffects, getDiscountedHullAlloyCost } from '../data/disciplineEffects';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { LOOTED_PART_ALLOY_REFUND, MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, getPlanetVisitReward, UNCHARTED_PLANETS } from '../data/endgameSystems';
@@ -1099,7 +1099,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const nextTier = HULL_TIERS[st.ship.hullTier]; // 0-indexed so hullTier=1 -> index 1 (Tier 2)
     if (st.highestSectorBossCleared < nextTier.requiredSectorCleared) return false;
     if (st.credits < nextTier.creditsCost) return false;
-    if ((st.inventory[nextTier.alloyItemId] ?? 0) < nextTier.alloyCost) return false;
+    const alloyNeed = getDiscountedHullAlloyCost(nextTier.alloyCost, computeDisciplineEffects(st.skills));
+    if ((st.inventory[nextTier.alloyItemId] ?? 0) < alloyNeed) return false;
     if (nextTier.blueprintItemId && (nextTier.blueprintCost ?? 0) > 0) {
       if ((st.inventory[nextTier.blueprintItemId] ?? 0) < (nextTier.blueprintCost ?? 0)) return false;
     }
@@ -1107,7 +1108,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     sfxEngine.playUpgrade();
     const nextInv = {
       ...st.inventory,
-      [nextTier.alloyItemId]: (st.inventory[nextTier.alloyItemId] ?? 0) - nextTier.alloyCost,
+      [nextTier.alloyItemId]: (st.inventory[nextTier.alloyItemId] ?? 0) - alloyNeed,
     };
     if (nextTier.blueprintItemId && (nextTier.blueprintCost ?? 0) > 0) {
       nextInv[nextTier.blueprintItemId] = Math.max(0, (nextInv[nextTier.blueprintItemId] ?? 0) - (nextTier.blueprintCost ?? 0));
@@ -1563,7 +1564,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (nowMs < cdUntil) return false;
 
     // Discovery visits reveal one new Blueprint (craft it in the Ship Builder); revisits are a slow, small trickle.
-    const visit = getPlanetVisitReward(planet, st.discoveredBlueprints);
+    const visit = getPlanetVisitReward(planet, st.discoveredBlueprints, computeDisciplineEffects(st.skills).planetCooldownMult);
     const chosenBpId = planet.rewardBlueprintIds.find((bid) => !st.discoveredBlueprints.includes(bid));
     const chosenBp = chosenBpId ? PART_BLUEPRINT_MAP[chosenBpId] : undefined;
     const nextDiscovered = chosenBpId ? [...st.discoveredBlueprints, chosenBpId] : st.discoveredBlueprints;
@@ -3117,7 +3118,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const tile = col.tiles[key];
     if (!tile || !tile.revealed || tile.building || tile.feature === 'ancient_vault') return false;
 
-    const cost = getStrongholdBuildingCost(planet, kind, 1);
+    const cost = getStrongholdBuildingCost(planet, kind, 1, computeDisciplineEffects(st.skills).citadelCostMult);
     if (st.credits < cost.credits) return false;
     for (const m of cost.materials) {
       if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
@@ -3164,7 +3165,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!def || tile.building.level >= def.maxLevel) return false;
 
     const nextLvl = tile.building.level + 1;
-    const cost = getStrongholdBuildingCost(planet, tile.building.kind, nextLvl);
+    const cost = getStrongholdBuildingCost(planet, tile.building.kind, nextLvl, computeDisciplineEffects(st.skills).citadelCostMult);
     if (st.credits < cost.credits) return false;
     for (const m of cost.materials) {
       if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;
@@ -3208,7 +3209,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const tile = col.tiles[key];
     if (!tile?.building || tile.building.kind === 'command_hub') return false;
 
-    const cost = getStrongholdBuildingCost(planet, tile.building.kind, tile.building.level);
+    const cost = getStrongholdBuildingCost(planet, tile.building.kind, tile.building.level, computeDisciplineEffects(st.skills).citadelCostMult);
     const refundCr = Math.round(cost.credits * 0.5);
     const nextInv = { ...st.inventory };
     for (const m of cost.materials) {
@@ -3416,7 +3417,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (!def) return false;
     if (st.highestSectorBossCleared < def.minSectorCleared && st.ship.hullTier < def.minHullTier) return false;
     const curStage = st.endgame.megastructures[id] ?? 0;
-    const cost = getMegastructureStageCost(id, curStage);
+    const cost = getMegastructureStageCost(id, curStage, computeDisciplineEffects(st.skills).citadelCostMult);
     if (st.credits < cost.credits) return false;
     for (const m of cost.materials) {
       if ((st.inventory[m.itemId] ?? 0) < m.qty) return false;

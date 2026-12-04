@@ -12,11 +12,16 @@ import {
 } from '../../types/game';
 import { HULL_TIERS } from '../../data/shipEvolution';
 import { SECTOR_BONUSES } from '../../data/starmapData';
-import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP } from '../../data/shipParts';
+import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, PART_ENHANCE_STEP } from '../../data/shipParts';
+import { computeDisciplineEffectsCached } from '../../data/disciplineEffects';
 import { DOCTRINE_MAP, EMBLEM_MAP } from '../../data/campaignSetup';
 import { computeArmadaBonuses, computeReactorGridBonuses } from '../../data/phase4Systems';
 import { computeMasteryWebBonuses, computeMegastructureBonuses } from '../../data/phase6Endgame';
 import { SkillProgress } from '../../types/game';
+
+/** Part families boosted by Weaponry Assembly (attack) and Shield Engineering (shield). */
+const WEAPON_PART_FAMILIES: ReadonlySet<ShipModuleFamily> = new Set<ShipModuleFamily>(['turret', 'lance', 'missile']);
+const SHIELD_PART_FAMILIES: ReadonlySet<ShipModuleFamily> = new Set<ShipModuleFamily>(['shield', 'point_def']);
 
 /** Everything the flagship stat sheet depends on (a structural subset of GameState). */
 export interface ShipStatsInput {
@@ -102,6 +107,10 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
   const mReactor = m.reactor ?? 0;
   const mCloaking = m.cloaking ?? 0;
 
+  // Discipline signatures: Weaponry/Shield part tuning, Nanotech enhance scaling, Reactor/Cryo grid output.
+  const fx = computeDisciplineEffectsCached(st.skills);
+  const enhanceStep = PART_ENHANCE_STEP + fx.enhanceScalingAdd;
+
   // Aggregate equipped RPG Ship Parts + Modular Set Synergies!
   let eqAtkFlat = 0, eqAtkPct = 0, eqHpFlat = 0, eqHpPct = 0, eqShdFlat = 0, eqShdPct = 0;
   let eqDefFlat = 0, eqCritPct = 0, eqSpdPct = 0, eqXpPct = 0, eqLootPct = 0, eqDoublePct = 0;
@@ -114,13 +123,15 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
     const pStats = part.customStats ?? bp?.stats;
     if (!pStats) continue;
     equippedFamilies.add(fam as ShipModuleFamily);
-    const em = 1 + (part.enhanceLevel ?? 0) * 0.14;
-    eqAtkFlat += (pStats.attackFlat ?? 0) * em;
-    eqAtkPct += (pStats.attackPct ?? 0) * em;
+    const em = 1 + (part.enhanceLevel ?? 0) * enhanceStep;
+    const atkTune = WEAPON_PART_FAMILIES.has(fam as ShipModuleFamily) ? 1 + fx.weaponPartBonusPct : 1;
+    const shdTune = SHIELD_PART_FAMILIES.has(fam as ShipModuleFamily) ? 1 + fx.shieldPartBonusPct : 1;
+    eqAtkFlat += (pStats.attackFlat ?? 0) * em * atkTune;
+    eqAtkPct += (pStats.attackPct ?? 0) * em * atkTune;
     eqHpFlat += (pStats.hpFlat ?? 0) * em;
     eqHpPct += (pStats.hpPct ?? 0) * em;
-    eqShdFlat += (pStats.shieldFlat ?? 0) * em;
-    eqShdPct += (pStats.shieldPct ?? 0) * em;
+    eqShdFlat += (pStats.shieldFlat ?? 0) * em * shdTune;
+    eqShdPct += (pStats.shieldPct ?? 0) * em * shdTune;
     eqDefFlat += (pStats.defenseFlat ?? 0) * em;
     eqCritPct += (pStats.critPct ?? 0) * em;
     eqSpdPct += (pStats.speedPct ?? 0) * em;
@@ -172,7 +183,7 @@ export function computeShipStatsUncached(st: ShipStatsInput): ShipComputedStats 
 
   // Phase 4: Armada Formation + Wingman Escorts & Internal Hull Reactor Grid Adjacency Bonuses!
   const armadaB = computeArmadaBonuses(st.armada, st.unlockedHulls ?? [st.ship.hullTier], st.ship.hullTier);
-  const gridB = computeReactorGridBonuses(st.reactorGrid, st.ship.hullTier);
+  const gridB = computeReactorGridBonuses(st.reactorGrid, st.ship.hullTier, fx.reactorGridMult);
 
   // Phase 6: 3D Orbital Megastructures, Engineering Mastery Web Keystones & NG+ Challenge Protocols!
   const megaB = computeMegastructureBonuses(st.endgame?.megastructures);
