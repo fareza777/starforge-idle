@@ -3,7 +3,7 @@ import { Activity, BarChart3, Check, Cpu, Crosshair, GitBranch, X } from 'lucide
 import { useGameStore } from '../store/useGameStore';
 import { ENEMY_MAP, getEffectiveWeakness, SECTORS } from '../data/combat';
 import { ITEMS } from '../data/skills';
-import { computeArmadaBonuses, computeReactorGridBonuses, simulateFiringRange } from '../data/phase4Systems';
+import { AUTOPILOT_RULE_LEVEL, computeArmadaBonuses, computeReactorGridBonuses, isAutopilotRuleUnlocked, simulateFiringRange } from '../data/phase4Systems';
 import { HULL_TIERS } from '../data/shipEvolution';
 
 export const TelemetryDashboardModal: React.FC = () => {
@@ -20,6 +20,7 @@ export const TelemetryDashboardModal: React.FC = () => {
   const autoChainQueue = useGameStore((s) => s.autoChainQueue);
   const clearAutoChainQueue = useGameStore((s) => s.clearAutoChainQueue);
   const autopilot = useGameStore((s) => s.autopilot);
+  const skills = useGameStore((s) => s.skills);
   const toggleAutopilotRule = useGameStore((s) => s.toggleAutopilotRule);
   const inventory = useGameStore((s) => s.inventory);
   const getShipComputedStats = useGameStore((s) => s.getShipComputedStats);
@@ -219,11 +220,14 @@ export const TelemetryDashboardModal: React.FC = () => {
                 ['autoAdvanceQueue', 'Auto-Advance Chain Queue', 'Steps Mine → Refine → Craft on quota'],
               ] as const
             ).map(([key, title, desc]) => {
-              const on = Boolean(autopilot[key]);
+              const locked = !isAutopilotRuleUnlocked(key, skills);
+                const on = !locked && Boolean(autopilot[key]);
               return (
                 <button
                   key={key}
                   onClick={() => toggleAutopilotRule(key)}
+                    disabled={locked}
+                    title={locked ? `Unlocks at Tactical Command Lv ${AUTOPILOT_RULE_LEVEL[key]}` : undefined}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -254,7 +258,7 @@ export const TelemetryDashboardModal: React.FC = () => {
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 11.5, fontWeight: 800 }}>{title}</div>
-                    <div style={{ fontSize: 10, color: '#94a3b8' }}>{desc}</div>
+                    <div style={{ fontSize: 10, color: '#94a3b8' }}>{locked ? `🔒 Unlocks at Tactical Command Lv ${AUTOPILOT_RULE_LEVEL[key]}` : desc}</div>
                   </div>
                 </button>
               );

@@ -5,11 +5,16 @@ import {
   BOSS_CHARGE_DAMAGE_MULT,
   BOSS_CHARGE_INTERVAL_SEC,
   BOSS_PARRY_STUN_MS,
+  BOSS_REARM_SEC,
+  BOSS_REPEAT_PART_CHANCE,
+  BOSS_REPEAT_REWARD_MULT,
+  BOSS_S1_SIEGE_EHP_PCT,
+  BOSS_SIEGE_EHP_PCT,
   ENEMY_MAP,
   getEffectiveWeakness,
   SECTORS,
 } from '../../data/combat';
-import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, createInitialBossSubsystems, isCombatStyleUnlockedPure } from '../../data/phase4Systems';
+import { BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEM_MAP, GAUNTLET_REARM_MS, createInitialBossSubsystems, isAutopilotRuleUnlocked, isCombatStyleUnlockedPure } from '../../data/phase4Systems';
 import { computeMegastructureBonuses, createDeepVoidEncounter, getProtocolRewardMult, parseDeepVoidDepth } from '../../data/phase6Endgame';
 import { RARITY_META, SHIP_PART_BLUEPRINTS } from '../../data/shipParts';
 import { sfxEngine } from '../../audio/sfxEngine';
@@ -90,7 +95,7 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
   }
 
   // Tactical Autopilot Rule 1: Auto-Match Combat Style to Enemy/Boss current phase weakness (only unlocked styles!)
-  if (cfg.autopilot?.autoMatchWeakness) {
+  if (cfg.autopilot?.autoMatchWeakness && isAutopilotRuleUnlocked('autoMatchWeakness', d.skills)) {
     const targetWeak = getEffectiveWeakness(enemy, c.enemyPhaseIndex);
     const unlocked = isCombatStyleUnlockedPure(
       {
@@ -108,7 +113,7 @@ export function stepCombat(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Comb
   }
 
   // Tactical Autopilot Rule 2: Auto-Cycle Boss Subsystems (Shield Core -> Weapon Array -> Thrusters -> Hull)
-  if (enemy.isBoss && c.subsystems && cfg.autopilot?.autoTargetSubsystem) {
+  if (enemy.isBoss && c.subsystems && cfg.autopilot?.autoTargetSubsystem && isAutopilotRuleUnlocked('autoTargetSubsystem', d.skills)) {
     const curSub = c.targetSubsystem ?? 'shield_core';
     if (curSub !== 'hull' && c.subsystems[curSub]?.destroyed) {
       const order: Array<'shield_core' | 'weapon_array' | 'thrusters'> = ['shield_core', 'weapon_array', 'thrusters'];
@@ -243,7 +248,10 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   const { nowMs, shipStats } = env;
   if (!ctx.silent) sfxEngine.playExplosion();
   const bossRushCrMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.45 : 1.0;
-  const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult * bossRushCrMult);
+  // Repeat boss / Deep-Void kills pay a fraction: the first victory is the prize, farming is not.
+  const isRepeatBoss = enemy.isBoss && !enemy.isRival && (d.enemyKillCounts[enemy.id] ?? 0) >= 1;
+  const repeatMult = isRepeatBoss ? BOSS_REPEAT_REWARD_MULT : 1;
+  const gainedCr = Math.round(enemy.creditsReward * shipStats.lootBonusMult * bossRushCrMult * repeatMult);
   const gainedXp = Math.round(enemy.xpReward * shipStats.xpMult);
   d.credits += gainedCr;
 
@@ -257,7 +265,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   const inv = { ...d.inventory };
   const drops: StageLootDrop[] = [];
   for (const drop of enemy.drops) {
-    if (Math.random() > Math.min(1, drop.chance * shipStats.lootBonusMult)) continue;
+    if (Math.random() > Math.min(1, drop.chance * repeatMult * shipStats.lootBonusMult)) continue;
     const qty = drop.minQty + Math.floor(Math.random() * (drop.maxQty - drop.minQty + 1));
     inv[drop.itemId] = (inv[drop.itemId] ?? 0) + qty;
     itemsGained[drop.itemId] = (itemsGained[drop.itemId] ?? 0) + qty;
@@ -343,7 +351,8 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
     const protoMult = getProtocolRewardMult(d.endgame.activeProtocols);
     const isNewRecord = voidDepth > d.endgame.deepVoidMaxDepth;
     const essenceGain = Math.max(2, Math.round((2 + voidDepth * 1.4) * protoMult));
-    const qpGain = Math.max(1, Math.round((1 + Math.floor(voidDepth / 4)) * protoMult));
+    // Quantum Points only for pushing a new record depth — re-clearing shallow rifts cannot max Ascension.
+    const qpGain = isNewRecord ? Math.max(1, Math.round((1 + Math.floor(voidDepth / 4)) * protoMult)) : 0;
     const coreGain = isNewRecord && (voidDepth === 1 || voidDepth % 2 === 0) ? Math.max(1, Math.round(1 * protoMult)) : 0;
     d.quantumPoints += qpGain;
     d.endgame = {
@@ -357,7 +366,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
     pushPopup(
       d,
       ctx,
-      `DEEP-VOID DEPTH ${voidDepth} CLEARED! +${essenceGain} Void Essence, +${qpGain} QP${coreGain > 0 ? `, +${coreGain} Mastery Core!` : '!'}`,
+      `DEEP-VOID DEPTH ${voidDepth} CLEARED! +${essenceGain} Void Essence${qpGain > 0 ? `, +${qpGain} QP` : ''}${coreGain > 0 ? `, +${coreGain} Mastery Core!` : '!'}`,
       '#c084fc',
       nowMs,
       5
@@ -414,6 +423,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
           d.discoveredBlueprints = [...d.discoveredBlueprints, gDef.firstClearBlueprintId];
         }
       }
+      d.gauntletCooldowns = { ...d.gauntletCooldowns, [gDef.id]: nowMs + GAUNTLET_REARM_MS };
       pushPopup(d, ctx, `BOSS GAUNTLET CLEARED: ${gDef.name}! +${bonusCr.toLocaleString()} CR`, '#f6c445', nowMs, 5);
       d.bossGauntlet = null;
       d.activeCombat = null;
@@ -437,7 +447,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   c.playerAttackElapsed = 0;
   c.enemyAttackElapsed = 0;
   c.bossCharging = false;
-  c.respawnDuration = enemy.isBoss ? 4.2 : 3.0;
+  c.respawnDuration = enemy.isBoss ? BOSS_REARM_SEC : 3.0;
   c.respawnTimer = c.respawnDuration;
 }
 
@@ -467,7 +477,7 @@ function rollBossPart(d: SimDraft, ctx: SimContext, enemy: EnemyDef, wasFirstKil
   if (!ctx.silent) d.screenShakeUntil = nowMs + 420;
   const dropTier = enemy.sectorId >= 18 ? 'legendary' : enemy.sectorId >= 8 ? 'epic' : 'rare';
   const pool = SHIP_PART_BLUEPRINTS.filter((b) => b.rarity === dropTier);
-  if (pool.length === 0 || !(wasFirstKill || Math.random() < 0.35)) return;
+  if (pool.length === 0 || !(wasFirstKill || Math.random() < BOSS_REPEAT_PART_CHANCE)) return;
   const undiscovered = pool.filter((b) => !d.discoveredBlueprints.includes(b.id));
   const picked = undiscovered.length > 0 ? undiscovered[0] : pool[Math.floor(Math.random() * pool.length)];
   if (!d.discoveredBlueprints.includes(picked.id)) d.discoveredBlueprints = [...d.discoveredBlueprints, picked.id];
@@ -478,6 +488,7 @@ function rollBossPart(d: SimDraft, ctx: SimContext, enemy: EnemyDef, wasFirstKil
     rarity: picked.rarity,
     enhanceLevel: wasFirstKill ? 1 : 0,
     obtainedAt: nowMs,
+    looted: true,
   };
   d.ownedParts = [part, ...d.ownedParts];
   if (!ctx.silent) {
@@ -543,7 +554,7 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
 
   c.bossChargeElapsed = (c.bossChargeElapsed ?? 0) + dtSec;
   // Tactical Autopilot Rule 3: Auto-Parry Assist (triggers near end of windup when Overdrive >= 50%)
-  if (cfg.autopilot?.autoParryAssist && !c.parried && d.overdriveCharge >= 50 && c.bossChargeElapsed >= (c.bossChargeWindup ?? windup) * 0.65) {
+  if (cfg.autopilot?.autoParryAssist && isAutopilotRuleUnlocked('autoParryAssist', d.skills) && !c.parried && d.overdriveCharge >= 50 && c.bossChargeElapsed >= (c.bossChargeWindup ?? windup) * 0.65) {
     d.overdriveCharge = Math.max(0, d.overdriveCharge - 50);
     c.parried = true;
     pushVfx(d, ctx, { kind: 'shield_absorb', value: 'AUTOPILOT PARRY ENGAGED!', color: '#38bdf8', timestamp: nowMs });
@@ -584,7 +595,11 @@ function bossSiegeStrike(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   const weaponPenalty = weaponBroken ? 0.75 : 1.0;
   const bossRushMult = enemy.isBoss && d.endgame?.activeProtocols?.includes('proto_boss_rush') ? 1.2 : 1.0;
   const stanceMult = cfg.combatStance === 'defensive' ? 0.5 : 1;
-  const dmg = Math.max(1, Math.round((enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25) * stanceMult));
+  const flatHit = enemy.attackPower * phaseBoost * weaponPenalty * bossRushMult * BOSS_CHARGE_DAMAGE_MULT - shipStats.defense * 0.25;
+  // A share of total EHP so Siege Strikes stay a parry-or-suffer threat at every gear level.
+  const siegePct = enemy.sectorId === 1 ? BOSS_S1_SIEGE_EHP_PCT : BOSS_SIEGE_EHP_PCT;
+  const ehpHit = (shipStats.maxHp + shipStats.maxShield) * siegePct * weaponPenalty * bossRushMult;
+  const dmg = Math.max(1, Math.round(Math.max(flatHit, ehpHit) * stanceMult));
   const res = damageShip(d, ctx, env, cfg, dmg);
   if (!ctx.silent) {
     d.screenShakeUntil = nowMs + 380;

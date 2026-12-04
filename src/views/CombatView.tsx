@@ -27,7 +27,7 @@ import { ItemBakedIcon } from '../components/SkillIcon';
 import { CombatArenaCanvas } from '../components/CombatArenaCanvas';
 import { RadioCharacterEmblem } from '../components/StoryRadioModal';
 import { RADIO_CHARACTERS } from '../data/storyPhase2';
-import { BOSS_GAUNTLETS, BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEMS, COMBAT_STYLE_UNLOCK_HINT } from '../data/phase4Systems';
+import { AUTOPILOT_RULE_LEVEL, BOSS_GAUNTLETS, BOSS_GAUNTLET_MAP, BOSS_SUBSYSTEMS, COMBAT_STYLE_UNLOCK_HINT, isAutopilotRuleUnlocked } from '../data/phase4Systems';
 import { BossSubsystemId, CombatStance, CombatStyle } from '../types/game';
 
 const REPAIR_IDS = [
@@ -61,7 +61,9 @@ export const CombatView: React.FC = () => {
   const activeCombat = useGameStore((s) => s.activeCombat);
   const bossGauntlet = useGameStore((s) => s.bossGauntlet);
   const clearedGauntletIds = useGameStore((s) => s.clearedGauntletIds);
+  const gauntletCooldowns = useGameStore((s) => s.gauntletCooldowns);
   const autopilot = useGameStore((s) => s.autopilot);
+  const skills = useGameStore((s) => s.skills);
   const setBossTargetSubsystem = useGameStore((s) => s.setBossTargetSubsystem);
   const startBossGauntlet = useGameStore((s) => s.startBossGauntlet);
   const toggleAutopilotRule = useGameStore((s) => s.toggleAutopilotRule);
@@ -391,6 +393,7 @@ export const CombatView: React.FC = () => {
                 const unlocked = highestSectorBossCleared >= g.minSectorCleared;
                 const cleared = clearedGauntletIds.includes(g.id);
                 const isRunning = bossGauntlet?.gauntletId === g.id;
+                const rearmMin = Math.max(0, Math.ceil(((gauntletCooldowns[g.id] ?? 0) - Date.now()) / 60000));
                 return (
                   <div
                     key={g.id}
@@ -420,10 +423,16 @@ export const CombatView: React.FC = () => {
                     <button
                       className={`baked-btn ${unlocked ? 'baked-btn-gold' : ''}`}
                       style={{ width: '100%', padding: '5px 8px', fontSize: 11.5 }}
-                      disabled={!unlocked}
+                      disabled={!unlocked || rearmMin > 0}
                       onClick={() => startBossGauntlet(g.id)}
                     >
-                      {isRunning ? `Wave ${(bossGauntlet?.waveIndex ?? 0) + 1}/5 Active` : unlocked ? 'Launch 5-Boss Gauntlet' : `Clear Sector ${g.minSectorCleared} Boss`}
+                      {isRunning
+                        ? `Wave ${(bossGauntlet?.waveIndex ?? 0) + 1}/5 Active`
+                        : !unlocked
+                        ? `Clear Sector ${g.minSectorCleared} Boss`
+                        : rearmMin > 0
+                        ? `Re-arming (${Math.floor(rearmMin / 60)}h ${rearmMin % 60}m)`
+                        : 'Launch 5-Boss Gauntlet'}
                     </button>
                   </div>
                 );
@@ -1076,11 +1085,14 @@ export const CombatView: React.FC = () => {
                   ['autoParryAssist', 'Auto-Parry Assist', '50% Overdrive'],
                 ] as const
               ).map(([key, title, tag]) => {
-                const on = Boolean(autopilot[key]);
+                const locked = !isAutopilotRuleUnlocked(key, skills);
+                const on = !locked && Boolean(autopilot[key]);
                 return (
                   <button
                     key={key}
                     onClick={() => toggleAutopilotRule(key)}
+                    disabled={locked}
+                    title={locked ? `Unlocks at Tactical Command Lv ${AUTOPILOT_RULE_LEVEL[key]}` : undefined}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1115,7 +1127,7 @@ export const CombatView: React.FC = () => {
                       </span>
                       {title}
                     </span>
-                    <span style={{ fontSize: 10, color: on ? '#6ee7b7' : '#64748b' }}>{tag}</span>
+                    <span style={{ fontSize: 10, color: on ? '#6ee7b7' : '#64748b' }}>{locked ? `🔒 Tactical Cmd Lv ${AUTOPILOT_RULE_LEVEL[key]}` : tag}</span>
                   </button>
                 );
               })}

@@ -5,7 +5,7 @@ import { SECTOR_BONUSES } from '../data/starmapData';
 import { ITEMS } from '../data/skills';
 import { useGameStore } from '../store/useGameStore';
 import { HULL_TIERS } from '../data/shipEvolution';
-import { UNCHARTED_PLANETS } from '../data/endgameSystems';
+import { getPlanetVisitReward, UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { PART_BLUEPRINT_MAP, RARITY_META } from '../data/shipParts';
 import { STRONGHOLD_PLANETS } from '../data/phase5Stronghold';
 import { ItemBakedIcon, NavBakedIcon } from '../components/SkillIcon';
@@ -967,6 +967,7 @@ export const StarMapView: React.FC = () => {
           const cdRem = Math.max(0, Math.ceil(((planetCooldowns[up.id] ?? 0) - Date.now()) / 1000));
           const canEnter = pUnlocked && cdRem <= 0;
           const discoveredHere = up.rewardBlueprintIds.filter((id) => discoveredBlueprints.includes(id)).length;
+          const visit = getPlanetVisitReward(up, discoveredBlueprints);
           return (
             <div className="baked-panel-gold" style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1008,21 +1009,21 @@ export const StarMapView: React.FC = () => {
                   disabled={!canEnter}
                   onClick={() => {
                     if (exploreUnchartedPlanet(up.id)) {
-                      setWarpBanner(`PLANETARY EXPEDITION COMPLETE: NEW 3D BLUEPRINT & PART ACQUIRED!`);
+                      setWarpBanner(visit.isDiscovery ? 'PLANETARY EXPEDITION COMPLETE: NEW 3D BLUEPRINT DISCOVERED!' : 'RESURVEY COMPLETE: SUPPLIES RECOVERED');
                       window.setTimeout(() => setWarpBanner(null), 2800);
                     }
                   }}
                 >
                   {canEnter ? (
-                    <><Sparkles size={15} /> Enter Uncharted Planet (Get Blueprint + 3D Part!)</>
+                    <><Sparkles size={15} /> {visit.isDiscovery ? 'Enter Uncharted Planet (Discover Blueprint!)' : 'Resurvey Planet (Supplies)'}</>
                   ) : (
-                    <>Orbital Scanner Recharging ({Math.floor(cdRem / 60)}m {cdRem % 60}s)</>
+                    <>Orbital Scanner Recharging ({Math.floor(cdRem / 3600) > 0 ? `${Math.floor(cdRem / 3600)}h ` : ''}{Math.floor((cdRem % 3600) / 60)}m {cdRem % 60}s)</>
                   )}
                 </button>
               )}
 
               <div style={{ fontSize: 12.5, fontWeight: 700, color: '#f6c445', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <span>+{up.rewardCredits.toLocaleString()} CR</span>
+                <span>+{visit.credits.toLocaleString()} CR</span>
                 {up.bonusItems.map((bi) => (
                   <span key={bi.itemId} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: ITEMS[bi.itemId]?.color ?? '#e2e8f0' }}>
                     <ItemBakedIcon itemId={bi.itemId} size={15} /> +{bi.qty} {ITEMS[bi.itemId]?.name}
@@ -1047,7 +1048,7 @@ export const StarMapView: React.FC = () => {
                           {known ? bp.name : `??? ${rm.label} ${bp.family.toUpperCase()} Blueprint`}
                         </div>
                         <div style={{ fontSize: 11.5, color: '#cbd5e1' }}>
-                          {known ? 'Unlocked in 3D Ship Builder Forge!' : 'Enter planet to discover & loot part!'}
+                          {known ? 'Unlocked in 3D Ship Builder Forge!' : 'Enter planet to discover this blueprint!'}
                         </div>
                       </div>
                       {known && <CheckCircle2 size={15} color="#34d399" />}

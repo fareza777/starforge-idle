@@ -1,6 +1,7 @@
 import {
   ArmadaFormationId,
   ArmadaState,
+  AutopilotRules,
   BossSubsystemId,
   CombatStyle,
   PartRarity,
@@ -172,6 +173,9 @@ export const BOSS_GAUNTLETS: BossGauntletDef[] = [
     firstClearBlueprintId: 'bp_shield_mk4',
   },
 ];
+
+/** After a clear, a gauntlet re-arms for this long so it cannot become a rapid boss-farm loop. */
+export const GAUNTLET_REARM_MS = 4 * 60 * 60 * 1000;
 
 export const BOSS_GAUNTLET_MAP: Record<string, BossGauntletDef> = Object.fromEntries(
   BOSS_GAUNTLETS.map((g) => [g.id, g])
@@ -1062,6 +1066,20 @@ export function isCombatStyleUnlockedPure(st: CombatStyleUnlockInput, style: Com
     );
   }
   return true;
+}
+
+// ==================== TACTICAL AUTOPILOT UNLOCKS ====================
+// Boss tactics stay a player skill until Tactical Command is trained: each rule is earned, not free at minute 0.
+export const AUTOPILOT_RULE_SKILL = 'tactical_command';
+export const AUTOPILOT_RULE_LEVEL: Record<keyof AutopilotRules, number> = {
+  autoAdvanceQueue: 1,
+  autoTargetSubsystem: 10,
+  autoMatchWeakness: 25,
+  autoParryAssist: 45,
+};
+
+export function isAutopilotRuleUnlocked(rule: keyof AutopilotRules, skills: Record<string, { level: number }>): boolean {
+  return (skills[AUTOPILOT_RULE_SKILL]?.level ?? 1) >= AUTOPILOT_RULE_LEVEL[rule];
 }
 
 export const COMBAT_STYLE_UNLOCK_HINT: Record<CombatStyle, string> = {

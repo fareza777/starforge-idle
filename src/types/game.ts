@@ -307,6 +307,8 @@ export interface OwnedShipPart {
   rarity: PartRarity;
   enhanceLevel: number; // +0 .. +10 forged enhancement
   obtainedAt: number;
+  /** Dropped by bosses (not crafted): salvages into alloys only, never Credits. */
+  looted?: boolean;
   /** Phase 4 Sub-Component Forging fields (optional; standard blueprints omit these). */
   customName?: string;
   customStats?: ShipPartStats;

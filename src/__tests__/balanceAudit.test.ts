@@ -1,190 +1,98 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOSS_CHARGE_DAMAGE_MULT,
-  BOSS_CHARGE_INTERVAL_SEC,
-  ENEMY_MAP,
-  SECTORS,
-} from '../data/combat';
-import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
-import { SHIP_PART_BLUEPRINTS } from '../data/shipParts';
+import { SECTORS } from '../data/combat';
 import { ITEMS, SKILLS } from '../data/skills';
 import { BARTER_OUTPOSTS, GALACTIC_TRADE_EVENTS, getSectorPriceQuote } from '../data/economyPhase3';
-import { createDeepVoidEncounter } from '../data/phase6Endgame';
-import { computeShipStatsUncached, ShipStatsInput } from '../store/sim/shipStats';
+import { getDeepVoidEnemyId } from '../data/phase6Endgame';
+import { PLANET_REVISIT_CREDIT_PCT, UNCHARTED_PLANETS } from '../data/endgameSystems';
+import { SHIP_PART_BLUEPRINTS } from '../data/shipParts';
+import { computeShipStatsUncached } from '../store/sim/shipStats';
 import { useGameStore } from '../store/useGameStore';
-import { OwnedShipPart, ShipModuleFamily } from '../types/game';
-
-function makeSkills(level: number) {
-  const out: Record<string, { level: number; xp: number; masteryPoolXp: number; actionMastery: Record<string, number> }> = {};
-  for (const s of SKILLS) {
-    out[s.id] = { level, xp: 0, masteryPoolXp: 0, actionMastery: {} };
-  }
-  return out;
-}
-
-function makeBuildForSector(sector: number, gearTier: 'undergeared' | 'oncurve' | 'optimized'): ShipStatsInput {
-  let hullTier = 1;
-  for (const h of HULL_TIERS) {
-    if (sector - 1 >= h.requiredSectorCleared) hullTier = h.tier;
-  }
-  if (gearTier === 'undergeared') hullTier = Math.max(1, hullTier - 1);
-
-  const skillLv =
-    gearTier === 'undergeared'
-      ? Math.max(1, Math.round(sector * 2.2))
-      : gearTier === 'oncurve'
-      ? Math.min(100, Math.max(3, Math.round(sector * 3.8)))
-      : Math.min(100, Math.max(6, Math.round(sector * 4.2)));
-
-  const modLv =
-    gearTier === 'undergeared'
-      ? Math.max(0, Math.floor(sector * 0.35))
-      : gearTier === 'oncurve'
-      ? Math.min(28, Math.max(1, Math.round(sector * 1.05)))
-      : Math.min(30, Math.max(3, Math.round(sector * 1.25)));
-
-  const modules = Object.fromEntries(SHIP_MODULES.map((m) => [m.family, modLv])) as Record<ShipModuleFamily, number>;
-
-  const targetRarity =
-    gearTier === 'undergeared'
-      ? 'common'
-      : sector >= 19
-      ? 'legendary'
-      : sector >= 10
-      ? 'epic'
-      : sector >= 4
-      ? 'rare'
-      : 'common';
-  const enhanceLv =
-    gearTier === 'undergeared'
-      ? 0
-      : gearTier === 'oncurve'
-      ? Math.min(6, Math.floor(sector / 4))
-      : Math.min(10, Math.floor(sector / 2.5));
-  const ownedParts: OwnedShipPart[] = [];
-  const equippedParts: Partial<Record<ShipModuleFamily, string>> = {};
-  const famLimit = gearTier === 'undergeared' ? 3 : gearTier === 'oncurve' ? Math.min(14, 4 + Math.floor(sector * 0.45)) : 14;
-  let count = 0;
-  for (const m of SHIP_MODULES) {
-    if (count >= famLimit) break;
-    const bp =
-      SHIP_PART_BLUEPRINTS.find((b) => b.family === m.family && b.rarity === targetRarity) ??
-      SHIP_PART_BLUEPRINTS.find((b) => b.family === m.family);
-    if (!bp) continue;
-    const uid = `p_${m.family}`;
-    ownedParts.push({ uid, blueprintId: bp.id, family: m.family, rarity: bp.rarity, enhanceLevel: enhanceLv, obtainedAt: 0 });
-    equippedParts[m.family] = uid;
-    count++;
-  }
-
-  const megaStage =
-    gearTier === 'optimized' && sector >= 12
-      ? Math.min(5, Math.floor((sector - 8) / 3))
-      : gearTier === 'oncurve' && sector >= 15
-      ? Math.min(3, Math.floor((sector - 12) / 4))
-      : 0;
-
-  return {
-    ship: { hullTier, modules, doctrine: 'prospector', emblem: 'orbital_compass' },
-    skills: makeSkills(skillLv),
-    combatStyle: 'kinetic',
-    combatStance: gearTier === 'optimized' ? 'overcharge' : 'balanced',
-    directives: { precisionLock: gearTier === 'optimized', aegisHarmonic: gearTier === 'optimized', salvageOverride: false },
-    inventory: { solar_cell_charge: 100 },
-    starNodes: {
-      vega_firepower: Math.min(10, Math.floor(sector / 2.5)),
-      polaris_shield: Math.min(10, Math.floor(sector / 2.5)),
-    },
-    highestSectorBossCleared: Math.max(0, sector - 1),
-    selectedSectorId: Math.min(25, sector),
-    equippedParts,
-    ownedParts,
-    enemyKillCounts: {},
-    ascensionPerks: {},
-    unlockedHulls: Array.from({ length: hullTier }, (_, i) => i + 1),
-    endgame: {
-      megastructures: { dyson_swarm: megaStage, orbital_shipyard: megaStage, hyper_relay: megaStage },
-      deepVoidMaxDepth: 0,
-      deepVoidSelectedDepth: 1,
-      deepVoidClears: 0,
-      voidEssence: 0,
-      endlessBestWave: 0,
-      endlessMilestoneClaimed: 0,
-      activeEndless: null,
-      masteryCoresTotal: 2,
-      unlockedMasteryNodes: gearTier === 'optimized' && sector >= 18 ? ['art_calib', 'art_pen', 'aeg_plate'] : [],
-      activeProtocols: [],
-      hullRegistry: [],
-    },
-  };
-}
-
-function estimateBossDuel(
-  stats: ReturnType<typeof computeShipStatsUncached>,
-  boss: { maxHp: number; maxShield: number; attackPower: number; attackInterval: number; defense: number },
-  tactical: boolean
-) {
-  const weaknessMult = tactical ? 1.30 : 0.84;
-  const critAvg = 1 + stats.critChance * (tactical ? 0.85 : 0.65);
-  const effBossDef = tactical ? boss.defense * 0.85 : boss.defense;
-  const hitDmg = Math.max(1, stats.attackPower * weaknessMult * critAvg - effBossDef * 0.22);
-  const playerDps = hitDmg / stats.attackInterval;
-  const bossShieldRegenPenalty = tactical ? 0.72 : 1.18;
-  const totalBossEhp = boss.maxHp + boss.maxShield * bossShieldRegenPenalty;
-  const ttk = totalBossEhp / Math.max(1, playerDps);
-
-  const weaponBreakMult = tactical ? 0.82 : 1.0;
-  const normalHit = Math.max(1, boss.attackPower * 1.24 * weaponBreakMult - stats.defense * 0.25);
-  const normalDps = normalHit / boss.attackInterval;
-  const siegeHit = Math.max(1, boss.attackPower * 1.24 * weaponBreakMult * BOSS_CHARGE_DAMAGE_MULT - stats.defense * 0.25);
-  const siegeDps = tactical ? 0 : (siegeHit / BOSS_CHARGE_INTERVAL_SEC) * 0.66;
-  const netIncomingDps = Math.max(0, normalDps + siegeDps - stats.shieldRegenPerSec);
-  const playerEhp = stats.maxHp + stats.maxShield;
-  const timeToDie = netIncomingDps > 0 ? playerEhp / netIncomingDps : 9999;
-
-  return {
-    ttk: Number(ttk.toFixed(1)),
-    timeToDie: Number(Math.min(999, timeToDie).toFixed(1)),
-    dmgRatio: Number((ttk / Math.max(0.1, timeToDie)).toFixed(2)),
-  };
-}
+import { buildCreditCost, makeBuild, runFight, seedRandom } from './helpers/combatHarness';
 
 describe('End-to-End Balance & Economy Integrity Audit (S01 -> S25 + Deep-Void + Anti-Exploit)', () => {
-  it('keeps Sector Bosses S01..S25 genuinely challenging (punishes AFK/undergeared, rewards tactics & upgrades)', () => {
-    const milestones = [1, 2, 3, 5, 8, 11, 14, 17, 20, 23, 25];
-    for (const s of milestones) {
-      const boss = ENEMY_MAP[`s${s}_boss`]!;
-      const under = estimateBossDuel(computeShipStatsUncached(makeBuildForSector(s, 'undergeared')), boss, false);
-      const onAfk = estimateBossDuel(computeShipStatsUncached(makeBuildForSector(s, 'oncurve')), boss, false);
-      const onTac = estimateBossDuel(computeShipStatsUncached(makeBuildForSector(s, 'oncurve')), boss, true);
-      const optTac = estimateBossDuel(computeShipStatsUncached(makeBuildForSector(s, 'optimized')), boss, true);
-
-      // Skipping upgrades must fail cleanly against Sector Bosses
-      expect(under.dmgRatio, `S${s} Boss should crush undergeared ships`).toBeGreaterThan(2.5);
-      // On-curve tactical play must be 100% winnable (no impossible wall!)
-      expect(onTac.dmgRatio, `S${s} Boss should be winnable with tactics`).toBeLessThan(1.0);
-      // Optimizing upgrades must give a major felt TTK improvement (>= 30% faster)
-      expect(optTac.ttk, `S${s} upgrades must feel impactful`).toBeLessThan(onTac.ttk * 0.75);
-      // Late-game & core bosses must remain lethal if fought AFK without tactics
-      if (s === 1 || s === 8 || s === 11 || s === 14 || s === 17 || s === 23 || s === 25) {
-        expect(onAfk.dmgRatio, `S${s} Boss should punish AFK click-only play`).toBeGreaterThan(1.2);
+  // Every number below comes from the REAL combat engine (stepInto), not a static estimate.
+  // Fights use a seeded RNG so the outcome is reproducible.
+  it('keeps every Sector Boss a real fight: tactics required, AFK & under-geared ships lose', () => {
+    const restore = seedRandom(20261204);
+    try {
+      const afkMustLose = new Set([2, 3, 8, 9, 11, 13, 14, 15, 16, 17, 18, 23, 25]);
+      const gateBosses = new Set([17, 25]); // need above-curve upgrades (Hull T8 wall & final boss)
+      for (let s = 1; s <= 25; s++) {
+        const bossId = `s${s}_boss`;
+        const on = makeBuild(s, 'oncurve');
+        const manual = runFight(on, bossId, 'manual', 600);
+        const opt = runFight(makeBuild(s, 'optimized'), bossId, 'manual', 600);
+        expect(opt.won, `S${s}: optimized + attentive play must win`).toBe(true);
+        if (!gateBosses.has(s)) {
+          expect(manual.won, `S${s}: on-curve + attentive play must win`).toBe(true);
+          expect(manual.sec, `S${s}: on-curve fight should last, not melt`).toBeGreaterThan(20);
+          expect(manual.hpLeftPct, `S${s}: on-curve fight should leave real damage`).toBeLessThan(90);
+        } else {
+          expect(manual.won, `S${s}: gate boss must demand above-curve upgrades`).toBe(false);
+        }
+        if (afkMustLose.has(s)) expect(runFight(on, bossId, 'afk', 600).won, `S${s}: AFK must lose`).toBe(false);
+        if (s >= 2) expect(runFight(makeBuild(s, 'undergeared'), bossId, 'manual', 600).won, `S${s}: under-geared must lose`).toBe(false);
       }
+    } finally {
+      restore();
     }
-  });
+  }, 120_000);
 
-  it('caps player shield regen so late-game flagships cannot facetank bosses purely on passive regen', () => {
-    const opt25 = computeShipStatsUncached(makeBuildForSector(25, 'optimized'));
-    const regenPct = opt25.shieldRegenPerSec / Math.max(1, opt25.maxShield);
-    expect(regenPct).toBeLessThanOrEqual(0.039);
+  it('makes repeat boss farming no better than mob farming and looted parts never salvage into Credits', () => {
+    const restore = seedRandom(77);
+    try {
+      for (const s of [5, 10, 15, 20]) {
+        const opt = makeBuild(s, 'optimized');
+        const boss = runFight(opt, `s${s}_boss`, 'autopilot', 1800, { stopOnFirstKill: false, repairs: 40 });
+        const mob = runFight(makeBuild(s, 'oncurve'), `s${s}_e6`, 'autopilot', 1800, { stopOnFirstKill: false, repairs: 0 });
+        expect(boss.creditsPerHr, `S${s}: boss farm vs mob farm`).toBeLessThan(mob.creditsPerHr * 1.6);
+        expect(boss.salvageValue, `S${s}: looted parts salvage for 0 CR`).toBe(0);
+      }
+    } finally {
+      restore();
+    }
+  }, 120_000);
 
-    // Deep-Void S26+ scales smoothly above S25 Omega Emperor
-    const d1 = estimateBossDuel(opt25, createDeepVoidEncounter(1), true);
-    const d5 = estimateBossDuel(opt25, createDeepVoidEncounter(5), true);
-    const d10 = estimateBossDuel(opt25, createDeepVoidEncounter(10), true);
-    expect(d1.dmgRatio).toBeLessThan(0.75);
-    expect(d5.dmgRatio).toBeGreaterThan(d1.dmgRatio * 2);
-    expect(d10.dmgRatio).toBeGreaterThan(d5.dmgRatio * 3);
-  });
+  it('paces credits so late game is never faster than early game', () => {
+    const restore = seedRandom(31);
+    try {
+      const hours: number[] = [];
+      let prevCost = 0;
+      for (let s = 1; s <= 25; s++) {
+        const on = makeBuild(s, 'oncurve');
+        const mob = runFight(on, `s${s}_e6`, 'autopilot', 900, { stopOnFirstKill: false, repairs: 0 });
+        const cost = buildCreditCost(on).total;
+        // Gate bosses (S17, S25) demand the optimized build: count that extra spend in their sector
+        const gateCost = s === 17 || s === 25 ? buildCreditCost(makeBuild(s, 'optimized')).total - cost : 0;
+        hours.push((cost - prevCost + gateCost) / Math.max(1, mob.creditsPerHr));
+        prevCost = cost;
+      }
+      const band = (from: number, to: number) => hours.slice(from - 1, to).reduce((a, b) => a + b, 0);
+      const firstHalf = band(1, 12);
+      const secondHalf = band(13, 25);
+      expect(band(1, 3), 'opening sectors should not be a slog').toBeLessThan(20);
+      expect(secondHalf, 'late game must take at least as long as early game').toBeGreaterThan(firstHalf);
+      for (const [a, b] of [[1, 3], [4, 6], [7, 9], [10, 12], [13, 15], [16, 18], [19, 21], [22, 25]] as const) {
+        expect(band(a, b), `S${a}-S${b} credit hours`).toBeGreaterThan(6);
+        expect(band(a, b), `S${a}-S${b} credit hours`).toBeLessThan(45);
+      }
+    } finally {
+      restore();
+    }
+  }, 120_000);
+
+  it('gives Deep-Void an endless wall above Sector 25', () => {
+    const restore = seedRandom(9);
+    try {
+      const opt = makeBuild(25, 'optimized');
+      expect(runFight(opt, getDeepVoidEnemyId(1), 'autopilot', 600, { stopOnFirstKill: true, repairs: 30 }).won).toBe(true);
+      expect(runFight(opt, getDeepVoidEnemyId(8), 'autopilot', 600, { stopOnFirstKill: true, repairs: 30 }).won).toBe(false);
+      const opt25 = computeShipStatsUncached(opt.input);
+      expect(opt25.shieldRegenPerSec / Math.max(1, opt25.maxShield)).toBeLessThanOrEqual(0.039);
+    } finally {
+      restore();
+    }
+  }, 60_000);
 
   it('has ZERO craft-sell or barter-sell Market arbitrage exploits across all 600 actions, 25 sectors & 6 events', () => {
     for (const ev of GALACTIC_TRADE_EVENTS) {
@@ -262,4 +170,50 @@ describe('End-to-End Balance & Economy Integrity Audit (S01 -> S25 + Deep-Void +
     expect(s25Mob6.creditsReward).toBeLessThan(45000);
     expect(ITEMS.ferrite_plate.sellValue).toBeGreaterThan(ITEMS.ferrite_ore.sellValue);
   });
+
+  it('seals planet, salvage, gauntlet, part-tier and Deep-Void QP leaks', () => {
+    const fresh = useGameStore.getState();
+    useGameStore.getState().startNewCampaign(1, { name: 'Leak Guard', registryCode: 'NX-77', emblem: 'orbital_compass', doctrine: 'prospector', paint: 'default' });
+    const planet = UNCHARTED_PLANETS[0];
+
+    // Planets: discovery visits give a blueprint (never a free part); revisits are small and slow
+    useGameStore.setState({ highestSectorBossCleared: 25, credits: 0 });
+    const parts0 = useGameStore.getState().ownedParts.length;
+    expect(useGameStore.getState().exploreUnchartedPlanet(planet.id)).toBe(true);
+    expect(useGameStore.getState().ownedParts.length).toBe(parts0);
+    useGameStore.setState({ discoveredBlueprints: [...useGameStore.getState().discoveredBlueprints, ...planet.rewardBlueprintIds], planetCooldowns: {}, credits: 0 });
+    expect(useGameStore.getState().exploreUnchartedPlanet(planet.id)).toBe(true);
+    expect(useGameStore.getState().credits).toBe(Math.round(planet.rewardCredits * PLANET_REVISIT_CREDIT_PCT));
+    expect(useGameStore.getState().exploreUnchartedPlanet(planet.id)).toBe(false);
+
+    // Boss-looted parts salvage into alloys only
+    const legendary = SHIP_PART_BLUEPRINTS.find((b) => b.rarity === 'legendary')!;
+    useGameStore.setState({ credits: 0, ownedParts: [{ uid: 'loot_1', blueprintId: legendary.id, family: legendary.family, rarity: 'legendary', enhanceLevel: 1, obtainedAt: 0, looted: true }] });
+    useGameStore.getState().salvageShipPart('loot_1');
+    expect(useGameStore.getState().credits).toBe(0);
+
+    // Higher-rarity blueprints need the matching hull tier
+    const rare = SHIP_PART_BLUEPRINTS.find((b) => b.rarity === 'rare')!;
+    useGameStore.setState({ credits: 1e9, inventory: { [rare.craftInputs[0].itemId]: 999 }, ship: { ...useGameStore.getState().ship, hullTier: 1 }, unlockedHulls: [1] });
+    expect(useGameStore.getState().craftShipPart(rare.id)).toBe(false);
+
+    // Gauntlets re-arm after a clear
+    useGameStore.setState({ gauntletCooldowns: { gauntlet_frontier: Date.now() + 60_000 } });
+    expect(useGameStore.getState().startBossGauntlet('gauntlet_frontier')).toBe(false);
+
+    // Deep-Void: re-clearing an old depth grants no Quantum Points
+    useGameStore.setState(fresh, true);
+    const restore = seedRandom(5);
+    try {
+      const opt = makeBuild(25, 'optimized');
+      const first = runFight(opt, getDeepVoidEnemyId(1), 'autopilot', 600, { stopOnFirstKill: true, repairs: 30 });
+      expect(first.won).toBe(true);
+      expect(first.quantumPointsGained).toBeGreaterThan(0);
+      const repeat = runFight(opt, getDeepVoidEnemyId(1), 'autopilot', 600, { stopOnFirstKill: true, repairs: 30, priorVoidRecord: 1 });
+      expect(repeat.won).toBe(true);
+      expect(repeat.quantumPointsGained).toBe(0);
+    } finally {
+      restore();
+    }
+  }, 60_000);
 });

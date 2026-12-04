@@ -4,9 +4,11 @@ import { createDraft } from '../store/sim/draft';
 import { stepInto } from '../store/sim/simulateStep';
 import { ENEMY_MAP, getEffectiveWeakness } from '../data/combat';
 import {
+  AUTOPILOT_RULE_LEVEL,
   BOSS_GAUNTLETS,
   computeArmadaBonuses,
   computeReactorGridBonuses,
+  isAutopilotRuleUnlocked,
   previewSubComponentCraft,
   simulateFiringRange,
 } from '../data/phase4Systems';
@@ -69,7 +71,12 @@ describe('Phase 4: Serious Tactical Combat, Armada, Forging, Reactor Grid & Auto
     const boss = ENEMY_MAP.s1_boss;
     useGameStore.setState({
       enemyKillCounts: { s1_e1: 1, s1_e2: 1, s1_e3: 1, s1_e4: 1, s1_e5: 1, s1_e6: 1 },
-      skills: { ...initial.skills, kinetic_ballistics: { ...initial.skills.kinetic_ballistics, level: 6, xp: 600 } },
+      skills: {
+        ...initial.skills,
+        kinetic_ballistics: { ...initial.skills.kinetic_ballistics, level: 6, xp: 600 },
+        // Auto-Match Weakness is earned through Tactical Command training
+        tactical_command: { ...initial.skills.tactical_command, level: AUTOPILOT_RULE_LEVEL.autoMatchWeakness },
+      },
       combatStyle: 'kinetic',
       autopilot: { autoMatchWeakness: true, autoTargetSubsystem: true, autoParryAssist: false, autoAdvanceQueue: true },
     });
@@ -98,6 +105,15 @@ describe('Phase 4: Serious Tactical Combat, Armada, Forging, Reactor Grid & Auto
     expect(d.combatStyle).toBe(getEffectiveWeakness(boss, 1));
     expect(d.activeCombat?.parryChain).toBe(1);
     expect((d.activeCombat?.parryBuffUntil ?? 0)).toBeGreaterThan(Date.now());
+  });
+
+  it('keeps autopilot rules locked until Tactical Command reaches their level', () => {
+    expect(isAutopilotRuleUnlocked('autoMatchWeakness', initial.skills)).toBe(false);
+    expect(isAutopilotRuleUnlocked('autoParryAssist', initial.skills)).toBe(false);
+    expect(isAutopilotRuleUnlocked('autoAdvanceQueue', initial.skills)).toBe(true);
+    useGameStore.setState({ autopilot: { ...initial.autopilot, autoParryAssist: false } });
+    useGameStore.getState().toggleAutopilotRule('autoParryAssist');
+    expect(useGameStore.getState().autopilot.autoParryAssist).toBe(false);
   });
 
   it('runs Smart Auto-Chain Queue from Mine -> Refine automatically when quota is reached', () => {

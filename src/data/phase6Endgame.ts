@@ -11,6 +11,7 @@ import {
   StartingDoctrineId,
 } from '../types/game';
 import { HULL_TIERS } from './shipEvolution';
+import { DEEP_VOID_ATK_TUNE, DEEP_VOID_HP_TUNE, sectorCreditScale } from './combat';
 
 // ==================== 1. 3D ORBITAL MEGASTRUCTURES (MULTI-STAGE + INFINITE OVERCLOCK) ====================
 
@@ -252,11 +253,11 @@ export function createDeepVoidEncounter(depth: number): EnemyDef {
   const s25HpScale = Math.pow(1.515, 11) * Math.pow(1.375, 13) * (1 + 22 * 0.045) * 4.6 * 1.45;
   const s25AtkScale = Math.pow(1.465, 11) * Math.pow(1.355, 13) * (1 + 22 * 0.03) * 1.28;
   const s25DefScale = Math.pow(1.40, 11) * Math.pow(1.33, 13);
-  const maxHp = Math.round(200 * s25HpScale * 1.18 * depthScale * hpMult);
-  const maxShield = Math.round(92 * s25HpScale * 1.18 * depthScale * shdMult);
-  const attackPower = Math.round(18 * s25AtkScale * 1.12 * Math.pow(1.13, d - 1) * atkMult);
+  const maxHp = Math.round(200 * s25HpScale * DEEP_VOID_HP_TUNE * 1.18 * depthScale * hpMult);
+  const maxShield = Math.round(92 * s25HpScale * DEEP_VOID_HP_TUNE * 1.18 * depthScale * shdMult);
+  const attackPower = Math.round(18 * s25AtkScale * DEEP_VOID_ATK_TUNE * 1.12 * Math.pow(1.13, d - 1) * atkMult);
   const defense = Math.round(12 * s25DefScale * 3.0 * 1.12 * Math.pow(1.11, d - 1) * defMult);
-  const creditsReward = Math.round(420000 * Math.pow(1.14, d - 1) * lootMult);
+  const creditsReward = Math.round(420000 * sectorCreditScale(24) * Math.pow(1.14, d - 1) * lootMult);
   const xpReward = Math.round(260000 * Math.pow(1.15, d - 1));
 
   return {

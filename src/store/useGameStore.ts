@@ -70,8 +70,8 @@ import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
 import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
-import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
-import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
+import { LOOTED_PART_ALLOY_REFUND, MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
+import { ASCENSION_PERKS, EXPEDITIONS, getPlanetVisitReward, UNCHARTED_PLANETS } from '../data/endgameSystems';
 import { DOCTRINE_MAP } from '../data/campaignSetup';
 import {
   ACE_RIVAL_COMMANDERS,
@@ -104,6 +104,7 @@ import {
   isReactorGridCellUnlocked,
   previewSubComponentCraft,
   REACTOR_GRID_MODULE_MAP,
+  isAutopilotRuleUnlocked,
 } from '../data/phase4Systems';
 import { sfxEngine } from '../audio/sfxEngine';
 import {
@@ -354,6 +355,8 @@ export interface GameState {
   reactorGrid: ReactorGridState;
   bossGauntlet: BossGauntletState | null;
   clearedGauntletIds: string[];
+  /** Epoch ms until each gauntlet can be launched again. */
+  gauntletCooldowns: Record<string, number>;
   autoChainQueue: AutoChainStep[];
   autopilot: AutopilotRules;
   showTelemetryModal: boolean;
@@ -746,6 +749,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   reactorGrid: { cells: { 7: 'reactor' } },
   bossGauntlet: null,
   clearedGauntletIds: [],
+  gauntletCooldowns: {},
   autoChainQueue: [],
   autopilot: {
     autoMatchWeakness: false,
@@ -1175,6 +1179,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const bp = PART_BLUEPRINT_MAP[blueprintId];
     if (!bp) return false;
     if (!st.discoveredBlueprints.includes(blueprintId)) return false;
+    if (Math.max(st.ship.hullTier, ...st.unlockedHulls) < bp.reqHullTier) return false;
     if (st.credits < bp.craftCredits) return false;
     for (const c of bp.craftInputs) {
       if ((st.inventory[c.itemId] ?? 0) < c.qty) return false;
@@ -1301,9 +1306,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     const part = st.ownedParts.find((p) => p.uid === partUid);
     if (!part) return;
     const bp = PART_BLUEPRINT_MAP[part.blueprintId];
-    const refundCr = Math.round((bp?.craftCredits ?? 200) * (0.45 + part.enhanceLevel * 0.08));
+    // Boss-looted parts were free: they break down into alloys only, so salvage can never print Credits.
+    const refundCr = part.looted ? 0 : Math.round((bp?.craftCredits ?? 200) * (0.45 + part.enhanceLevel * 0.08));
     const alloyId = bp?.craftInputs[0]?.itemId ?? 'ferrite_plate';
-    const refundQty = Math.max(2, Math.round((bp?.craftInputs[0]?.qty ?? 4) * 0.45));
+    const refundQty = Math.max(2, Math.round((bp?.craftInputs[0]?.qty ?? 4) * (part.looted ? LOOTED_PART_ALLOY_REFUND : 0.45)));
     const nextEq = { ...st.equippedParts };
     if (nextEq[part.family] === partUid) delete nextEq[part.family];
 
@@ -1315,7 +1321,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       equippedParts: nextEq,
       lootPopups: [
         ...st.lootPopups.slice(-4),
-        { id: uid('pop'), text: `SALVAGED: +${refundCr.toLocaleString()} CR & +${refundQty} ${ITEMS[alloyId]?.name ?? alloyId}`, color: '#34d399', createdAt: Date.now() },
+        {
+          id: uid('pop'),
+          text: refundCr > 0
+            ? `SALVAGED: +${refundCr.toLocaleString()} CR & +${refundQty} ${ITEMS[alloyId]?.name ?? alloyId}`
+            : `SALVAGED LOOT: +${refundQty} ${ITEMS[alloyId]?.name ?? alloyId}`,
+          color: '#34d399',
+          createdAt: Date.now(),
+        },
       ],
     });
     get().saveGame();
@@ -1535,28 +1548,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     const cdUntil = st.planetCooldowns[planetId] ?? 0;
     if (nowMs < cdUntil) return false;
 
-    // Discover an undiscovered Blueprint from this Uncharted Planet AND award a real ready-to-equip Ship Part!
-    const undiscovered = planet.rewardBlueprintIds.filter((bid) => !st.discoveredBlueprints.includes(bid));
-    const chosenBpId =
-      undiscovered.length > 0
-        ? undiscovered[0]
-        : planet.rewardBlueprintIds[Math.floor(Math.random() * planet.rewardBlueprintIds.length)];
-    const chosenBp = PART_BLUEPRINT_MAP[chosenBpId];
-
-    const nextDiscovered = st.discoveredBlueprints.includes(chosenBpId)
-      ? st.discoveredBlueprints
-      : [...st.discoveredBlueprints, chosenBpId];
-
-    const droppedPart: OwnedShipPart | null = chosenBp
-      ? {
-          uid: uid('part'),
-          blueprintId: chosenBp.id,
-          family: chosenBp.family,
-          rarity: chosenBp.rarity,
-          enhanceLevel: undiscovered.length > 0 ? 1 : 0,
-          obtainedAt: nowMs,
-        }
-      : null;
+    // Discovery visits reveal one new Blueprint (craft it in the Ship Builder); revisits are a slow, small trickle.
+    const visit = getPlanetVisitReward(planet, st.discoveredBlueprints);
+    const chosenBpId = planet.rewardBlueprintIds.find((bid) => !st.discoveredBlueprints.includes(bid));
+    const chosenBp = chosenBpId ? PART_BLUEPRINT_MAP[chosenBpId] : undefined;
+    const nextDiscovered = chosenBpId ? [...st.discoveredBlueprints, chosenBpId] : st.discoveredBlueprints;
 
     const nextInv = { ...st.inventory };
     for (const bi of planet.bonusItems) {
@@ -1565,17 +1561,17 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     sfxEngine.playRareDrop();
     set({
-      credits: st.credits + planet.rewardCredits,
+      credits: st.credits + visit.credits,
       inventory: nextInv,
       discoveredBlueprints: nextDiscovered,
-      ownedParts: droppedPart ? [droppedPart, ...st.ownedParts] : st.ownedParts,
+      stats: { ...st.stats, totalCreditsEarned: st.stats.totalCreditsEarned + visit.credits },
       exploredPlanets: st.exploredPlanets.includes(planetId) ? st.exploredPlanets : [...st.exploredPlanets, planetId],
-      planetCooldowns: { ...st.planetCooldowns, [planetId]: nowMs + 10 * 60 * 1000 }, // 10 min cooldown
+      planetCooldowns: { ...st.planetCooldowns, [planetId]: nowMs + visit.cooldownMs },
       rareDropBanner: chosenBp
         ? {
             id: uid('rare'),
-            title: `${chosenBp.name} (Blueprint + 3D Part!)`,
-            subtitle: `Discovered on ${planet.name.replace('??? ', '')}`,
+            title: `${chosenBp.name} Blueprint Discovered!`,
+            subtitle: `Found on ${planet.name.replace('??? ', '')} — craft it in the 3D Ship Builder`,
             rarity: chosenBp.rarity === 'omega' ? 'legendary' : (chosenBp.rarity as 'rare' | 'epic' | 'legendary'),
             color: RARITY_META[chosenBp.rarity].color,
             qty: 1,
@@ -1586,7 +1582,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         ...st.lootPopups.slice(-4),
         {
           id: uid('pop'),
-          text: `UNCHARTED WORLD CLEARED: +${planet.rewardCredits.toLocaleString()} CR & ${chosenBp?.name ?? 'Blueprint'}!`,
+          text: chosenBp
+            ? `UNCHARTED WORLD CHARTED: +${visit.credits.toLocaleString()} CR & ${chosenBp.name} Blueprint!`
+            : `RESURVEY COMPLETE: +${visit.credits.toLocaleString()} CR & supplies`,
           color: planet.color,
           createdAt: nowMs,
         },
@@ -2755,6 +2753,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const st = get();
     const g = BOSS_GAUNTLET_MAP[gauntletId];
     if (!g || st.highestSectorBossCleared < g.minSectorCleared) return false;
+    if ((st.gauntletCooldowns[g.id] ?? 0) > Date.now()) return false;
     const firstBoss = ENEMY_MAP[g.bossIds[0]];
     if (!firstBoss) return false;
 
@@ -2994,6 +2993,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   toggleAutopilotRule: (key) => {
+    const st = get();
+    if (!st.autopilot[key] && !isAutopilotRuleUnlocked(key, st.skills)) return;
     sfxEngine.playClick();
     set((s) => ({ autopilot: { ...s.autopilot, [key]: !s.autopilot[key] } }));
     get().saveGame();
@@ -3873,6 +3874,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       reactorGrid: { cells: { 7: 'reactor' } },
       bossGauntlet: null,
       clearedGauntletIds: [],
+      gauntletCooldowns: {},
       autoChainQueue: [],
       autopilot: {
         autoMatchWeakness: false,
@@ -3969,6 +3971,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       armada: st.armada,
       reactorGrid: st.reactorGrid,
       clearedGauntletIds: st.clearedGauntletIds,
+      gauntletCooldowns: st.gauntletCooldowns,
       autoChainQueue: st.autoChainQueue,
       autopilot: st.autopilot,
       stronghold: st.stronghold,
@@ -4142,6 +4145,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         reactorGrid: data.reactorGrid?.cells ? { cells: data.reactorGrid.cells } : { cells: { 7: 'reactor' } },
         bossGauntlet: null,
         clearedGauntletIds: Array.isArray(data.clearedGauntletIds) ? data.clearedGauntletIds : [],
+        gauntletCooldowns: data.gauntletCooldowns && typeof data.gauntletCooldowns === 'object' ? data.gauntletCooldowns : {},
         autoChainQueue: Array.isArray(data.autoChainQueue) ? data.autoChainQueue : [],
         autopilot: {
           autoMatchWeakness: false,

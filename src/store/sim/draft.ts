@@ -38,6 +38,7 @@ export const DRAFT_KEYS = [
   'autoChainQueue',
   'bossGauntlet',
   'clearedGauntletIds',
+  'gauntletCooldowns',
   'stronghold',
   'endgame',
   'quantumPoints',

@@ -3,6 +3,32 @@ import { ACE_RIVAL_COMMANDERS } from './storyPhase2';
 
 const STYLES: CombatStyle[] = ['kinetic', 'energy', 'ordnance', 'drone'];
 
+/**
+ * Boss difficulty tuning (measured with the real engine in gameAudit.test.ts):
+ * an on-curve ship that parries & matches weaknesses wins in ~45-90s, an AFK or under-geared ship does not.
+ * Sector 01 stays a gentler tutorial boss.
+ */
+/**
+ * Credit pacing curve: early sectors pay more, late sectors relatively less, so each sector's upgrades
+ * take a similar number of hours instead of the early game being the slowest part of the campaign.
+ */
+export const CREDIT_PACING_START = 2.5;
+export const CREDIT_PACING_DECAY = 0.9265;
+export function sectorCreditScale(sectorIndex: number): number {
+  return CREDIT_PACING_START * Math.pow(CREDIT_PACING_DECAY, Math.max(0, sectorIndex));
+}
+
+export const BOSS_HP_TUNE = 2.8;
+export const BOSS_ATK_TUNE = 1.25;
+export const BOSS_S1_HP_TUNE = 1.4;
+export const BOSS_S1_ATK_TUNE = 1.0;
+/** Unparried Siege Strikes hit for at least this share of the flagship's Max Hull + Shield. */
+export const BOSS_SIEGE_EHP_PCT = 0.32;
+export const BOSS_S1_SIEGE_EHP_PCT = 0.16;
+/** Deep-Void rifts already scale 1.18x/depth on top of the S25 anchor, so they take a lighter share of the boss tune. */
+export const DEEP_VOID_HP_TUNE = 1.6;
+export const DEEP_VOID_ATK_TUNE = 1.0;
+
 interface SectorSeed {
   id: number;
   name: string;
@@ -397,7 +423,7 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       attackInterval: Number(Math.max(1.30, 2.65 - idx * 0.14).toFixed(2)),
       defense: Math.round(6 * defScale * stepScale),
       xpReward: Math.round(24 * Math.pow(1.40, sIdx) * Math.pow(1.18, idx)),
-      creditsReward: Math.max(1, Math.round(1.35 * Math.pow(1.425, sIdx) * Math.pow(1.11, idx))),
+      creditsReward: Math.max(1, Math.round(1.35 * Math.pow(1.425, sIdx) * Math.pow(1.11, idx) * sectorCreditScale(sIdx))),
       asset: REGULAR_ASSETS[idx],
       weakness: stylePool[(seed.id + idx) % stylePool.length],
       drops: [
@@ -427,6 +453,8 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
   // Multi-Phase Sector Boss (Enemy #7) — S25 Omega Emperor carries Final Boss Prestige Scaling
   const omegaHpMult = seed.id === 25 ? 1.45 : 1.0;
   const omegaAtkMult = seed.id === 25 ? 1.28 : 1.0;
+  const hpTune = seed.id === 1 ? BOSS_S1_HP_TUNE : BOSS_HP_TUNE;
+  const atkTune = seed.id === 1 ? BOSS_S1_ATK_TUNE : BOSS_ATK_TUNE;
   const bossScale = Math.pow(1.515, earlyExp) * Math.pow(1.375, lateExp) * midRampHp * 4.6 * omegaHpMult;
   const bossAtkScale = Math.pow(1.465, earlyExp) * Math.pow(1.355, lateExp) * midRampAtk * omegaAtkMult;
   const bossLvl = Math.min(100, seed.id * 4);
@@ -438,13 +466,13 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
     name: seed.bossName,
     title: seed.bossTitle,
     level: bossLvl,
-    maxHp: Math.round(200 * bossScale),
-    maxShield: Math.round(92 * bossScale),
-    attackPower: Math.round(18 * bossAtkScale),
+    maxHp: Math.round(200 * bossScale * hpTune),
+    maxShield: Math.round(92 * bossScale * hpTune),
+    attackPower: Math.round(18 * bossAtkScale * atkTune),
     attackInterval: Number(Math.max(1.18, 2.20 - seed.id * 0.04).toFixed(2)),
     defense: Math.round(12 * defScale * 3.0),
     xpReward: Math.round(160 * Math.pow(1.42, sIdx)),
-    creditsReward: Math.round(28 * Math.pow(1.455, sIdx)),
+    creditsReward: Math.round(28 * Math.pow(1.455, sIdx) * sectorCreditScale(sIdx)),
     asset: seed.bossAsset,
     phases: seed.bossPhases,
     weakness: stylePool[seed.id % stylePool.length],
@@ -547,3 +575,8 @@ export const BOSS_CHARGE_INTERVAL_SEC = 8.5;
 export const BOSS_CHARGE_BASE_WINDUP_SEC = 2.6;
 export const BOSS_CHARGE_DAMAGE_MULT = 2.95;
 export const BOSS_PARRY_STUN_MS = 2200;
+
+/** Repeat boss farming: rewards after the first kill are scaled down and the boss needs time to re-arm. */
+export const BOSS_REARM_SEC = 30;
+export const BOSS_REPEAT_REWARD_MULT = 0.3;
+export const BOSS_REPEAT_PART_CHANCE = 0.04;

@@ -1,5 +1,18 @@
 import { AscensionPerkDef, ExpeditionDef, UnchartedPlanetDef } from '../types/game';
 
+/** While blueprints remain undiscovered, a planet can be re-entered every 10 minutes. */
+export const PLANET_DISCOVERY_COOLDOWN_MS = 10 * 60 * 1000;
+/** Once every blueprint is found, revisits are a slow trickle so planets never become a credit farm. */
+export const PLANET_REVISIT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+export const PLANET_REVISIT_CREDIT_PCT = 0.1;
+
+export function getPlanetVisitReward(planet: UnchartedPlanetDef, discoveredBlueprints: string[]): { credits: number; cooldownMs: number; isDiscovery: boolean } {
+  const isDiscovery = planet.rewardBlueprintIds.some((id) => !discoveredBlueprints.includes(id));
+  return isDiscovery
+    ? { credits: planet.rewardCredits, cooldownMs: PLANET_DISCOVERY_COOLDOWN_MS, isDiscovery }
+    : { credits: Math.round(planet.rewardCredits * PLANET_REVISIT_CREDIT_PCT), cooldownMs: PLANET_REVISIT_COOLDOWN_MS, isDiscovery };
+}
+
 /**
  * 6 MYSTERIOUS UNCHARTED PLANETS hidden across the 3 Galactic Regions!
  * Players can enter & explore these unknown worlds on the Star-Map to discover

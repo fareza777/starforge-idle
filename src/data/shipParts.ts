@@ -234,6 +234,9 @@ export const SHIP_PART_BLUEPRINTS: ShipPartBlueprint[] = FAMILY_SEEDS.flatMap((s
   }));
 });
 
+/** Share of a blueprint's alloy input returned when salvaging a boss-looted (free) part. */
+export const LOOTED_PART_ALLOY_REFUND = 0.25;
+
 export const PART_BLUEPRINT_MAP: Record<string, ShipPartBlueprint> = Object.fromEntries(
   SHIP_PART_BLUEPRINTS.map((b) => [b.id, b])
 );
