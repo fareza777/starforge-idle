@@ -416,15 +416,16 @@ ITEM_SPECS = [
 
 def bake_all_icons():
     # Skill icons are baked by bake_skill_icons.py (one unique hero object per skill).
-    total = len(NAV_SPECS) + len(ITEM_SPECS)
-    print(f"=== BAKING {total} ULTRA-SHARP 256px CEL-SHADED + INK-OUTLINED 3D ICONS ===")
-    for idx, (nid, arch, col) in enumerate(NAV_SPECS):
-        build_melvor_icon(arch, col, seed=300 + idx)
-        render_to(os.path.join(NAV_DIR, f"{nid}.png"))
-    for idx, (iid, arch, col) in enumerate(ITEM_SPECS):
-        build_melvor_icon(arch, col, seed=500 + idx)
-        render_to(os.path.join(ITEM_DIR, f"{iid}.png"))
-    print(f"=== ALL {total} ULTRA-SHARP 256px 3D ICONS BAKED ===")
+    # Nav / ship-slot icons are baked in Cycles by bake_nav_icons.py; NAV_SPECS is kept only
+    # as reference for the legacy 'starmap' nav icon and is no longer rendered here.
+    # Item icons are modelled one-by-one in Cycles by bake_item_icons.py (ITEM_SPECS is legacy).
+    import bake_item_icons
+    saved_argv = sys.argv
+    sys.argv = [sys.argv[0]]  # no id filter -> bake all 56 items
+    try:
+        bake_item_icons.main()
+    finally:
+        sys.argv = saved_argv
 
 
 if __name__ == "__main__":

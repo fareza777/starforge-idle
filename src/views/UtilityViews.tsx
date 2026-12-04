@@ -1,13 +1,13 @@
 import { LogisticsPanel } from '../components/LogisticsPanel';
 import { CatchUpOverlay, OfflineReportModal } from '../components/OfflineSync';
 import React, { useMemo, useState } from 'react';
-import { Package, ShoppingBag, Trophy, Settings, Volume2, VolumeX, Download, Upload, Save, Trash2, Gift, Award, X, CheckCircle2, Coins, ArrowUpDown, ExternalLink } from 'lucide-react';
+import { Package, ShoppingBag, Trophy, Settings, Volume2, VolumeX, Download, Upload, Save, Trash2, Award, X, CheckCircle2, Coins, ArrowUpDown, ExternalLink } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { ITEMS, SKILLS } from '../data/skills';
 import { ACHIEVEMENTS, DAILY_REWARDS } from '../data/questsAndAchievements';
 import { ITEM_FARM_SKILL_MAP } from '../data/shipParts';
 import { ItemDef, ThemeMode } from '../types/game';
-import { ItemBakedIcon, SkillIcon } from '../components/SkillIcon';
+import { ItemBakedIcon, NavBakedIcon, SkillIcon } from '../components/SkillIcon';
 
 const RARITY_COLORS: Record<ItemDef['rarity'], string> = {
   common: '#94a3b8',
@@ -729,13 +729,14 @@ export const ModalsOverlay: React.FC = () => {
           <div className="baked-panel-gold" style={{ width: 560, padding: 20 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <span className="font-display" style={{ fontSize: 20, fontWeight: 700, color: '#e5b94c', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Gift size={18} /> DAILY COMMAND SUPPLY (7-DAY STREAK)
+                <NavBakedIcon id="daily" size={26} /> DAILY COMMAND SUPPLY (7-DAY STREAK)
               </span>
               <X size={18} style={{ cursor: 'pointer' }} onClick={() => setShowDailyModal(false)} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 14 }}>
               {DAILY_REWARDS.map((r, idx) => {
                 const isCurrent = idx === dailyStreak % DAILY_REWARDS.length;
+                const isClaimed = idx < dailyStreak % DAILY_REWARDS.length;
                 return (
                   <div
                     key={r.day}
@@ -744,11 +745,22 @@ export const ModalsOverlay: React.FC = () => {
                       padding: 8,
                       borderColor: isCurrent ? '#e5b94c' : undefined,
                       boxShadow: isCurrent ? '0 0 12px rgba(229,185,76,0.35)' : undefined,
+                      opacity: isClaimed ? 0.55 : 1,
                     }}
                   >
-                    <div style={{ fontSize: 10, fontWeight: 700, color: '#e5b94c' }}>DAY {r.day}</div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#f8fafc', marginTop: 3 }}>+{r.credits.toLocaleString()} CR</div>
-                    <div style={{ fontSize: 10, color: '#38bdf8' }}>+{r.qty} {ITEMS[r.itemId]?.name.split(' ')[0]}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: '#e5b94c' }}>DAY {r.day}</span>
+                      {isClaimed && <CheckCircle2 size={12} color="#34d399" />}
+                    </div>
+                    <img
+                      src={`assets/baked/icons/daily/day_${r.day}.webp`}
+                      alt={`Day ${r.day} supply crate`}
+                      style={{ display: 'block', width: 64, height: 64, margin: '2px auto', objectFit: 'contain', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.7))' }}
+                    />
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#f8fafc' }}>+{r.credits.toLocaleString()} CR</div>
+                    <div style={{ fontSize: 10, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <ItemBakedIcon itemId={r.itemId} size={14} />+{r.qty} {ITEMS[r.itemId]?.name.split(' ')[0]}
+                    </div>
                   </div>
                 );
               })}

@@ -126,8 +126,8 @@ export const DualSplashScreen: React.FC<DualSplashScreenProps> = ({ onComplete }
         <div
           style={{
             position: 'relative',
-            width: 148,
-            height: 148,
+            width: 176,
+            height: 176,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -135,11 +135,11 @@ export const DualSplashScreen: React.FC<DualSplashScreenProps> = ({ onComplete }
           }}
         >
           <img
-            src="assets/baked/ship/hull_t10.webp"
+            src="assets/brand/flagship_emblem.webp"
             alt="Starwright Sovereign Flagship"
             style={{
-              width: 140,
-              height: 140,
+              width: 168,
+              height: 168,
               objectFit: 'contain',
               position: 'relative',
               zIndex: 1,
