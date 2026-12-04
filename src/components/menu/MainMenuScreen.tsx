@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../../types/game';
 import { useGameStore } from '../../store/useGameStore';
+import { UiScalePicker } from '../UiScalePicker';
 import {
   deleteSlotRaw,
   getMostRecentSaveSlot,
@@ -670,6 +671,8 @@ export const MainMenuScreen: React.FC<MainMenuScreenProps> = ({
                   ))}
                 </div>
               </div>
+
+              <UiScalePicker />
 
               <div className="melvor-well" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 9 }}>
                 <div className="combat-section-label">

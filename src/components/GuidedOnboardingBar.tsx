@@ -21,6 +21,8 @@ import { useGameStore } from '../store/useGameStore';
 import { SKILL_MAP } from '../data/skills';
 import { sfxEngine } from '../audio/sfxEngine';
 import { GuidedOnboardingStepId } from '../types/game';
+import { resolveAcademyCollapsed } from '../data/uiPrefs';
+import { useUiPrefsStore } from '../store/uiPrefsStore';
 
 interface OnboardingStageMeta {
   id: GuidedOnboardingStepId;
@@ -80,6 +82,9 @@ export const GuidedOnboardingBar: React.FC = () => {
     (s) => s.stats.totalEnemiesDefeated + Object.values(s.enemyKillCounts).reduce((a, b) => a + b, 0)
   );
   const [manualOpen, setManualOpen] = useState(false);
+  const academyCollapsedPref = useUiPrefsStore((s) => s.academyCollapsedPref);
+  const setAcademyCollapsedPref = useUiPrefsStore((s) => s.setAcademyCollapsedPref);
+  const collapsed = resolveAcademyCollapsed(academyCollapsedPref, window.innerHeight);
 
   // Auto-sync Academy checklist with real player actions & state so stages 1–8 NEVER get stuck!
   useEffect(() => {
@@ -295,6 +300,64 @@ export const GuidedOnboardingBar: React.FC = () => {
   const pct = Math.round((doneCount / totalCount) * 100);
   const currentStep = stages.find((s) => !s.done) ?? null;
 
+  // Compact one-row strip: progress, current objective and its button only (full brief one click away).
+  if (collapsed) {
+    return (
+      <div className={`guided-bar-shell ${allDone ? 'is-complete' : ''}`}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <span
+            className="font-display guided-bar-title"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, letterSpacing: '0.07em', whiteSpace: 'nowrap' }}
+          >
+            <Compass size={14} />
+            {allDone ? 'ACADEMY GRADUATED' : `ACADEMY ${doneCount}/${totalCount}`}
+          </span>
+          {currentStep && (
+            <span
+              className="guided-directive-text"
+              title={currentStep.instruction}
+              style={{ flex: 1, minWidth: 0, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            >
+              <strong className="guided-accent-label">STAGE {currentStep.num}/8:</strong> {currentStep.title}
+            </span>
+          )}
+          {!currentStep && <span style={{ flex: 1 }} />}
+          {currentStep && (
+            <button
+              data-onboard="guide-jump-btn"
+              onClick={currentStep.onGo}
+              className="baked-btn baked-btn-primary"
+              style={{ padding: '4px 11px', fontSize: 12, flexShrink: 0 }}
+            >
+              {currentStep.ctaLabel} <ChevronRight size={12} />
+            </button>
+          )}
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              setAcademyCollapsedPref(false);
+            }}
+            className="guided-ctrl-btn"
+            title="Show the full Academy briefing"
+            aria-expanded={false}
+          >
+            <ChevronDown size={12} /> Brief
+          </button>
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              dismiss();
+            }}
+            className={`guided-ctrl-btn ${allDone ? 'is-finish' : ''}`}
+            title="Dismiss Starwright Academy Guide"
+          >
+            {allDone ? 'Finish Academy' : <><X size={12} /> Skip</>}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`guided-bar-shell ${allDone ? 'is-complete' : ''}`}>
       {/* Row 1: Title, Progress Bar, 8 Interactive Stage Chips, Controls */}
@@ -336,6 +399,18 @@ export const GuidedOnboardingBar: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+          <button
+            onClick={() => {
+              sfxEngine.playClick();
+              setManualOpen(false);
+              setAcademyCollapsedPref(true);
+            }}
+            className="guided-ctrl-btn"
+            title="Collapse the Academy strip to one line"
+            aria-expanded={true}
+          >
+            <ChevronUp size={12} /> Hide
+          </button>
           <button
             onClick={() => {
               sfxEngine.playClick();

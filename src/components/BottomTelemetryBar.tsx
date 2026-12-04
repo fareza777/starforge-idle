@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
-import { Activity, BarChart3, Clock, GitBranch, TrendingUp } from 'lucide-react';
+import { Activity, BarChart3, ChevronDown, ChevronUp, Clock, GitBranch, TrendingUp } from 'lucide-react';
 import { useGameStore, XP_TABLE, MAX_SKILL_LEVEL } from '../store/useGameStore';
 import { ITEMS, SKILL_MAP } from '../data/skills';
 import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { TelemetryDashboardModal } from './TelemetryDashboardModal';
+import { isDenseHudView } from '../data/uiPrefs';
+import { useUiPrefsStore } from '../store/uiPrefsStore';
 
 function formatEta(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '—';
@@ -28,6 +30,14 @@ export const BottomTelemetryBar: React.FC = () => {
   const activeView = useGameStore((s) => s.activeView);
   const setView = useGameStore((s) => s.setView);
   const selectSkill = useGameStore((s) => s.selectSkill);
+  const selectedSkillId = useGameStore((s) => s.selectedSkillId);
+  const miniHudOpen = useUiPrefsStore((s) => s.miniHudOpen);
+  const setMiniHudOpen = useUiPrefsStore((s) => s.setMiniHudOpen);
+  // On dense screens the live activity HUD is docked here instead of floating over the panels.
+  // Mirrors ActiveCombatMiniHud: combat HUD away from the arena, otherwise the running skill.
+  const combatHudShown = Boolean(combatEnemyId && activeView !== 'combat');
+  const skillHudShown = !combatHudShown && Boolean(activeSkillId) && (activeView !== 'skill' || selectedSkillId !== activeSkillId);
+  const hudDocked = isDenseHudView(activeView, window.innerWidth) && (combatHudShown || skillHudShown);
 
   const { xpPerHr, crPerHr, dps, perHourMult, topNetItems } = useMemo(() => {
     const now = Date.now();
@@ -195,6 +205,31 @@ export const BottomTelemetryBar: React.FC = () => {
             )}
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeLabel}</span>
           </button>
+          {hudDocked && (
+            <button
+              onClick={() => setMiniHudOpen(!miniHudOpen)}
+              title={miniHudOpen ? 'Hide live activity HUD' : 'Show live activity HUD'}
+              aria-label={miniHudOpen ? 'Hide live activity HUD' : 'Show live activity HUD'}
+              aria-expanded={miniHudOpen}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '3px 9px',
+                borderRadius: 99,
+                cursor: 'pointer',
+                background: miniHudOpen ? 'rgba(56, 189, 248, 0.24)' : 'rgba(56, 189, 248, 0.12)',
+                border: '1.5px solid rgba(56, 189, 248, 0.45)',
+                color: '#e2f1ff',
+                fontFamily: 'inherit',
+                fontSize: 12.5,
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              HUD {miniHudOpen ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+            </button>
+          )}
 
           {etaLabel && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#38bdf8', whiteSpace: 'nowrap', flexShrink: 0 }}>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
+import { applyUiScale, useUiPrefsStore } from './store/uiPrefsStore';
 import { SaveSlotId } from './store/saveSlots';
 import { NewCampaignConfig } from './types/game';
 import { GalacticStageCanvas } from './components/GalacticStageCanvas';
@@ -43,6 +44,12 @@ export function App() {
   const [pendingSlotId, setPendingSlotId] = useState<SaveSlotId | undefined>(undefined);
   const activeView = useGameStore((s) => s.activeView);
   const theme = useGameStore((s) => s.theme);
+
+  // Device-level Interface Scale (Steam Deck defaults to 125% via 'auto')
+  const uiScalePref = useUiPrefsStore((s) => s.uiScalePref);
+  useEffect(() => {
+    applyUiScale(uiScalePref);
+  }, [uiScalePref]);
 
   // Always keep body theme class synchronized on mount & theme change
   useEffect(() => {

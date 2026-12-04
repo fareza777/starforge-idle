@@ -3,6 +3,7 @@ import { CatchUpOverlay, OfflineReportModal } from '../components/OfflineSync';
 import React, { useMemo, useState } from 'react';
 import { Package, ShoppingBag, Trophy, Settings, Volume2, VolumeX, Download, Upload, Save, Trash2, Award, X, CheckCircle2, Coins, ArrowUpDown, ExternalLink } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
+import { UiScalePicker } from '../components/UiScalePicker';
 import { ITEMS, SKILLS } from '../data/skills';
 import { ACHIEVEMENTS, DAILY_REWARDS } from '../data/questsAndAchievements';
 import { ITEM_FARM_SKILL_MAP } from '../data/shipParts';
@@ -629,6 +630,8 @@ export const SettingsView: React.FC = () => {
               ))}
             </div>
           </div>
+
+          <UiScalePicker />
 
           <div className="melvor-well" style={{ padding: 12, borderRadius: 8 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)' }}>
