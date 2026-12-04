@@ -439,18 +439,18 @@ export const StarMapView: React.FC = () => {
         ctx.restore();
       }
 
-      // 5. Live Pulsing Random Sector Anomalies in this Region
+      // 5. Live Pulsing Random Sector Anomalies in this Region (tucked tightly above planet to avoid neighbor label collision)
       for (const anom of st.sectorAnomalies) {
         if (anom.sectorId < reg.minId || anom.sectorId > reg.maxId) continue;
         const sPos = getRegionSectorPos(anom.sectorId, reg, w, h, t);
-        const ax = sPos.x + Math.cos(t * 1.4) * 38;
-        const ay = sPos.y - 28 + Math.sin(t * 2.0) * 8;
+        const ax = sPos.x + Math.cos(t * 1.4) * 14;
+        const ay = sPos.y - planetBaseSize * 0.54 + Math.sin(t * 2.0) * 4;
 
-        const pingR = ((t * 48) % 44) + 10;
+        const pingR = ((t * 36) % 28) + 8;
         ctx.save();
         ctx.strokeStyle = anom.color;
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = Math.max(0, 1 - pingR / 54);
+        ctx.lineWidth = 1.8;
+        ctx.globalAlpha = Math.max(0, 1 - pingR / 36);
         ctx.beginPath();
         ctx.arc(ax, ay, pingR, 0, Math.PI * 2);
         ctx.stroke();
@@ -462,27 +462,28 @@ export const StarMapView: React.FC = () => {
         ctx.rotate(Math.sin(t * 3.0) * 0.16);
         if (aImg) {
           ctx.shadowColor = anom.color;
-          ctx.shadowBlur = 16;
-          ctx.drawImage(aImg, -20, -20, 40, 40);
+          ctx.shadowBlur = 14;
+          ctx.drawImage(aImg, -16, -16, 32, 32);
         }
         ctx.restore();
 
         const remSec = Math.max(0, Math.ceil((anom.expiresAt - Date.now()) / 1000));
         ctx.save();
-        ctx.font = '800 11.5px "Exo 2", sans-serif';
+        ctx.font = '800 11px "Exo 2", sans-serif';
         const tag = `ANOMALY ${remSec}s`;
         const bw = ctx.measureText(tag).width + 12;
+        const tagY = Math.max(14, ay - 28);
         ctx.fillStyle = 'rgba(10, 16, 28, 0.94)';
         ctx.strokeStyle = anom.color;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.roundRect(ax - bw / 2, ay - 33, bw, 18, 4);
+        ctx.roundRect(ax - bw / 2, tagY - 9, bw, 18, 4);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = anom.color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tag, ax, ay - 24);
+        ctx.fillText(tag, ax, tagY);
         ctx.restore();
       }
 
@@ -522,6 +523,8 @@ export const StarMapView: React.FC = () => {
         }
 
         const pTag = st.exploredPlanets.includes(up.id) ? `✦ ${up.name.replace('??? ', '').split(' ')[0]}` : '??? UNCHARTED';
+        const placeAbove = up.y < 0.4;
+        const pTagY = placeAbove ? Math.max(14, py - 38) : py + 37;
         ctx.save();
         ctx.font = '800 11px "Exo 2", sans-serif';
         const bw = ctx.measureText(pTag).width + 12;
@@ -529,13 +532,13 @@ export const StarMapView: React.FC = () => {
         ctx.strokeStyle = isSelPlanet ? '#f6c445' : up.color;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.roundRect(px - bw / 2, py + 26, bw, 18, 4);
+        ctx.roundRect(px - bw / 2, pTagY - 9, bw, 18, 4);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = isSelPlanet ? '#fde047' : up.color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(pTag, px, py + 35);
+        ctx.fillText(pTag, px, pTagY);
         ctx.restore();
       }
 

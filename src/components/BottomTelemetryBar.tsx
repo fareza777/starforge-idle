@@ -57,7 +57,7 @@ export const BottomTelemetryBar: React.FC = () => {
     };
   }, [telemetry]);
 
-  let activeLabel = 'Idle • Select a Skill or Combat Target';
+  let activeLabel = 'Idle • Pick a Discipline or Combat';
   let etaLabel = '';
   let depletionLabel = '';
 
@@ -183,7 +183,7 @@ export const BottomTelemetryBar: React.FC = () => {
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-              maxWidth: 260,
+              maxWidth: 320,
             }}
           >
             {combatEnemyId ? (

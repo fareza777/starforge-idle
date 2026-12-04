@@ -199,13 +199,13 @@ export const QuestsView: React.FC = () => {
                 setHubMode(t.id);
               }}
               style={{
-                flex: '1 1 128px',
-                minWidth: 0,
+                flex: '1 1 168px',
+                minWidth: 'fit-content',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 5,
-                padding: '6px 8px',
+                gap: 8,
+                padding: '6px 10px',
                 borderRadius: 6,
                 cursor: 'pointer',
                 background: active
@@ -215,7 +215,7 @@ export const QuestsView: React.FC = () => {
                 color: active ? '#ffffff' : '#cbd5e1',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>
                 <Icon size={14} color={active ? t.accent : '#94a3b8'} /> {t.label}
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>

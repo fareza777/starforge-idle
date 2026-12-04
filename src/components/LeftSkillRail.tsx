@@ -86,7 +86,7 @@ export const LeftSkillRail: React.FC = () => {
       data-tour="skill-deck-rail"
       className="ship-deck-rail"
       style={{
-        width: 244,
+        width: 256,
         height: '100%',
         background: 'linear-gradient(180deg, rgba(8, 15, 29, 0.92) 0%, rgba(5, 10, 20, 0.96) 100%)',
         backdropFilter: 'blur(16px)',
@@ -118,8 +118,8 @@ export const LeftSkillRail: React.FC = () => {
             <div className="font-display" style={{ fontSize: 12.5, fontWeight: 800, color: '#7dd3fc', letterSpacing: '0.08em' }}>
               DEPARTMENTS
             </div>
-            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700 }}>
-              {totalUnlockedCount} / {SKILLS.length} Specializations Online
+            <div style={{ fontSize: 11.5, color: '#94a3b8', fontWeight: 700, whiteSpace: 'nowrap' }}>
+              {totalUnlockedCount} / {SKILLS.length} Online
             </div>
           </div>
           <button
@@ -235,7 +235,7 @@ export const LeftSkillRail: React.FC = () => {
                   {hasRunning && (
                     <span
                       className="live-skill-dot"
-                      style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7 }}
+                      style={{ position: 'absolute', top: 1, right: 1, width: 6, height: 6 }}
                     />
                   )}
                 </div>
@@ -245,12 +245,12 @@ export const LeftSkillRail: React.FC = () => {
                     className="font-display"
                     style={{
                       fontSize: 12.5,
+                      lineHeight: 1.2,
                       fontWeight: 800,
                       color: isExpanded ? '#ffffff' : '#dbe7f8',
-                      letterSpacing: '0.02em',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      letterSpacing: '0.015em',
+                      whiteSpace: 'normal',
+                      wordBreak: 'normal',
                     }}
                   >
                     {dept.name}
@@ -349,9 +349,8 @@ export const LeftSkillRail: React.FC = () => {
                             lineHeight: 1.2,
                             fontWeight: isSelected || isRunning ? 700 : 500,
                             color: isRunning ? '#6ee7b7' : isSelected ? '#ffffff' : '#d8e4f5',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
+                            whiteSpace: 'normal',
+                            wordBreak: 'break-word',
                           }}
                         >
                           {sk.name}
@@ -433,7 +432,7 @@ export const LeftSkillRail: React.FC = () => {
           className="baked-card"
           style={{
             position: 'fixed',
-            left: 254,
+            left: 266,
             top: 86,
             width: 288,
             padding: '12px 14px',

@@ -32,7 +32,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_mining',
     code: 'MIN',
-    name: 'Deep-Belt Extraction',
+    name: 'Deep-Belt Mining',
     shortName: 'Mining',
     wing: 'extraction',
     accent: '#f59e0b',
@@ -48,7 +48,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_harvest',
     code: 'HRV',
-    name: 'Atmospheric & Bio-Harvest',
+    name: 'Gas & Harvest',
     shortName: 'Harvest',
     wing: 'extraction',
     accent: '#fbbf24',
@@ -64,7 +64,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_metallurgy',
     code: 'FND',
-    name: 'Metallurgy & Armaments',
+    name: 'Foundry & Arms',
     shortName: 'Foundry',
     wing: 'fabrication',
     accent: '#38bdf8',
@@ -80,7 +80,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_engineering',
     code: 'ENG',
-    name: 'Propulsion & Robotics',
+    name: 'Drives & Robotics',
     shortName: 'Engineering',
     wing: 'fabrication',
     accent: '#0ea5e9',
@@ -96,7 +96,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_lifesupport',
     code: 'BIO',
-    name: 'Bio-Systems & Survey',
+    name: 'Bio-Lab & Survey',
     shortName: 'Bio-Lab',
     wing: 'fabrication',
     accent: '#34d399',
@@ -112,7 +112,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_gunnery',
     code: 'GUN',
-    name: 'Gunnery & Strike Wings',
+    name: 'Gunnery & Wings',
     shortName: 'Gunnery',
     wing: 'combat',
     accent: '#f43f5e',
@@ -128,7 +128,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_defense',
     code: 'TAC',
-    name: 'Defense & Tactical Bridge',
+    name: 'Tactical Defense',
     shortName: 'Tactical',
     wing: 'combat',
     accent: '#fb7185',
@@ -144,7 +144,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_astrogation',
     code: 'AST',
-    name: 'Astrogation & Quantum Lab',
+    name: 'Astrogation Lab',
     shortName: 'Astrogation',
     wing: 'science',
     accent: '#a855f7',
@@ -160,7 +160,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_recon',
     code: 'OPS',
-    name: 'Telemetry, Crew & Readiness',
+    name: 'Bridge Telemetry',
     shortName: 'Bridge Ops',
     wing: 'operations',
     accent: '#22d3ee',
@@ -176,7 +176,7 @@ export const SHIP_DEPARTMENTS: DepartmentDef[] = [
   {
     id: 'dept_commerce',
     code: 'LOG',
-    name: 'Commerce & Citadel Corps',
+    name: 'Trade & Citadels',
     shortName: 'Commerce',
     wing: 'operations',
     accent: '#10b981',

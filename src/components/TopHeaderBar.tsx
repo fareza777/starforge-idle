@@ -258,9 +258,9 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
         {activeView === 'skill' && skillDef ? (
           <>
             <SkillIcon skillId={skillDef.id} size={32} />
-            <div style={{ flex: 1, minWidth: 120 }}>
+            <div style={{ flex: 1, minWidth: 105, overflow: 'hidden' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, gap: 6 }}>
-                <span className="font-display" style={{ fontSize: 16.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+                <span className="font-display" style={{ fontSize: 15.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {skillDef.name}
                 </span>
               </div>

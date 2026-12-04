@@ -697,17 +697,12 @@ body.theme-light-command .page-spotlight-card {
   gap: 8px;
 }
 
-@media (max-width: 1220px) {
+@media (max-width: 1440px) {
   .top-nav-sub,
   .top-util-label,
   .top-clock-pill,
-  .telemetry-extra-items,
-  .command-telemetry-metrics {
+  .top-view-sub {
     display: none !important;
-  }
-
-  .ship-deck-rail {
-    width: 206px !important;
   }
 
   .top-nav-btn {
@@ -716,7 +711,7 @@ body.theme-light-command .page-spotlight-card {
   }
 
   .top-nav-label {
-    font-size: 11.5px !important;
+    font-size: 12px !important;
   }
 
   .top-util-btn {
@@ -726,9 +721,20 @@ body.theme-light-command .page-spotlight-card {
   .top-view-title {
     font-size: 15.5px !important;
   }
+}
 
-  .top-view-sub {
+@media (max-width: 1220px) {
+  .telemetry-extra-items,
+  .command-telemetry-metrics {
     display: none !important;
+  }
+
+  .ship-deck-rail {
+    width: 232px !important;
+  }
+
+  .top-nav-label {
+    font-size: 11.5px !important;
   }
 
   .starmap-grid {

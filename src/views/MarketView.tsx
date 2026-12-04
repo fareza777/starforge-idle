@@ -219,7 +219,7 @@ export const MarketView: React.FC = () => {
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, flexWrap: 'wrap' }}>
           <span
             className="font-display"
             style={{
@@ -239,7 +239,7 @@ export const MarketView: React.FC = () => {
           >
             <Radio size={12} /> BULLETIN: {activeEvent.title.toUpperCase()}
           </span>
-          <span style={{ fontSize: 12.5, color: '#eef5ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 12, color: '#eef5ff', lineHeight: 1.3 }}>
             {activeEvent.ticker}
           </span>
         </div>
@@ -541,7 +541,7 @@ export const MarketView: React.FC = () => {
       {tab === 'barter' && (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 9, overflow: 'hidden' }}>
           {/* 4 Outpost Selector Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, flexShrink: 0 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 8, flexShrink: 0 }}>
             {BARTER_OUTPOSTS.map((op) => {
               const xp = economy.outpostStanding[op.id] ?? 0;
               const info = getOutpostRank(xp);
@@ -564,8 +564,8 @@ export const MarketView: React.FC = () => {
                     gap: 4,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                    <span className="font-display" style={{ fontSize: 13, fontWeight: 700, color: op.accent, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                    <span className="font-display" style={{ fontSize: 13, fontWeight: 700, color: op.accent, lineHeight: 1.22 }}>
                       {op.name}
                     </span>
                     <span style={{ fontSize: 11, fontWeight: 800, color: '#f6c445', flexShrink: 0 }}>R{info.rank}/5</span>

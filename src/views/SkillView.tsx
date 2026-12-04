@@ -244,7 +244,7 @@ export const SkillView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 12.5, color: '#cbd9ec', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: 12, color: '#cbd9ec', lineHeight: 1.32, whiteSpace: 'normal' }}>
                 {skill.description}
               </div>
             </div>

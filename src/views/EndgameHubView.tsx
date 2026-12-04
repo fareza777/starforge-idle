@@ -970,17 +970,17 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
                   }}
                 />
 
-                <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', display: 'block' }}>
+                <svg viewBox="-14 -8 128 118" preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', display: 'block' }}>
                   {/* Subtle concentric guide rings */}
-                  <circle cx="50" cy="50" r="18" fill="none" stroke="rgba(148,178,214,0.14)" strokeWidth="0.35" strokeDasharray="1.5 1.5" />
-                  <circle cx="50" cy="50" r="34" fill="none" stroke="rgba(148,178,214,0.12)" strokeWidth="0.35" strokeDasharray="1.5 1.5" />
-                  <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(148,178,214,0.1)" strokeWidth="0.35" />
+                  <circle cx="50" cy="50" r="19" fill="none" stroke="rgba(148,178,214,0.14)" strokeWidth="0.35" strokeDasharray="1.5 1.5" />
+                  <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(148,178,214,0.12)" strokeWidth="0.35" strokeDasharray="1.5 1.5" />
+                  <circle cx="50" cy="50" r="54" fill="none" stroke="rgba(148,178,214,0.1)" strokeWidth="0.35" />
 
-                  {/* Branch Labels in corners — clear of Keystone labels */}
-                  <text x="4" y="4.8" fill="#fb7185" fontSize="2.6" fontWeight="800" letterSpacing="0.15">ARTILLERY</text>
-                  <text x="96" y="4.8" fill="#38bdf8" fontSize="2.6" fontWeight="800" textAnchor="end" letterSpacing="0.15">AEGIS</text>
-                  <text x="4" y="98.2" fill="#fbbf24" fontSize="2.6" fontWeight="800" letterSpacing="0.15">INDUSTRY</text>
-                  <text x="96" y="98.2" fill="#34d399" fontSize="2.6" fontWeight="800" textAnchor="end" letterSpacing="0.15">ARMADA</text>
+                  {/* Branch Labels in corners — generous margins, clear of all node labels */}
+                  <text x="-10" y="-2.5" fill="#fb7185" fontSize="2.7" fontWeight="800" letterSpacing="0.15">ARTILLERY</text>
+                  <text x="110" y="-2.5" fill="#38bdf8" fontSize="2.7" fontWeight="800" textAnchor="end" letterSpacing="0.15">AEGIS</text>
+                  <text x="-10" y="106.5" fill="#fbbf24" fontSize="2.7" fontWeight="800" letterSpacing="0.15">INDUSTRY</text>
+                  <text x="110" y="106.5" fill="#34d399" fontSize="2.7" fontWeight="800" textAnchor="end" letterSpacing="0.15">ARMADA</text>
 
                   {/* Energy Conduits */}
                   {MASTERY_WEB_NODES.map((node) => {
@@ -1046,10 +1046,13 @@ export const EndgameHubView: React.FC<EndgameHubViewProps> = ({ ascensionContent
                         </text>
                         <text
                           x={node.x}
-                          y={node.y + r + 3.4}
+                          y={node.y + r + 3.8}
                           textAnchor="middle"
                           fill={isUnlocked ? '#ffffff' : reqMet ? '#e2e8f0' : '#94a3b8'}
-                          fontSize="2.25"
+                          stroke="#050b16"
+                          strokeWidth="0.85"
+                          paintOrder="stroke"
+                          fontSize="2.35"
                           fontWeight="800"
                         >
                           {node.shortTag}
