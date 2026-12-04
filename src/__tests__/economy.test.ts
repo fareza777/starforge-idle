@@ -20,6 +20,15 @@ import {
   FACTION_STORYLINES,
   MULTI_STAGE_STORY_OPS,
 } from '../data/storyPhase2';
+import {
+  clampOfflineCargoGains,
+  effectiveOfflineSeconds,
+  offlineCapSec,
+  offlineCargoItemCap,
+} from '../data/progression';
+import { createDraft } from '../store/sim/draft';
+import { stepInto } from '../store/sim/simulateStep';
+import { CATCH_UP_STEP_SEC } from '../store/sim/catchUp';
 import { useGameStore } from '../store/useGameStore';
 
 describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
@@ -212,5 +221,71 @@ describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
     useGameStore.getState().completeGuidedStep('mining');
     expect(useGameStore.getState().credits).toBe(afterFirst);
     useGameStore.setState(snap, true);
+  });
+
+  it('prevents 12-hour offline combat from inflating Credits or flooding Cargo Hold (Economy 3.0)', () => {
+    const snap = useGameStore.getState();
+    try {
+      // Progressive offline cap: 8h base at Hull T1, scales with Hull Tier & Telemetry Relay research
+      expect(offlineCapSec({}, 1)).toBe(8 * 3600);
+      expect(offlineCapSec({}, 5)).toBe(12 * 3600);
+      expect(offlineCapSec({ res_offline_cap: 4 }, 1)).toBe(24 * 3600);
+
+      // Diminishing-return offline curve (brief background tab switch stays 100%)
+      expect(effectiveOfflineSeconds(120, 'background')).toBe(120);
+      expect(effectiveOfflineSeconds(2 * 3600, 'offline')).toBeCloseTo(1.4 * 3600, 0);
+      expect(effectiveOfflineSeconds(8 * 3600, 'offline')).toBeCloseTo(3.2 * 3600, 0);
+
+      // Simulate 12 hours away while fighting Sector 01 hostile on a Hull T1 flagship
+      useGameStore.setState({
+        credits: 0,
+        inventory: { patch_gel: 50 },
+        unlockedAchievements: [],
+        claimedAchievements: [],
+        enemyKillCounts: {},
+      });
+      useGameStore.getState().startCombat('s1_e1');
+      const st = useGameStore.getState();
+      const rawCap = Math.min(12 * 3600, offlineCapSec(st.researchNodes, st.ship.hullTier));
+      const effSec = effectiveOfflineSeconds(rawCap, 'offline');
+      const d = createDraft(st);
+      const steps = Math.ceil(effSec / CATCH_UP_STEP_SEC);
+      const startMs = Date.now() - effSec * 1000;
+      for (let i = 1; i <= steps; i++) {
+        stepInto(st, d, CATCH_UP_STEP_SEC, startMs + i * CATCH_UP_STEP_SEC * 1000, {
+          silent: true,
+          checkAchievements: i % 300 === 0,
+        });
+      }
+      stepInto(st, d, 0, Date.now(), { silent: true, checkAchievements: true });
+      const clamped = clampOfflineCargoGains(st.inventory, d.inventory, d.ship.hullTier, d.ship.modules.cargo_pod ?? 0);
+
+      // 1. Offline credits stay genuinely precious (strictly < 5,500 CR, NEVER 300,000 CR!)
+      expect(d.credits).toBeGreaterThan(200);
+      expect(d.credits).toBeLessThan(5500);
+
+      // 2. Achievements unlock cleanly without silently dumping Credits during AFK
+      expect(d.unlockedAchievements.length).toBeGreaterThan(0);
+      expect(st.claimedAchievements).toHaveLength(0);
+
+      // 3. Offline Cargo Hold cap prevents thousands of items flooding into inventory at Hull T1
+      const t1Cap = offlineCargoItemCap(1, 0);
+      expect(t1Cap).toBe(120);
+      for (const [itemId, qty] of Object.entries(clamped.inventory)) {
+        const gain = qty - (st.inventory[itemId] ?? 0);
+        expect(gain, `${itemId} offline gain ${gain} exceeded cap ${t1Cap}`).toBeLessThanOrEqual(t1Cap);
+      }
+
+      // 4. Even after manually claiming all unlocked S01 achievements, total stays disciplined (< 12,000 CR)
+      useGameStore.setState({
+        credits: d.credits,
+        unlockedAchievements: d.unlockedAchievements,
+        claimedAchievements: [],
+      });
+      useGameStore.getState().claimAllAchievements();
+      expect(useGameStore.getState().credits).toBeLessThan(12000);
+    } finally {
+      useGameStore.setState(snap, true);
+    }
   });
 });

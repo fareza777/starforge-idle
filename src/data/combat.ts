@@ -397,12 +397,12 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
       attackInterval: Number(Math.max(1.30, 2.65 - idx * 0.14).toFixed(2)),
       defense: Math.round(6 * defScale * stepScale),
       xpReward: Math.round(24 * Math.pow(1.40, sIdx) * Math.pow(1.18, idx)),
-      creditsReward: Math.max(2, Math.round(3 * Math.pow(1.445, sIdx) * Math.pow(1.12, idx))),
+      creditsReward: Math.max(1, Math.round(1.35 * Math.pow(1.425, sIdx) * Math.pow(1.11, idx))),
       asset: REGULAR_ASSETS[idx],
       weakness: stylePool[(seed.id + idx) % stylePool.length],
       drops: [
-        { itemId: 'salvage_scrap', chance: 0.45, minQty: 1, maxQty: 1 },
-        { itemId: seed.rareDropId, chance: 0.06 + idx * 0.015, minQty: 1, maxQty: 1 },
+        { itemId: 'salvage_scrap', chance: 0.24, minQty: 1, maxQty: 1 },
+        { itemId: seed.rareDropId, chance: 0.035 + idx * 0.01, minQty: 1, maxQty: 1 },
         {
           itemId:
             seed.id >= 22
@@ -416,7 +416,7 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
               : seed.id >= 5
               ? 'nano_repair_kit'
               : 'patch_gel',
-          chance: 0.18,
+          chance: 0.11,
           minQty: 1,
           maxQty: 1,
         },
@@ -444,7 +444,7 @@ export const SECTORS: SectorDef[] = SECTOR_SEEDS.map((seed) => {
     attackInterval: Number(Math.max(1.18, 2.20 - seed.id * 0.04).toFixed(2)),
     defense: Math.round(12 * defScale * 3.0),
     xpReward: Math.round(160 * Math.pow(1.42, sIdx)),
-    creditsReward: Math.round(45 * Math.pow(1.475, sIdx)),
+    creditsReward: Math.round(28 * Math.pow(1.455, sIdx)),
     asset: seed.bossAsset,
     phases: seed.bossPhases,
     weakness: stylePool[seed.id % stylePool.length],

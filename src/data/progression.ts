@@ -138,7 +138,7 @@ export const RESEARCH_NODES: ResearchNodeDef[] = [
   { id: 'res_logistics', name: 'Autonomous Freight AI', description: '+1 Logistics Route slot per rank.', maxRank: 2, baseCost: 120, costMult: 2.4, accent: '#10b981' },
   { id: 'res_boss_analysis', name: 'Boss Pattern Analysis', description: '+6% damage against Sector Bosses per rank and +0.4s parry window.', maxRank: 5, baseCost: 90, costMult: 1.95, accent: '#f43f5e' },
   { id: 'res_drone_ai', name: 'Swarm Cognition', description: '+5% escort drone efficiency per rank.', maxRank: 5, baseCost: 80, costMult: 1.9, accent: '#34d399', requires: 'res_mastery_accel' },
-  { id: 'res_offline_cap', name: 'Long-Range Telemetry Relay', description: '+6 hours to the offline progress cap per rank (base 24h).', maxRank: 4, baseCost: 100, costMult: 2.1, accent: '#22d3ee' },
+  { id: 'res_offline_cap', name: 'Long-Range Telemetry Relay', description: '+4 hours to the offline progress cap per rank (base 8h, +1h per Hull Tier).', maxRank: 4, baseCost: 100, costMult: 2.1, accent: '#22d3ee' },
 ];
 
 export const RESEARCH_MAP: Record<string, ResearchNodeDef> = Object.fromEntries(RESEARCH_NODES.map((n) => [n.id, n]));
@@ -152,10 +152,55 @@ export function researchPointsForAction(action: SkillActionDef): number {
   return 1 + Math.floor(action.tier / 2);
 }
 
-export const BASE_OFFLINE_CAP_SEC = 24 * 3600;
+/** Progressive offline window: 8h base + 1h per Hull Tier above T1 + 4h per Telemetry Relay rank. */
+export const BASE_OFFLINE_CAP_SEC = 8 * 3600;
 
-export function offlineCapSec(researchNodes: Record<string, number>): number {
-  return BASE_OFFLINE_CAP_SEC + (researchNodes.res_offline_cap ?? 0) * 6 * 3600;
+export function offlineCapSec(researchNodes: Record<string, number>, hullTier = 1): number {
+  const hullBonusSec = Math.max(0, hullTier - 1) * 3600;
+  return BASE_OFFLINE_CAP_SEC + hullBonusSec + (researchNodes.res_offline_cap ?? 0) * 4 * 3600;
+}
+
+/**
+ * Diminishing-return offline efficiency curve so brief breaks stay rewarding while half-day AFK
+ * never explodes early-game Credits or skips Hull Tiers:
+ *   - Brief tab switch (background <= 3m): 100%
+ *   - 0..2h offline: 70% efficiency
+ *   - 2..6h offline: 35% efficiency
+ *   - 6h+ offline:   20% efficiency
+ */
+export function effectiveOfflineSeconds(rawSec: number, reason: 'offline' | 'background' = 'offline'): number {
+  if (rawSec <= 0) return 0;
+  if (reason === 'background' && rawSec <= 180) return rawSec;
+  const tier1 = Math.min(rawSec, 2 * 3600);
+  const tier2 = Math.min(Math.max(0, rawSec - 2 * 3600), 4 * 3600);
+  const tier3 = Math.max(0, rawSec - 6 * 3600);
+  return tier1 * 0.70 + tier2 * 0.35 + tier3 * 0.20;
+}
+
+/** Max units gained per item type during a single offline session (scales with Hull Tier & Cargo Pods). */
+export function offlineCargoItemCap(hullTier: number, cargoPodLevel = 0): number {
+  return Math.round(120 * Math.pow(1.45, Math.max(0, hullTier - 1)) * (1 + Math.max(0, cargoPodLevel) * 0.12));
+}
+
+export function clampOfflineCargoGains(
+  beforeInv: Record<string, number>,
+  afterInv: Record<string, number>,
+  hullTier: number,
+  cargoPodLevel = 0
+): { inventory: Record<string, number>; cargoCapped: boolean; cargoStackCap: number } {
+  const cargoStackCap = offlineCargoItemCap(hullTier, cargoPodLevel);
+  let cargoCapped = false;
+  let nextInv: Record<string, number> | null = null;
+  for (const [itemId, afterQty] of Object.entries(afterInv)) {
+    const beforeQty = beforeInv[itemId] ?? 0;
+    const gain = afterQty - beforeQty;
+    if (gain > cargoStackCap) {
+      if (!nextInv) nextInv = { ...afterInv };
+      nextInv[itemId] = beforeQty + cargoStackCap;
+      cargoCapped = true;
+    }
+  }
+  return { inventory: nextInv ?? afterInv, cargoCapped, cargoStackCap };
 }
 
 // =====================================================================================
@@ -172,7 +217,7 @@ export interface LogisticsRoute {
 }
 
 export function logisticsPremium(tradeBrokerageLevel: number): number {
-  return 1.1 + Math.min(0.4, tradeBrokerageLevel * 0.004);
+  return 1.0 + Math.min(0.28, tradeBrokerageLevel * 0.003);
 }
 
 /** Units shipped per second on one route. */

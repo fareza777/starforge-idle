@@ -208,8 +208,7 @@ export function checkAchievements(d: SimDraft, ctx: SimContext, nowMs: number): 
   for (const ach of ACHIEVEMENTS) {
     if (d.unlockedAchievements.includes(ach.id) || !ach.check(proxy)) continue;
     d.unlockedAchievements = [...d.unlockedAchievements, ach.id];
-    d.credits += ach.rewardCredits;
-    pushPopup(d, ctx, `ACHIEVEMENT: ${ach.title} (+${ach.rewardCredits.toLocaleString()} CR)`, '#fbbf24', nowMs, 5);
+    pushPopup(d, ctx, `COMMENDATION UNLOCKED: ${ach.title} — Claim +${ach.rewardCredits.toLocaleString()} CR in Achievements`, '#fbbf24', nowMs, 5);
     const desk = (window as unknown as { starforgeDesktop?: { unlockAchievement: (id: string) => void } }).starforgeDesktop;
     desk?.unlockAchievement(ach.steamId);
   }

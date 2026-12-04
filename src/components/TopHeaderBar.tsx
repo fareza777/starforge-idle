@@ -23,6 +23,8 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
   const skills = useGameStore((s) => s.skills);
   const hullTier = useGameStore((s) => s.ship.hullTier);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
+  const claimedAchievements = useGameStore((s) => s.claimedAchievements);
+  const unclaimedAchievementCount = unlockedAchievements.filter((id) => !claimedAchievements.includes(id)).length;
   const inCombat = useGameStore((s) => Boolean(s.activeCombat));
   const strongholdLandedCount = useGameStore((s) =>
     Object.values(s.stronghold.colonies).filter((c) => c.landed).length
@@ -338,9 +340,37 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ onOpenMainMenu }) =>
           <NavBakedIcon id="daily" size={20} />
           <span className="top-util-label">Daily</span>
         </button>
-        <button className="top-util-btn" onClick={() => setView('achievements')} title="Steam Achievements" style={utilBtnStyle}>
+        <button
+          className="top-util-btn"
+          onClick={() => setView('achievements')}
+          title={unclaimedAchievementCount > 0 ? `${unclaimedAchievementCount} Command Achievement reward(s) ready to claim` : 'Command Achievements'}
+          style={{
+            ...utilBtnStyle,
+            borderColor: unclaimedAchievementCount > 0 ? '#f6c445' : activeView === 'achievements' ? '#38bdf8' : 'rgba(148,178,214,0.28)',
+            boxShadow: unclaimedAchievementCount > 0 ? '0 0 12px rgba(246,196,69,0.42)' : undefined,
+          }}
+        >
           <NavBakedIcon id="achievements" size={20} />
           <span>{unlockedAchievements.length}</span>
+          {unclaimedAchievementCount > 0 && (
+            <span
+              style={{
+                minWidth: 16,
+                height: 16,
+                padding: '0 4px',
+                borderRadius: 99,
+                background: '#f59e0b',
+                color: '#08101c',
+                fontSize: 10,
+                fontWeight: 900,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              +{unclaimedAchievementCount}
+            </span>
+          )}
         </button>
         <button className="top-util-btn" onClick={() => setView('settings')} title="Settings & Save" style={utilBtnStyle}>
           <NavBakedIcon id="settings" size={20} />

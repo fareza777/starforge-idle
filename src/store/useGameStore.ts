@@ -68,7 +68,7 @@ import { computeCitadelPower, createEndlessDefenseWave } from './sim/endgameStep
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
-import { DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
+import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, UNCHARTED_PLANETS } from '../data/endgameSystems';
@@ -194,6 +194,7 @@ export interface CatchUpState {
 
 export interface OfflineReport {
   secondsAway: number;
+  effectiveSec?: number;
   activityName: string;
   cyclesCompleted: number;
   xpGained: number;
@@ -204,6 +205,8 @@ export interface OfflineReport {
   levelsGained?: { skillId: string; from: number; to: number }[];
   researchGained?: number;
   cappedAtSec?: number;
+  cargoCapped?: boolean;
+  cargoStackCap?: number;
   retreated?: boolean;
 }
 
@@ -327,6 +330,7 @@ export interface GameState {
   highestSectorBossCleared: number;
   claimedMissions: string[];
   unlockedAchievements: string[];
+  claimedAchievements: string[];
   dailyStreak: number;
   lastDailyClaimDate: string | null;
 
@@ -456,6 +460,8 @@ export interface GameState {
   recallTradeConvoy: (slotIndex: number) => void;
   claimStageDriftBonus: (skillId: string) => { credits: number; itemId?: string; qty: number; label: string };
   claimMission: (missionId: string) => void;
+  claimAchievement: (achievementId: string) => boolean;
+  claimAllAchievements: () => number;
   claimDailyReward: () => void;
 
   tick: (dtSec: number, nowMs: number) => void;
@@ -704,9 +710,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
   bounty: {
     enemyId: 's1_e1',
-    targetCount: 5,
+    targetCount: 6,
     currentCount: 0,
-    rewardCredits: 35,
+    rewardCredits: 15,
   },
 
   skills: createInitialSkills(),
@@ -717,6 +723,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   highestSectorBossCleared: 0,
   claimedMissions: [],
   unlockedAchievements: [],
+  claimedAchievements: [],
   dailyStreak: 0,
   lastDailyClaimDate: null,
   starNodes: {
@@ -2074,6 +2081,46 @@ export const useGameStore = create<GameState>((set, get) => ({
     get().saveGame();
   },
 
+  claimAchievement: (achievementId) => {
+    const st = get();
+    if (!st.unlockedAchievements.includes(achievementId) || st.claimedAchievements.includes(achievementId)) return false;
+    const ach = ACHIEVEMENTS.find((x) => x.id === achievementId);
+    if (!ach) return false;
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + ach.rewardCredits,
+      claimedAchievements: [...st.claimedAchievements, achievementId],
+      stats: { ...st.stats, totalCreditsEarned: st.stats.totalCreditsEarned + ach.rewardCredits },
+      lootPopups: [
+        ...st.lootPopups.slice(-5),
+        { id: uid('pop'), text: `Commendation Claimed: +${ach.rewardCredits.toLocaleString()} CR`, color: '#f6c445', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return true;
+  },
+
+  claimAllAchievements: () => {
+    const st = get();
+    const unclaimed = ACHIEVEMENTS.filter(
+      (a) => st.unlockedAchievements.includes(a.id) && !st.claimedAchievements.includes(a.id)
+    );
+    if (unclaimed.length === 0) return 0;
+    const totalCr = unclaimed.reduce((acc, a) => acc + a.rewardCredits, 0);
+    sfxEngine.playUpgrade();
+    set({
+      credits: st.credits + totalCr,
+      claimedAchievements: [...st.claimedAchievements, ...unclaimed.map((a) => a.id)],
+      stats: { ...st.stats, totalCreditsEarned: st.stats.totalCreditsEarned + totalCr },
+      lootPopups: [
+        ...st.lootPopups.slice(-5),
+        { id: uid('pop'), text: `${unclaimed.length} Commendations Claimed: +${totalCr.toLocaleString()} CR`, color: '#f6c445', createdAt: Date.now() },
+      ],
+    });
+    get().saveGame();
+    return totalCr;
+  },
+
   claimDailyReward: () => {
     const st = get();
     const today = new Date().toISOString().slice(0, 10);
@@ -2221,7 +2268,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   runCatchUp: (seconds, reason) => {
-    const cap = offlineCapSec(get().researchNodes);
+    const st = get();
+    const cap = offlineCapSec(st.researchNodes, st.ship.hullTier);
     const capped = Math.min(seconds, cap);
     runChunkedCatchUp({ get, set }, capped, reason, seconds > cap ? cap : undefined);
   },
@@ -3797,7 +3845,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       combatStyle: config.doctrine === 'vanguard' ? 'kinetic' : config.doctrine === 'aegis' ? 'energy' : 'kinetic',
       combatStance: config.doctrine === 'aegis' ? 'defensive' : 'balanced',
       directives: { precisionLock: false, aegisHarmonic: false, salvageOverride: false },
-      bounty: { enemyId: 's1_e1', targetCount: 5, currentCount: 0, rewardCredits: 35 },
+      bounty: { enemyId: 's1_e1', targetCount: 6, currentCount: 0, rewardCredits: 15 },
 
       skills: createInitialSkills(),
       activeSkillTask: null,
@@ -3806,6 +3854,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       highestSectorBossCleared: 0,
       claimedMissions: [],
       unlockedAchievements: [],
+      claimedAchievements: [],
       dailyStreak: 0,
       lastDailyClaimDate: null,
       starNodes: {
@@ -3908,6 +3957,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       highestSectorBossCleared: st.highestSectorBossCleared,
       claimedMissions: st.claimedMissions,
       unlockedAchievements: st.unlockedAchievements,
+      claimedAchievements: st.claimedAchievements,
       dailyStreak: st.dailyStreak,
       lastDailyClaimDate: st.lastDailyClaimDate,
       starNodes: st.starNodes,
@@ -4014,6 +4064,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         highestSectorBossCleared: data.highestSectorBossCleared ?? 0,
         claimedMissions: data.claimedMissions ?? [],
         unlockedAchievements: data.unlockedAchievements ?? [],
+        claimedAchievements: data.claimedAchievements ?? data.unlockedAchievements ?? [],
         dailyStreak: data.dailyStreak ?? 0,
         lastDailyClaimDate: data.lastDailyClaimDate ?? null,
         starNodes: { ...get().starNodes, ...(data.starNodes ?? {}) },

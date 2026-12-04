@@ -508,26 +508,70 @@ export const MarketView: React.FC = () => {
 
 export const AchievementsView: React.FC = () => {
   const unlocked = useGameStore((s) => s.unlockedAchievements);
+  const claimed = useGameStore((s) => s.claimedAchievements);
+  const claimAchievement = useGameStore((s) => s.claimAchievement);
+  const claimAllAchievements = useGameStore((s) => s.claimAllAchievements);
+
+  const unclaimedList = ACHIEVEMENTS.filter((a) => unlocked.includes(a.id) && !claimed.includes(a.id));
+  const unclaimedTotalCr = unclaimedList.reduce((acc, a) => acc + a.rewardCredits, 0);
 
   return (
     <div style={{ padding: 14, height: '100%', overflowY: 'auto' }}>
       <div className="baked-panel" style={{ padding: 14 }}>
-        <div className="font-display" style={{ fontSize: 19, fontWeight: 700, color: '#e5b94c', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Trophy size={18} /> COMMAND ACHIEVEMENTS ({unlocked.length} / {ACHIEVEMENTS.length})
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+          <div className="font-display" style={{ fontSize: 19, fontWeight: 700, color: '#e5b94c', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Trophy size={18} /> COMMAND ACHIEVEMENTS ({unlocked.length} / {ACHIEVEMENTS.length})
+          </div>
+          {unclaimedList.length > 0 && (
+            <button
+              className="baked-btn baked-btn-gold"
+              style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800 }}
+              onClick={() => claimAllAchievements()}
+            >
+              Claim All ({unclaimedList.length}) • +{unclaimedTotalCr.toLocaleString()} CR
+            </button>
+          )}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 10 }}>
           {ACHIEVEMENTS.map((a) => {
             const done = unlocked.includes(a.id);
+            const isClaimed = claimed.includes(a.id);
+            const readyToClaim = done && !isClaimed;
             return (
-              <div key={a.id} className="baked-card" style={{ padding: 12, opacity: done ? 1 : 0.65 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                key={a.id}
+                className="baked-card"
+                style={{
+                  padding: 12,
+                  opacity: done ? 1 : 0.65,
+                  borderColor: readyToClaim ? 'rgba(246, 196, 69, 0.72)' : undefined,
+                  boxShadow: readyToClaim ? '0 0 16px rgba(246, 196, 69, 0.16)' : undefined,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span className="font-display" style={{ fontSize: 16.5, fontWeight: 700, color: done ? '#e5b94c' : '#e2e8f0' }}>{a.title}</span>
-                  {done && <CheckCircle2 size={16} color="#2ec486" />}
+                  {isClaimed ? (
+                    <CheckCircle2 size={16} color="#2ec486" />
+                  ) : readyToClaim ? (
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: '#fde047', letterSpacing: '0.06em' }}>READY</span>
+                  ) : null}
                 </div>
                 <div style={{ fontSize: 13, color: '#cbd5e1', margin: '5px 0 9px' }}>{a.description}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ color: '#94a3b8' }}>Commendation: {a.steamId}</span>
-                  <span style={{ color: '#e5b94c', fontWeight: 700 }}>+{a.rewardCredits.toLocaleString()} CR</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, gap: 8 }}>
+                  <span style={{ color: '#94a3b8', textTransform: 'capitalize' }}>{a.category}</span>
+                  {readyToClaim ? (
+                    <button
+                      className="baked-btn baked-btn-gold"
+                      style={{ padding: '4px 10px', fontSize: 12, fontWeight: 800 }}
+                      onClick={() => claimAchievement(a.id)}
+                    >
+                      Claim +{a.rewardCredits.toLocaleString()} CR
+                    </button>
+                  ) : (
+                    <span style={{ color: isClaimed ? '#34d399' : '#e5b94c', fontWeight: 700 }}>
+                      {isClaimed ? `Claimed (+${a.rewardCredits.toLocaleString()} CR)` : `+${a.rewardCredits.toLocaleString()} CR`}
+                    </span>
+                  )}
                 </div>
               </div>
             );

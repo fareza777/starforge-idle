@@ -58,9 +58,18 @@ export function OfflineReportModal() {
         <div className="font-display" style={{ fontSize: 22, fontWeight: 800, color: '#e5b94c', marginBottom: 4 }}>
           WHILE YOU WERE AWAY
         </div>
-        <div style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           <Clock size={13} /> {formatDuration(report.secondsAway)} • {report.activityName}
-          {report.cappedAtSec && <span style={{ color: '#fda4af' }}>(capped at {formatDuration(report.cappedAtSec)} — research Long-Range Telemetry to extend)</span>}
+          {report.effectiveSec !== undefined && report.effectiveSec < report.secondsAway - 30 && (
+            <span style={{ color: '#7dd3fc' }}>
+              (Autopilot yield: {formatDuration(report.effectiveSec)})
+            </span>
+          )}
+          {report.cappedAtSec && (
+            <span style={{ color: '#fda4af' }}>
+              (capped at {formatDuration(report.cappedAtSec)} — evolve Hull or research Telemetry Relay to extend)
+            </span>
+          )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 12 }}>
@@ -77,6 +86,11 @@ export function OfflineReportModal() {
           ))}
         </div>
 
+        {report.cargoCapped && report.cargoStackCap && (
+          <div style={{ fontSize: 12.5, color: '#fde68a', marginBottom: 10, padding: '6px 9px', borderRadius: 6, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)' }}>
+            Offline Cargo Bay reached capacity ({report.cargoStackCap.toLocaleString()} units/item). Evolve your Flagship Hull or upgrade Sub-Space Cargo Pods to carry larger offline hauls.
+          </div>
+        )}
         {report.retreated && (
           <div style={{ fontSize: 13, color: '#fda4af', marginBottom: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
             <Swords size={13} /> Hull went critical during the fight — the flagship warped back to drydock. Bring more repair kits or raise auto-repair.

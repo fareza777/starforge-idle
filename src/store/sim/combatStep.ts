@@ -437,7 +437,7 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
   c.playerAttackElapsed = 0;
   c.enemyAttackElapsed = 0;
   c.bossCharging = false;
-  c.respawnDuration = enemy.isBoss ? 3.2 : 2.4;
+  c.respawnDuration = enemy.isBoss ? 4.2 : 3.0;
   c.respawnTimer = c.respawnDuration;
 }
 
@@ -448,16 +448,18 @@ function progressBounty(d: SimDraft, ctx: SimContext, enemy: EnemyDef, gainedXp:
     d.bounty = { ...d.bounty, currentCount: nextCount };
     return;
   }
-  d.credits += d.bounty.rewardCredits;
+  const payout = d.bounty.rewardCredits;
+  d.credits += payout;
+  d.stats = { ...d.stats, totalCreditsEarned: d.stats.totalCreditsEarned + payout };
   grantSkillXp(d, ctx, 'bounty_hunting', Math.round(gainedXp * 1.4), nowMs);
-  pushPopup(d, ctx, `BOUNTY COMPLETE! +${d.bounty.rewardCredits.toLocaleString()} CR`, '#fbbf24', nowMs, 5);
+  pushPopup(d, ctx, `BOUNTY COMPLETE! +${payout.toLocaleString()} CR`, '#fbbf24', nowMs, 5);
   const nextEnemyId = enemy.orderIndex < 5 ? `s${enemy.sectorId}_e${enemy.orderIndex + 2}` : enemy.id;
   const chosen = ENEMY_MAP[nextEnemyId] ? nextEnemyId : enemy.id;
   d.bounty = {
     enemyId: chosen,
-    targetCount: 5 + Math.min(15, Math.floor(d.stats.totalEnemiesDefeated / 4)),
+    targetCount: 8 + Math.min(32, Math.floor(d.stats.totalEnemiesDefeated / 8)),
     currentCount: 0,
-    rewardCredits: Math.max(20, Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 10) * 5)),
+    rewardCredits: Math.max(10, Math.round((ENEMY_MAP[chosen]?.creditsReward ?? 4) * 3.5)),
   };
 }
 
