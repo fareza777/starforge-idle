@@ -286,6 +286,15 @@ function onEnemyDefeated(d: SimDraft, ctx: SimContext, env: StepEnv, cfg: Combat
       sfxEngine.playRareDrop();
     }
   }
+  // Guaranteed first-clear Boss Blueprint drop so Hull Evolution never stalls on RNG
+  const isFirstSectorBoss = enemy.isBoss && !enemy.isRival && parseDeepVoidDepth(enemy.id) === null && (d.enemyKillCounts[enemy.id] ?? 0) === 0;
+  if (isFirstSectorBoss) {
+    const bpItemId = enemy.sectorId >= 20 ? 'omega_blueprint' : 'boss_blueprint';
+    if ((itemsGained[bpItemId] ?? 0) < 1) {
+      inv[bpItemId] = (inv[bpItemId] ?? 0) + 1;
+      itemsGained[bpItemId] = 1;
+    }
+  }
   d.inventory = inv;
   if (!ctx.silent) {
     drops.push({ id: uid('cdrop'), label: 'CR', qty: gainedCr, rarity: 'common', color: '#e5b94c', source: 'combat', timestamp: nowMs + 60 });

@@ -119,6 +119,9 @@ export function getMegastructureStageCost(
     { itemId: alloyId, qty: Math.round(def.baseAlloyQty * Math.pow(1.42, currentStage)) },
     { itemId: def.secondaryItemId, qty: Math.round(def.secondaryQty * Math.pow(1.36, currentStage)) },
   ];
+  if (isOverclock) {
+    materials.push({ itemId: 'omega_blueprint', qty: Math.max(1, Math.floor((next - 4) / 2)) });
+  }
   return {
     credits,
     materials,

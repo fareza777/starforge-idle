@@ -65,6 +65,7 @@ describe('Phase 6 — 3D Orbital Megastructures, Deep-Void S26+, Endless Defense
         iridium_bulkhead: 5000,
         aether_composite: 5000,
         solar_cell_charge: 5000,
+        omega_blueprint: 50,
       },
     }));
 

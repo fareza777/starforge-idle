@@ -1,5 +1,27 @@
 import { AchievementDef, MissionDef } from '../types/game';
 
+export interface MissionCheckState {
+  skills: Record<string, { level: number }>;
+  stats: { totalEnemiesDefeated: number };
+  highestSectorBossCleared: number;
+  ship: { hullTier: number; modules: Record<string, number> };
+}
+
+export function getMissionProgressValue(m: MissionDef, st: MissionCheckState): number {
+  const r = m.requirement;
+  if (r.type === 'skill_level' && r.targetId) return st.skills[r.targetId]?.level ?? 1;
+  if (r.type === 'enemy_kills') return st.stats.totalEnemiesDefeated;
+  if (r.type === 'boss_clear') return st.highestSectorBossCleared;
+  if (r.type === 'hull_tier') return st.ship.hullTier;
+  if (r.type === 'module_total') return Object.values(st.ship.modules).reduce((a, b) => a + b, 0);
+  if (r.type === 'total_level') return Object.values(st.skills).reduce((a, b) => a + b.level, 0);
+  return 0;
+}
+
+export function isMissionCompleted(m: MissionDef, st: MissionCheckState): boolean {
+  return getMissionProgressValue(m, st) >= m.requirement.targetValue;
+}
+
 export const MISSIONS: MissionDef[] = [
   // ==================== MAIN CAMPAIGN QUESTS (15 CHAPTERS SPANNING SECTORS 01 -> 25) ====================
   {

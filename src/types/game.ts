@@ -161,6 +161,8 @@ export interface HullTierDef {
   creditsCost: number;
   alloyItemId: string;
   alloyCost: number;
+  blueprintItemId?: 'boss_blueprint' | 'omega_blueprint';
+  blueprintCost?: number;
   requiredSectorCleared: number; // 0 for T1
   bonuses: {
     maxHp: number;

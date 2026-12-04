@@ -106,7 +106,8 @@ export const ShipyardView: React.FC = () => {
     nextHull &&
       highestSectorBossCleared >= nextHull.requiredSectorCleared &&
       credits >= nextHull.creditsCost &&
-      (inventory[nextHull.alloyItemId] ?? 0) >= nextHull.alloyCost
+      (inventory[nextHull.alloyItemId] ?? 0) >= nextHull.alloyCost &&
+      (!nextHull.blueprintItemId || (inventory[nextHull.blueprintItemId] ?? 0) >= (nextHull.blueprintCost ?? 0))
   );
 
   const filteredArmoryParts = ownedParts
@@ -622,6 +623,24 @@ export const ShipyardView: React.FC = () => {
                           >
                             {inventory[nextHull.alloyItemId] ?? 0}/{nextHull.alloyCost} {ITEMS[nextHull.alloyItemId]?.name} ↗
                           </button>
+                          {nextHull.blueprintItemId && (nextHull.blueprintCost ?? 0) > 0 && (
+                            <button
+                              onClick={() => jumpToFarm(nextHull.blueprintItemId!)}
+                              title="Earned from Sector Bosses or Bounty Hunting — click to farm!"
+                              style={{
+                                background: 'rgba(15, 23, 42, 0.72)',
+                                border: '1px solid rgba(253, 224, 71, 0.42)',
+                                borderRadius: 4,
+                                padding: '1px 7px',
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: (inventory[nextHull.blueprintItemId] ?? 0) >= (nextHull.blueprintCost ?? 0) ? '#fde047' : '#fda4af',
+                              }}
+                            >
+                              {inventory[nextHull.blueprintItemId] ?? 0}/{nextHull.blueprintCost} {ITEMS[nextHull.blueprintItemId]?.name} ↗
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

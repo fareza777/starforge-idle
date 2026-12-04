@@ -68,7 +68,7 @@ import { computeCitadelPower, createEndlessDefenseWave } from './sim/endgameStep
 import { ITEMS, levelFromXp, MAX_SKILL_LEVEL, SKILL_MAP, SKILLS, XP_TABLE } from '../data/skills';
 import { ALL_ENEMIES, ENEMY_MAP, getRivalEnemyId, SECTORS } from '../data/combat';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
-import { ACHIEVEMENTS, DAILY_REWARDS, MISSIONS } from '../data/questsAndAchievements';
+import { ACHIEVEMENTS, DAILY_REWARDS, isMissionCompleted, MISSIONS } from '../data/questsAndAchievements';
 import { createRandomAnomaly, SectorAnomaly } from '../data/starmapData';
 import { LOOTED_PART_ALLOY_REFUND, MODULAR_SYNERGIES, PART_BLUEPRINT_MAP, RARITY_META, SHIP_PAINT_SCHEMES, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
 import { ASCENSION_PERKS, EXPEDITIONS, getPlanetVisitReward, UNCHARTED_PLANETS } from '../data/endgameSystems';
@@ -1099,12 +1099,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (st.highestSectorBossCleared < nextTier.requiredSectorCleared) return false;
     if (st.credits < nextTier.creditsCost) return false;
     if ((st.inventory[nextTier.alloyItemId] ?? 0) < nextTier.alloyCost) return false;
+    if (nextTier.blueprintItemId && (nextTier.blueprintCost ?? 0) > 0) {
+      if ((st.inventory[nextTier.blueprintItemId] ?? 0) < (nextTier.blueprintCost ?? 0)) return false;
+    }
 
     sfxEngine.playUpgrade();
     const nextInv = {
       ...st.inventory,
       [nextTier.alloyItemId]: (st.inventory[nextTier.alloyItemId] ?? 0) - nextTier.alloyCost,
     };
+    if (nextTier.blueprintItemId && (nextTier.blueprintCost ?? 0) > 0) {
+      nextInv[nextTier.blueprintItemId] = Math.max(0, (nextInv[nextTier.blueprintItemId] ?? 0) - (nextTier.blueprintCost ?? 0));
+    }
     const nextUnlocked = st.unlockedHulls.includes(nextTier.tier)
       ? st.unlockedHulls
       : [...st.unlockedHulls, nextTier.tier];
@@ -1306,10 +1312,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     const part = st.ownedParts.find((p) => p.uid === partUid);
     if (!part) return;
     const bp = PART_BLUEPRINT_MAP[part.blueprintId];
+    const customPrev = !bp && part.subComponents ? previewSubComponentCraft(part.subComponents, part.customName) : null;
+    const baseCraftCr = bp?.craftCredits ?? (customPrev?.valid ? customPrev.creditsCost : 200);
     // Boss-looted parts were free: they break down into alloys only, so salvage can never print Credits.
-    const refundCr = part.looted ? 0 : Math.round((bp?.craftCredits ?? 200) * (0.45 + part.enhanceLevel * 0.08));
-    const alloyId = bp?.craftInputs[0]?.itemId ?? 'ferrite_plate';
-    const refundQty = Math.max(2, Math.round((bp?.craftInputs[0]?.qty ?? 4) * (part.looted ? LOOTED_PART_ALLOY_REFUND : 0.45)));
+    const refundCr = part.looted ? 0 : Math.round(baseCraftCr * (0.45 + Math.min(0.35, part.enhanceLevel * 0.08)));
+    const primaryInput = bp?.craftInputs[0] ?? (customPrev?.valid ? customPrev.materials[0] : undefined);
+    const alloyId = primaryInput?.itemId ?? 'ferrite_plate';
+    const refundQty = Math.max(2, Math.round((primaryInput?.qty ?? 4) * (part.looted ? LOOTED_PART_ALLOY_REFUND : 0.45)));
     const nextEq = { ...st.equippedParts };
     if (nextEq[part.family] === partUid) delete nextEq[part.family];
 
@@ -2055,7 +2064,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const st = get();
     if (st.claimedMissions.includes(missionId)) return;
     const m = MISSIONS.find((x) => x.id === missionId);
-    if (!m) return;
+    if (!m || !isMissionCompleted(m, st)) return;
     sfxEngine.playUpgrade();
     const nextInv = { ...st.inventory };
     if (m.rewardItems) {

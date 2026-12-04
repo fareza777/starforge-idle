@@ -12,8 +12,10 @@ import { SECTORS } from '../data/combat';
 import { EXPEDITIONS } from '../data/endgameSystems';
 import { MISSIONS } from '../data/questsAndAchievements';
 import { HULL_TIERS, SHIP_MODULES } from '../data/shipEvolution';
-import { SHIP_PART_BLUEPRINTS } from '../data/shipParts';
-import { ITEMS, SKILLS } from '../data/skills';
+import { ITEM_FARM_SKILL_MAP, SHIP_PART_BLUEPRINTS } from '../data/shipParts';
+import { ITEMS, SKILL_MAP, SKILLS } from '../data/skills';
+import { getMegastructureStageCost } from '../data/phase6Endgame';
+import { SUB_COMPONENTS, previewSubComponentCraft } from '../data/phase4Systems';
 import {
   BLACK_BOX_INVESTIGATIONS,
   ENGINEER_BUILD_TRIALS,
@@ -284,6 +286,78 @@ describe('Phase 3 economy anti-inflation & interconnection guardrails', () => {
       });
       useGameStore.getState().claimAllAchievements();
       expect(useGameStore.getState().credits).toBeLessThan(12000);
+    } finally {
+      useGameStore.setState(snap, true);
+    }
+  });
+
+  it('validates every ITEM_FARM_SKILL_MAP link, Hull/Megastructure blueprint sinks, mission claims & custom part salvage', () => {
+    const snap = useGameStore.getState();
+    try {
+      // 1. Every ITEM_FARM_SKILL_MAP entry points to an existing skill that actually produces that item
+      for (const [itemId, skillId] of Object.entries(ITEM_FARM_SKILL_MAP)) {
+        const sk = SKILL_MAP[skillId];
+        expect(sk, `Missing skill ${skillId} in ITEM_FARM_SKILL_MAP for ${itemId}`).toBeDefined();
+        const produces = sk.actions.some((a) => a.outputItemId === itemId || a.bonusDropId === itemId);
+        expect(produces, `Skill ${skillId} does not produce ${itemId}`).toBe(true);
+      }
+
+      // 2. Hull T3+ requires and consumes boss_blueprint; Hull T10 & Megastructure Overclock consume omega_blueprint
+      useGameStore.setState({
+        highestSectorBossCleared: 5,
+        credits: 500_000,
+        ship: { ...snap.ship, hullTier: 2 },
+        unlockedHulls: [1, 2],
+        inventory: { cobalt_steel_bar: 100, boss_blueprint: 0 },
+      });
+      expect(useGameStore.getState().evolveHull()).toBe(false);
+      useGameStore.setState((st) => ({ inventory: { ...st.inventory, boss_blueprint: 2 } }));
+      expect(useGameStore.getState().evolveHull()).toBe(true);
+      expect(useGameStore.getState().ship.hullTier).toBe(3);
+      expect(useGameStore.getState().inventory.boss_blueprint).toBe(1);
+
+      const oc1 = getMegastructureStageCost('dyson_swarm', 5);
+      expect(oc1.isOverclock).toBe(true);
+      expect(oc1.materials.some((m) => m.itemId === 'omega_blueprint' && m.qty >= 1)).toBe(true);
+
+      // 3. claimMission rejects incomplete missions directly in the store
+      useGameStore.setState({
+        credits: 0,
+        claimedMissions: [],
+        highestSectorBossCleared: 0,
+        skills: { ...snap.skills, asteroid_mining: { ...snap.skills.asteroid_mining, level: 1, xp: 0 } },
+      });
+      useGameStore.getState().claimMission('m_act1_1');
+      expect(useGameStore.getState().claimedMissions).not.toContain('m_act1_1');
+      expect(useGameStore.getState().credits).toBe(0);
+
+      // 4. Salvaging a custom-forged part refunds 45% of its real craftCredits (not flat 90 CR)
+      const pick = (slot: string) => SUB_COMPONENTS.filter((c) => c.slot === slot).slice(-1)[0].id;
+      const sel = {
+        barrelId: pick('barrel'),
+        coreId: pick('core'),
+        coolingId: pick('cooling'),
+        frameId: pick('frame'),
+      };
+      const prev = previewSubComponentCraft(sel, 'Audit Custom');
+      expect(prev.valid).toBe(true);
+      const mats: Record<string, number> = {};
+      for (const m of prev.materials) mats[m.itemId] = m.qty + 10;
+      useGameStore.setState({
+        credits: prev.creditsCost + 1000,
+        ship: { ...snap.ship, hullTier: Math.max(snap.ship.hullTier, prev.reqHullTier) },
+        unlockedHulls: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        inventory: mats,
+        ownedParts: [],
+      });
+      expect(useGameStore.getState().forgeCustomPart(sel, 'Audit Custom')).toBe(true);
+      const crafted = useGameStore.getState().ownedParts[0];
+      expect(crafted).toBeDefined();
+      const crBeforeSalvage = useGameStore.getState().credits;
+      useGameStore.getState().salvageShipPart(crafted.uid);
+      const expectedRefund = Math.round(prev.creditsCost * 0.45);
+      expect(useGameStore.getState().credits - crBeforeSalvage).toBe(expectedRefund);
+      expect(expectedRefund).toBeLessThan(prev.creditsCost);
     } finally {
       useGameStore.setState(snap, true);
     }

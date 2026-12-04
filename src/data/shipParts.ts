@@ -315,7 +315,7 @@ export const ITEM_FARM_SKILL_MAP: Record<string, string> = {
   aetherium_crystal: 'asteroid_mining',
   neutronium_ore: 'asteroid_mining',
   omega_prism_ore: 'asteroid_mining',
-  starforge_core_ore: 'asteroid_mining',
+  starforge_core_ore: 'core_drilling',
   cryo_crystal: 'ice_harvesting',
   helium3_gas: 'gas_siphoning',
   deuterium_gas: 'gas_siphoning',
@@ -346,8 +346,8 @@ export const ITEM_FARM_SKILL_MAP: Record<string, string> = {
   precursor_cipher: 'micro_circuitry',
   warp_regulator: 'micro_circuitry',
   neural_matrix: 'micro_circuitry',
-  drone_chassis: 'drone_robotics',
-  solar_cell_charge: 'power_core_tuning',
+  drone_chassis: 'robotics_drones',
+  solar_cell_charge: 'solar_skimming',
   emergency_sealant: 'bio_ration_synthesis',
   patch_gel: 'bio_ration_synthesis',
   nano_repair_kit: 'bio_ration_synthesis',
@@ -357,7 +357,7 @@ export const ITEM_FARM_SKILL_MAP: Record<string, string> = {
   omega_repair_swarm: 'bio_ration_synthesis',
   boss_blueprint: 'bounty_hunting',
   omega_blueprint: 'bounty_hunting',
-  xeno_relic: 'artifact_excavation',
+  xeno_relic: 'xeno_archaeology',
 };
 
 export function formatPartStatsShort(stats: ShipPartStats, enhanceLevel = 0): string[] {

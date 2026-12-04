@@ -13,7 +13,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
-import { MISSIONS } from '../data/questsAndAchievements';
+import { getMissionProgressValue, MISSIONS } from '../data/questsAndAchievements';
 import { ITEMS } from '../data/skills';
 import { PART_BLUEPRINT_MAP } from '../data/shipParts';
 import {
@@ -70,16 +70,8 @@ export const QuestsView: React.FC = () => {
   const combatPower = Math.round(shipStats.attackPower + shipStats.maxShield * 0.12 + shipStats.maxHp * 0.08);
   const totalSkillLevel = getTotalSkillLevel();
 
-  const getProgressValue = (m: MissionDef): number => {
-    const r = m.requirement;
-    if (r.type === 'skill_level' && r.targetId) return skills[r.targetId]?.level ?? 1;
-    if (r.type === 'enemy_kills') return stats.totalEnemiesDefeated;
-    if (r.type === 'boss_clear') return highestSectorBossCleared;
-    if (r.type === 'hull_tier') return ship.hullTier;
-    if (r.type === 'module_total') return Object.values(ship.modules).reduce((a, b) => a + b, 0);
-    if (r.type === 'total_level') return totalSkillLevel;
-    return 0;
-  };
+  const getProgressValue = (m: MissionDef): number =>
+    getMissionProgressValue(m, { skills, stats, highestSectorBossCleared, ship });
 
   const filteredMissions = MISSIONS.filter((m) => {
     const claimed = claimedMissions.includes(m.id);
