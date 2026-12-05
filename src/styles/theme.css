@@ -1050,58 +1050,7 @@ body.theme-light-command .page-spotlight-card {
 }
 
 
-/* ==================== 8-STAGE STARWRIGHT ACADEMY ONBOARDING & SPOTLIGHT ==================== */
-.guided-bar-shell {
-  padding: 8px 14px;
-  background: linear-gradient(90deg, rgba(14, 116, 144, 0.28), rgba(8, 15, 30, 0.96));
-  border-bottom: 1px solid rgba(56, 189, 248, 0.42);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.guided-bar-shell.is-complete {
-  background: linear-gradient(90deg, rgba(16, 185, 129, 0.26), rgba(8, 18, 34, 0.95));
-  border-bottom-color: rgba(52, 211, 153, 0.58);
-}
-
-.guided-bar-title {
-  color: #f6c445;
-}
-
-.guided-bar-shell.is-complete .guided-bar-title {
-  color: #6ee7b7;
-}
-
-.guided-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 99px;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(8, 16, 32, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.30);
-  color: #cbd5e1;
-  transition: all 0.14s ease;
-}
-
-.guided-chip.is-current {
-  background: rgba(56, 189, 248, 0.24);
-  border-color: #38bdf8;
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
-}
-
-.guided-chip.is-done {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: #34d399;
-  color: #86efac;
-}
-
+/* ==================== ONBOARDING CONTROL BUTTONS ====================*/
 .guided-ctrl-btn {
   background: rgba(15, 23, 42, 0.86);
   border: 1px solid rgba(148, 163, 184, 0.34);
@@ -1114,110 +1063,6 @@ body.theme-light-command .page-spotlight-card {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.guided-ctrl-btn.is-finish {
-  background: rgba(16, 185, 129, 0.32);
-  border-color: #34d399;
-  color: #ffffff;
-}
-
-.guided-directive-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(4, 10, 22, 0.76);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-}
-
-.guided-directive-text {
-  color: #dbe7f5;
-}
-
-.guided-accent-label {
-  color: #38bdf8;
-}
-
-.guided-tip-text {
-  color: #9fb4d1;
-}
-
-.guided-reward-pill {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: rgba(246, 196, 69, 0.16);
-  border: 1px solid rgba(246, 196, 69, 0.45);
-  color: #f6c445;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-
-.guided-manual-drawer {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 6px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-@media (max-width: 1150px) {
-  .guided-manual-drawer {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.guided-manual-card {
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(6, 13, 26, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #f8fafc;
-}
-
-.guided-manual-card.is-current {
-  border-color: #38bdf8;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
-}
-
-.guided-manual-card.is-done {
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(6, 26, 24, 0.72);
-}
-
-.spotlight-title {
-  color: #f6c445;
-}
-
-.spotlight-meta {
-  color: #7dd3fc;
-}
-
-.spotlight-reward {
-  color: #6ee7b7;
-}
-
-.spotlight-body {
-  color: #e6effa;
-}
-
-.spotlight-hint {
-  color: #94a3b8;
-}
-
-.spotlight-why-box {
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: rgba(5, 11, 23, 0.76);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  font-size: 11.5px;
-  line-height: 1.48;
-  color: #cbd5e1;
 }
 
 /* ==================== AAA STORY THEATER ANIMATIONS ==================== */
@@ -1472,105 +1317,44 @@ body.theme-light-command select {
   border-color: rgba(15, 52, 96, 0.25) !important;
 }
 
-/* Light Command — 8-Stage Onboarding & Spotlight Surfaces */
-body.theme-light-command .guided-bar-shell {
-  background: linear-gradient(90deg, rgba(224, 242, 254, 0.96), rgba(244, 249, 255, 0.98));
-  border-bottom-color: rgba(2, 132, 199, 0.32);
-}
-
-body.theme-light-command .guided-bar-shell.is-complete {
-  background: linear-gradient(90deg, rgba(209, 250, 229, 0.96), rgba(240, 253, 244, 0.98));
-  border-bottom-color: rgba(5, 150, 105, 0.42);
-}
-
-body.theme-light-command .guided-bar-title {
-  color: #b45309;
-}
-
-body.theme-light-command .guided-bar-shell.is-complete .guided-bar-title {
-  color: #047857;
-}
-
-body.theme-light-command .guided-chip {
-  background: #ffffff;
-  border-color: rgba(15, 52, 96, 0.22);
-  color: #334155;
-}
-
-body.theme-light-command .guided-chip.is-current {
-  background: #e0f2fe;
-  border-color: #0284c7;
-  color: #0c1829;
-  box-shadow: 0 0 10px rgba(2, 132, 199, 0.22);
-}
-
-body.theme-light-command .guided-chip.is-done {
-  background: #d1fae5;
-  border-color: #059669;
-  color: #065f46;
-}
-
+/* Light Command — step-by-step guide */
 body.theme-light-command .guided-ctrl-btn {
   background: #ffffff;
   border-color: rgba(15, 52, 96, 0.24);
   color: #1e293b;
 }
 
-body.theme-light-command .guided-ctrl-btn.is-finish {
-  background: #059669;
-  border-color: #047857;
-  color: #ffffff;
-}
-
-body.theme-light-command .guided-directive-strip {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(2, 132, 199, 0.26);
-}
-
-body.theme-light-command .guided-directive-text,
-body.theme-light-command .spotlight-body {
-  color: #0f172a;
-}
-
-body.theme-light-command .guided-accent-label,
-body.theme-light-command .spotlight-meta {
-  color: #0369a1;
-}
-
-body.theme-light-command .guided-tip-text,
-body.theme-light-command .spotlight-hint {
-  color: #475569;
-}
-
-body.theme-light-command .guided-reward-pill {
-  background: #fef3c7;
-  border-color: #d97706;
-  color: #92400e;
-}
-
-body.theme-light-command .guided-manual-card {
-  background: #ffffff;
-  border-color: rgba(15, 52, 96, 0.18);
+body.theme-light-command .guide-card-title {
   color: #0c1829;
 }
 
-body.theme-light-command .guided-manual-card.is-done {
-  background: #ecfdf5;
-  border-color: #059669;
+body.theme-light-command .guide-card-speaker,
+body.theme-light-command .guide-card-body {
+  color: #0f172a;
 }
 
-body.theme-light-command .spotlight-title {
+body.theme-light-command .guide-card-step {
+  color: #475569;
+}
+
+body.theme-light-command .guide-card-tip {
+  background: rgba(2, 132, 199, 0.08);
+  border-left-color: #0284c7;
+  color: #334155;
+}
+
+body.theme-light-command .guide-card-tip svg {
+  color: #0284c7;
+}
+
+body.theme-light-command .guide-card-reward {
   color: #b45309;
 }
 
-body.theme-light-command .spotlight-reward {
-  color: #047857;
-}
-
-body.theme-light-command .spotlight-why-box {
-  background: rgba(255, 255, 255, 0.90);
-  border-color: rgba(15, 52, 96, 0.18);
-  color: #334155;
+body.theme-light-command .guide-pill {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #d97706;
+  color: #0f172a;
 }
 
 /* ==================== BULLETPROOF LIGHT-MODE CONTRAST GUARD FOR INLINE DARK SURFACES & WHITE INK ==================== */
@@ -1716,4 +1500,268 @@ body.theme-light-command .endgame-hub textarea {
   background: #ffffff !important;
   color: #0f172a !important;
   border-color: rgba(15, 52, 96, 0.32) !important;
+}
+
+/* ===== Step-by-step onboarding guide (OnboardingSpotlightOverlay) =====
+   Motion is short and eased: the highlight glides between targets, a reticle locks on,
+   one light sweep crosses the target, and the card settles in. No looping scale pulses. */
+:root {
+  --guide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --guide-gold: #f6c445;
+  --guide-cyan: #38bdf8;
+}
+
+.guide-dim {
+  position: fixed;
+  background: rgba(2, 6, 16, 0.55);
+  transition: top 420ms var(--guide-ease), left 420ms var(--guide-ease), width 420ms var(--guide-ease),
+    height 420ms var(--guide-ease);
+  animation: guideFadeIn 320ms ease-out both;
+}
+
+.guide-target {
+  position: fixed;
+  border-radius: 8px;
+  border: 1.5px solid rgba(246, 196, 69, 0.85);
+  pointer-events: none;
+  transition: top 420ms var(--guide-ease), left 420ms var(--guide-ease), width 420ms var(--guide-ease),
+    height 420ms var(--guide-ease);
+  animation: guideGlow 2.8s ease-in-out infinite;
+}
+
+.guide-target-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* Corner reticles start wide and lock onto the target. */
+.guide-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--guide-cyan);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.7));
+  animation: guideLockOn 520ms var(--guide-ease) both;
+}
+.guide-corner.tl { top: 3px; left: 3px; border-top-width: 2px; border-left-width: 2px; --lock-x: -10px; --lock-y: -10px; }
+.guide-corner.tr { top: 3px; right: 3px; border-top-width: 2px; border-right-width: 2px; --lock-x: 10px; --lock-y: -10px; }
+.guide-corner.bl { bottom: 3px; left: 3px; border-bottom-width: 2px; border-left-width: 2px; --lock-x: -10px; --lock-y: 10px; }
+.guide-corner.br { bottom: 3px; right: 3px; border-bottom-width: 2px; border-right-width: 2px; --lock-x: 10px; --lock-y: 10px; }
+
+/* One soft light sweep across the target when it is acquired. */
+.guide-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(246, 196, 69, 0.22), transparent);
+  transform: translateX(-120%);
+  animation: guideSweep 900ms 220ms var(--guide-ease) both;
+}
+
+.guide-badge {
+  position: absolute;
+  left: 50%;
+  white-space: nowrap;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #d99a1e, var(--guide-gold));
+  color: #050912;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 4px 14px rgba(246, 196, 69, 0.4);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  animation: guideBadgeIn 380ms 120ms var(--guide-ease) both, guideBob 2.4s 600ms ease-in-out infinite;
+}
+.guide-badge.is-above { top: -28px; --badge-from: -6px; }
+.guide-badge.is-below { bottom: -28px; --badge-from: 6px; }
+
+.guide-card-anchor {
+  position: fixed;
+  pointer-events: auto;
+  transition: top 420ms var(--guide-ease), left 420ms var(--guide-ease);
+}
+
+.guide-card {
+  padding: 13px 15px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(56, 189, 248, 0.12);
+  animation: guideCardIn 360ms var(--guide-ease) both;
+}
+
+.guide-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide-card-speaker {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2ecfa;
+  letter-spacing: 0.04em;
+}
+.guide-card-step {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.guide-progress {
+  display: flex;
+  gap: 4px;
+}
+.guide-progress span {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.guide-progress span.is-done {
+  background: #10b981;
+}
+.guide-progress span.is-current::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--guide-gold);
+  transform-origin: left;
+  animation: guideFill 600ms 150ms var(--guide-ease) both;
+}
+
+/* Readable at a glance: medium-weight title, one action line, one tip line. */
+.guide-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+.guide-card-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #e2ecfa;
+  text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
+}
+.guide-card-tip {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.07);
+  border-left: 2px solid rgba(56, 189, 248, 0.55);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b8c7da;
+  text-align: justify;
+  text-align-last: left;
+  hyphens: auto;
+}
+.guide-card-tip svg {
+  color: var(--guide-cyan);
+}
+
+.guide-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+.guide-card-foot .baked-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.guide-card-reward {
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fcd34d;
+}
+
+.guide-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  z-index: 82;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 99px;
+  background: rgba(8, 14, 28, 0.94);
+  border: 1px solid rgba(246, 196, 69, 0.5);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  color: #e2ecfa;
+  font-size: 12px;
+  animation: guidePillIn 320ms var(--guide-ease) both;
+}
+
+@keyframes guideFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes guideGlow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 0 14px rgba(246, 196, 69, 0.35); }
+  50% { box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4), 0 0 24px rgba(246, 196, 69, 0.55); }
+}
+@keyframes guideLockOn {
+  from { opacity: 0; transform: translate(var(--lock-x), var(--lock-y)); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes guideSweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(260%); }
+}
+@keyframes guideBadgeIn {
+  from { opacity: 0; transform: translate(-50%, var(--badge-from)); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes guideBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -2px); }
+}
+@keyframes guideCardIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes guideFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes guidePillIn {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-dim,
+  .guide-target,
+  .guide-card-anchor,
+  .guide-card,
+  .guide-corner,
+  .guide-sweep,
+  .guide-badge,
+  .guide-progress span.is-current::after,
+  .guide-pill {
+    animation: none !important;
+    transition: none !important;
+  }
+  .guide-sweep { display: none; }
 }

@@ -3,7 +3,6 @@ import {
   HANDHELD_UI_SCALE,
   isDenseHudView,
   parseUiPrefs,
-  resolveAcademyCollapsed,
   resolveUiScale,
   UI_PREFS_STORAGE_KEY,
 } from '../data/uiPrefs';
@@ -30,20 +29,11 @@ describe('UI scale resolution', () => {
 
 describe('UI prefs parsing (untrusted localStorage)', () => {
   it('falls back to defaults for missing, corrupt or out-of-range data', () => {
-    const defaults = { uiScale: 'auto', academyCollapsed: null };
+    const defaults = { uiScale: 'auto' };
     expect(parseUiPrefs(null)).toEqual(defaults);
     expect(parseUiPrefs('not json')).toEqual(defaults);
-    expect(parseUiPrefs(JSON.stringify({ uiScale: 3, academyCollapsed: 'yes' }))).toEqual(defaults);
-    expect(parseUiPrefs(JSON.stringify({ uiScale: 1.25, academyCollapsed: true }))).toEqual({ uiScale: 1.25, academyCollapsed: true });
-  });
-});
-
-describe('Academy strip auto-collapse', () => {
-  it('collapses on short viewports unless the player chose otherwise', () => {
-    expect(resolveAcademyCollapsed(null, 640)).toBe(true);
-    expect(resolveAcademyCollapsed(null, 1080)).toBe(false);
-    expect(resolveAcademyCollapsed(false, 640)).toBe(false);
-    expect(resolveAcademyCollapsed(true, 1080)).toBe(true);
+    expect(parseUiPrefs(JSON.stringify({ uiScale: 3 }))).toEqual(defaults);
+    expect(parseUiPrefs(JSON.stringify({ uiScale: 1.25, academyCollapsed: true }))).toEqual({ uiScale: 1.25 });
   });
 });
 
@@ -75,21 +65,20 @@ function memoryStorage(): Storage {
 describe('UI prefs store', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
-    useUiPrefsStore.setState({ uiScalePref: 'auto', academyCollapsedPref: null, miniHudOpen: false });
+    useUiPrefsStore.setState({ uiScalePref: 'auto', miniHudOpen: false });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('persists the chosen scale and academy state per device and applies the zoom to the desktop shell', () => {
+  it('persists the chosen scale per device and applies the zoom to the desktop shell', () => {
     const setZoomFactor = vi.fn();
     (window as unknown as { starforgeDesktop?: { setZoomFactor: (f: number) => void } }).starforgeDesktop = { setZoomFactor };
     try {
       useUiPrefsStore.getState().setUiScalePref(1.25);
-      useUiPrefsStore.getState().setAcademyCollapsedPref(true);
       expect(useUiPrefsStore.getState().uiScalePref).toBe(1.25);
       expect(setZoomFactor).toHaveBeenLastCalledWith(1.25);
-      expect(parseUiPrefs(localStorage.getItem(UI_PREFS_STORAGE_KEY))).toEqual({ uiScale: 1.25, academyCollapsed: true });
+      expect(parseUiPrefs(localStorage.getItem(UI_PREFS_STORAGE_KEY))).toEqual({ uiScale: 1.25 });
     } finally {
       delete (window as unknown as { starforgeDesktop?: unknown }).starforgeDesktop;
     }

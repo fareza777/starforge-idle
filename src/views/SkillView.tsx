@@ -369,6 +369,7 @@ export const SkillView: React.FC = () => {
               </button>
             ) : (
               <button
+                data-guide="skill-engage"
                 className="baked-btn baked-btn-primary"
                 style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 onClick={() => activeAction && startSkillAction(skill.id, activeAction.id)}

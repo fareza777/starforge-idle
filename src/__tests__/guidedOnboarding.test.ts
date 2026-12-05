@@ -3,6 +3,8 @@ import {
   canCompleteGuidedStep,
   currentGuidedStep,
   GUIDED_STEP_ORDER,
+  isGuideStepAlreadyMet,
+  resolveGuideStep,
   shouldAutoRunPageTour,
 } from '../data/guidedOnboarding';
 import { STARTING_DOCTRINES } from '../data/campaignSetup';
@@ -45,20 +47,63 @@ describe('Academy stage order', () => {
   });
 });
 
-describe('page tours during the Academy', () => {
-  it('auto-open only on the screen the current stage points to', () => {
-    const go = freshAcademy();
-    expect(shouldAutoRunPageTour('skill', go)).toBe(true);
-    expect(shouldAutoRunPageTour('combat', go)).toBe(false);
-    expect(shouldAutoRunPageTour('starmap', go)).toBe(false);
-
-    const atCombat = freshAcademy({ miningDone: true, refiningDone: true, equipDone: true });
-    expect(shouldAutoRunPageTour('combat', atCombat)).toBe(true);
-    expect(shouldAutoRunPageTour('skill', atCombat)).toBe(false);
+describe('page tours and the step-by-step guide', () => {
+  it('never auto-open while the guide runs', () => {
+    for (const v of ['skill', 'combat', 'starmap', 'stronghold'] as const) expect(shouldAutoRunPageTour(v, freshAcademy())).toBe(false);
   });
 
-  it('behave as before once the Academy is skipped or finished', () => {
+  it('stay quiet on screens the finished guide already covered, but still open on new screens', () => {
+    const finished = freshAcademy({ active: false, ...Object.fromEntries(GUIDED_STEP_ORDER.map((s) => [`${s}Done`, true])) });
+    expect(shouldAutoRunPageTour('combat', finished)).toBe(false);
+    expect(shouldAutoRunPageTour('stronghold', finished)).toBe(true);
+  });
+
+  it('fall back to first-visit tours when the guide was skipped', () => {
     expect(shouldAutoRunPageTour('combat', freshAcademy({ active: false }))).toBe(true);
+  });
+});
+
+describe('guide step resolution', () => {
+  const ctx = { view: 'skill' as const, selectedSkillId: 'asteroid_mining', inCombat: false };
+
+  it('walks each stage from the nav highlight to the control on that page', () => {
+    const atRail = resolveGuideStep(freshAcademy(), { ...ctx, view: 'combat' });
+    expect(atRail?.selectors[0]).toBe('[data-guide-dept="dept_mining"]');
+    expect(resolveGuideStep(freshAcademy(), ctx)?.selectors[0]).toBe('[data-guide="skill-engage"]');
+
+    const combat = freshAcademy({ miningDone: true, refiningDone: true, equipDone: true });
+    expect(resolveGuideStep(combat, ctx)?.selectors[0]).toBe('[data-nav-anchor="combat"]');
+    expect(resolveGuideStep(combat, { ...ctx, view: 'combat' })?.badge).toBe('CLICK FIGHT');
+    expect(resolveGuideStep(combat, { ...ctx, view: 'combat', inCombat: true })?.selectors[0]).toBe('[data-tour="combat-arena"]');
+  });
+
+  it('numbers the stages 1..8 and lets walk-through screens be confirmed', () => {
+    const atStarmap = freshAcademy({ miningDone: true, refiningDone: true, equipDone: true, combatDone: true, forgeDone: true, marketDone: true });
+    const spec = resolveGuideStep(atStarmap, { ...ctx, view: 'starmap' });
+    expect(spec?.stageNum).toBe(7);
+    expect(spec?.stageCount).toBe(8);
+    expect(spec?.confirmLabel).toBeTruthy();
+  });
+
+  it('shows nothing before the opening story or after the guide ends', () => {
+    expect(resolveGuideStep(freshAcademy({ storyOpeningDone: false }), ctx)).toBeNull();
+    expect(resolveGuideStep(freshAcademy({ active: false }), ctx)).toBeNull();
+  });
+});
+
+describe('progress made ahead of the guide', () => {
+  const none = { miningStarted: false, refiningStarted: false, equippedCount: 3, hasUpgrade: false, enemiesDefeated: 0 };
+
+  it('the starter loadout does not count as mounting a part', () => {
+    expect(isGuideStepAlreadyMet('equip', none)).toBe(false);
+    expect(isGuideStepAlreadyMet('equip', { ...none, equippedCount: 4 })).toBe(true);
+  });
+
+  it('walk-through screens always need the player to confirm them', () => {
+    const everything = { miningStarted: true, refiningStarted: true, equippedCount: 9, hasUpgrade: true, enemiesDefeated: 5 };
+    expect(isGuideStepAlreadyMet('combat', everything)).toBe(true);
+    expect(isGuideStepAlreadyMet('market', everything)).toBe(false);
+    expect(isGuideStepAlreadyMet('starmap', everything)).toBe(false);
   });
 });
 

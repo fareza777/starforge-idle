@@ -5,8 +5,6 @@ export type UiScalePref = 'auto' | 1 | 1.1 | 1.25;
 
 export interface UiPrefs {
   uiScale: UiScalePref;
-  /** null = decide from the viewport height. */
-  academyCollapsed: boolean | null;
 }
 
 export const UI_PREFS_STORAGE_KEY = 'starwright.uiPrefs';
@@ -16,9 +14,6 @@ export const HANDHELD_UI_SCALE = 1.25;
 const HANDHELD_MAX_LONG_EDGE = 1280;
 const HANDHELD_MAX_SHORT_EDGE = 800;
 
-/** Below this CSS viewport height the Academy strip starts collapsed (it would eat ~30% of the screen). */
-const ACADEMY_AUTO_COLLAPSE_HEIGHT = 760;
-
 export const UI_SCALE_OPTIONS: ReadonlyArray<{ value: UiScalePref; label: string }> = [
   { value: 'auto', label: 'Auto' },
   { value: 1, label: '100%' },
@@ -26,7 +21,7 @@ export const UI_SCALE_OPTIONS: ReadonlyArray<{ value: UiScalePref; label: string
   { value: 1.25, label: '125%' },
 ];
 
-const DEFAULT_PREFS: UiPrefs = { uiScale: 'auto', academyCollapsed: null };
+const DEFAULT_PREFS: UiPrefs = { uiScale: 'auto' };
 
 function isUiScalePref(v: unknown): v is UiScalePref {
   return UI_SCALE_OPTIONS.some((o) => o.value === v);
@@ -45,7 +40,6 @@ export function parseUiPrefs(raw: string | null): UiPrefs {
   const rec = data as Record<string, unknown>;
   return {
     uiScale: isUiScalePref(rec.uiScale) ? rec.uiScale : DEFAULT_PREFS.uiScale,
-    academyCollapsed: typeof rec.academyCollapsed === 'boolean' ? rec.academyCollapsed : DEFAULT_PREFS.academyCollapsed,
   };
 }
 
@@ -55,10 +49,6 @@ export function resolveUiScale(pref: UiScalePref, physicalW: number, physicalH: 
   const longEdge = Math.max(physicalW, physicalH);
   const shortEdge = Math.min(physicalW, physicalH);
   return longEdge <= HANDHELD_MAX_LONG_EDGE && shortEdge <= HANDHELD_MAX_SHORT_EDGE ? HANDHELD_UI_SCALE : 1;
-}
-
-export function resolveAcademyCollapsed(pref: boolean | null, viewportH: number): boolean {
-  return pref ?? viewportH < ACADEMY_AUTO_COLLAPSE_HEIGHT;
 }
 
 /** Narrowest viewport where the Skill screen's open-sky corner fits the floating HUD (the desktop window minimum). */

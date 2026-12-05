@@ -197,6 +197,7 @@ export const LeftSkillRail: React.FC = () => {
             >
               {/* Department Header Row */}
               <button
+                data-guide-dept={dept.id}
                 onClick={handleDeptClick}
                 title={`${dept.name} — ${dept.tagline}`}
                 style={{
@@ -246,9 +247,9 @@ export const LeftSkillRail: React.FC = () => {
                     style={{
                       fontSize: 12.5,
                       lineHeight: 1.2,
-                      fontWeight: 800,
-                      color: isExpanded ? '#ffffff' : '#dbe7f8',
-                      letterSpacing: '0.015em',
+                      fontWeight: 600,
+                      color: isExpanded ? '#ffffff' : '#e2ecfa',
+                      letterSpacing: '0.02em',
                       whiteSpace: 'normal',
                       wordBreak: 'normal',
                     }}

@@ -4,7 +4,7 @@ import { MAX_SKILL_LEVEL, useGameStore, XP_TABLE } from '../store/useGameStore';
 import { resolveCombatEnemy } from '../store/sim/combatStep';
 import { ITEMS, SKILL_MAP } from '../data/skills';
 import { ItemBakedIcon, NavBakedIcon, SkillIcon } from './SkillIcon';
-import { isDenseHudView, resolveAcademyCollapsed } from '../data/uiPrefs';
+import { isDenseHudView } from '../data/uiPrefs';
 import { useUiPrefsStore } from '../store/uiPrefsStore';
 
 /**
@@ -20,7 +20,6 @@ export const ActiveCombatMiniHud: React.FC = () => {
   const activeView = useGameStore((s) => s.activeView);
   const miniHudOpen = useUiPrefsStore((s) => s.miniHudOpen);
   const setMiniHudOpen = useUiPrefsStore((s) => s.setMiniHudOpen);
-  const academyCollapsed = resolveAcademyCollapsed(useUiPrefsStore((s) => s.academyCollapsedPref), window.innerHeight);
   // Dense management screens (Combat, Ship Builder, Cargo, Market...) dock the HUD in the bottom bar so it
   // never covers their panels; the player opens it on demand from there.
   const denseView = isDenseHudView(activeView, window.innerWidth);
@@ -40,7 +39,6 @@ export const ActiveCombatMiniHud: React.FC = () => {
   const togglePauseCombat = useGameStore((s) => s.togglePauseCombat);
   const stopCombat = useGameStore((s) => s.stopCombat);
   const stopSkillAction = useGameStore((s) => s.stopSkillAction);
-  const guidedActive = useGameStore((s) => s.guidedOnboarding.active && s.guidedOnboarding.storyOpeningDone);
 
   const showCombatHud = Boolean(activeCombat && activeView !== 'combat');
   const showSkillHud = Boolean(
@@ -53,7 +51,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
   if (denseView && !miniHudOpen) return null;
 
   // Smart non-blocking anchor:
-  // - On Skill views: stay cleanly below Guided Onboarding bar if active, or top-right over open sky
+  // - On Skill views: top-right over open sky, just below the command header
   // - On Star-Map: float cleanly at bottom-left over open map margin so right-side Sector Dossier is 100% clear!
   // - Elsewhere: float cleanly at bottom-right above telemetry bar
   // Docked (dense) screens: the on-demand HUD opens right above the bottom bar button that toggles it.
@@ -61,7 +59,7 @@ export const ActiveCombatMiniHud: React.FC = () => {
     denseView
       ? { bottom: 50, top: 'auto', right: 16, left: 'auto' }
       : activeView === 'skill'
-      ? { top: guidedActive ? (academyCollapsed ? 118 : 174) : 76, bottom: 'auto', right: 16, left: 'auto' }
+      ? { top: 76, bottom: 'auto', right: 16, left: 'auto' }
       : activeView === 'starmap'
       ? { bottom: 50, top: 'auto', left: 222, right: 'auto' }
       : { bottom: 50, top: 'auto', right: 16, left: 'auto' };

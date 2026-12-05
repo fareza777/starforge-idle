@@ -130,7 +130,14 @@ import {
   offlineCapSec,
 } from '../data/progression';
 import { getActionModifiers, getLogisticsSlotCount, resolveRecipe } from './sim/modifiers';
-import { canCompleteGuidedStep, GUIDED_STEP_FLAG } from '../data/guidedOnboarding';
+import {
+  canCompleteGuidedStep,
+  currentGuidedStep,
+  GUIDED_STEP_FLAG,
+  GUIDED_STEP_ORDER,
+  GUIDED_STEP_REWARDS,
+  guidedStageNumber,
+} from '../data/guidedOnboarding';
 
 export interface ActiveSkillTask {
   skillId: string;
@@ -886,12 +893,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   setView: (view) => {
     sfxEngine.playClick();
     set({ activeView: view });
-    const go = get().guidedOnboarding;
-    if (go.active && go.storyOpeningDone) {
-      if (view === 'starmap' && !go.starmapDone) get().completeGuidedStep('starmap');
-      else if (view === 'missions' && !go.missionsDone) get().completeGuidedStep('missions');
-      else if ((view === 'market' || view === 'cargo') && !go.marketDone) get().completeGuidedStep('market');
-    }
   },
 
   selectSkill: (skillId) => {
@@ -2362,32 +2363,29 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const prevRewarded = go.rewardedSteps ?? [];
     const alreadyRewarded = prevRewarded.includes(step);
-    const nextGo: GuidedOnboardingState = {
+    const clearedGo: GuidedOnboardingState = {
       ...go,
       [flagKey]: true,
       rewardedSteps: alreadyRewarded ? prevRewarded : [...prevRewarded, step],
     };
-    const allDone =
-      nextGo.miningDone &&
-      nextGo.refiningDone &&
-      nextGo.equipDone &&
-      nextGo.forgeDone &&
-      nextGo.combatDone &&
-      nextGo.marketDone &&
-      nextGo.starmapDone &&
-      nextGo.missionsDone;
+    // The guide closes itself once the last stage is cleared.
+    const allDone = currentGuidedStep(clearedGo) === null;
+    const nextGo: GuidedOnboardingState = allDone ? { ...clearedGo, active: false } : clearedGo;
 
-    const rewardMap: Record<GuidedOnboardingStepId, { cr: number; itemId?: string; qty?: number; label: string }> = {
-      mining: { cr: 30, itemId: 'ferrite_ore', qty: 8, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
-      refining: { cr: 40, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
-      equip: { cr: 45, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
-      forge: { cr: 50, itemId: 'nav_data_core', qty: 1, label: 'STAGE 5/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
-      combat: { cr: 55, itemId: 'patch_gel', qty: 8, label: 'STAGE 4/8 COMPLETE: First Hostile Neutralized!' },
-      market: { cr: 60, itemId: 'bio_algae', qty: 10, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
-      starmap: { cr: 65, itemId: 'cryo_crystal', qty: 4, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
-      missions: { cr: 75, itemId: 'titanium_alloy', qty: 2, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },
+    const stageLabels: Record<GuidedOnboardingStepId, string> = {
+      mining: 'Extraction Laser Online!',
+      refining: 'Foundry Production Chain Online!',
+      equip: '3D Hardpoint Mounted!',
+      combat: 'First Hostile Neutralized!',
+      forge: 'Blueprint Forge & Tuning Mastered!',
+      market: 'Cargo & Exchange Ready!',
+      starmap: 'Galactic Star-Map Calibrated!',
+      missions: 'Starwright Command Certified!',
     };
-    const rw = rewardMap[step];
+    const rw = {
+      ...GUIDED_STEP_REWARDS[step],
+      label: `STAGE ${guidedStageNumber(step)}/${GUIDED_STEP_ORDER.length} COMPLETE: ${stageLabels[step]}`,
+    };
     const grantedCr = alreadyRewarded ? 0 : rw.cr;
     const inv = { ...st.inventory };
     if (!alreadyRewarded && rw.itemId && rw.qty) {

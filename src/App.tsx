@@ -12,7 +12,7 @@ import { RareDropBanner } from './components/RareDropBanner';
 import { LevelUpCelebration } from './components/LevelUpCelebration';
 import { LootFlyToCargo } from './components/LootFlyToCargo';
 import { DualSplashScreen } from './components/DualSplashScreen';
-import { GuidedOnboardingBar } from './components/GuidedOnboardingBar';
+import { OnboardingSpotlightOverlay } from './components/OnboardingSpotlightOverlay';
 import { StoryRadioModal } from './components/StoryRadioModal';
 import { PageSpotlightTour } from './components/PageSpotlightTour';
 import { MainMenuScreen } from './components/menu/MainMenuScreen';
@@ -195,11 +195,6 @@ export function App() {
       {/* Top Global Command Header */}
       <TopHeaderBar onOpenMainMenu={handleReturnToMenu} />
 
-      {/* Guided 3-Step New Campaign Onboarding Strip (Non-Blocking) */}
-      <div style={{ position: 'relative', zIndex: 15 }}>
-        <GuidedOnboardingBar />
-      </div>
-
       {/* Main Content Area: Ultra-Slim Left 50-Skill Icon Rail + Bespoke Floating Views */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative', zIndex: 10 }}>
         <LeftSkillRail />
@@ -231,7 +226,10 @@ export function App() {
       {/* Phase 2 AAA Story Radio Transmissions (Plays FIRST on New Campaign Entry!) */}
       <StoryRadioModal />
 
-      {/* Per-Page Interactive Spotlight Onboarding Tour (Auto-triggers on first visit to every page!) */}
+      {/* Step-by-step new captain guide: one highlight at a time, across every screen */}
+      <OnboardingSpotlightOverlay />
+
+      {/* Per-page spotlight tours (the "?" button; first visit only for screens the guide does not cover) */}
       <PageSpotlightTour />
     </div>
   );

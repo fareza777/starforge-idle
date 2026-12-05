@@ -7,11 +7,9 @@ interface DesktopZoomBridge {
 
 interface UiPrefsState {
   uiScalePref: UiScalePref;
-  academyCollapsedPref: boolean | null;
   /** Session-only: the docked activity HUD opened from the bottom bar on dense screens. */
   miniHudOpen: boolean;
   setUiScalePref: (pref: UiScalePref) => void;
-  setAcademyCollapsedPref: (collapsed: boolean) => void;
   setMiniHudOpen: (open: boolean) => void;
 }
 
@@ -54,18 +52,13 @@ export function applyUiScale(pref: UiScalePref): number {
 
 const initial = readStoredPrefs();
 
-export const useUiPrefsStore = create<UiPrefsState>((set, get) => ({
+export const useUiPrefsStore = create<UiPrefsState>((set) => ({
   uiScalePref: initial.uiScale,
-  academyCollapsedPref: initial.academyCollapsed,
   miniHudOpen: false,
   setUiScalePref: (pref) => {
     set({ uiScalePref: pref });
-    writeStoredPrefs({ uiScale: pref, academyCollapsed: get().academyCollapsedPref });
+    writeStoredPrefs({ uiScale: pref });
     applyUiScale(pref);
-  },
-  setAcademyCollapsedPref: (collapsed) => {
-    set({ academyCollapsedPref: collapsed });
-    writeStoredPrefs({ uiScale: get().uiScalePref, academyCollapsed: collapsed });
   },
   setMiniHudOpen: (open) => set({ miniHudOpen: open }),
 }));
