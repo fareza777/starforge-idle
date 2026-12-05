@@ -130,6 +130,7 @@ import {
   offlineCapSec,
 } from '../data/progression';
 import { getActionModifiers, getLogisticsSlotCount, resolveRecipe } from './sim/modifiers';
+import { canCompleteGuidedStep, GUIDED_STEP_FLAG } from '../data/guidedOnboarding';
 
 export interface ActiveSkillTask {
   skillId: string;
@@ -1029,9 +1030,6 @@ export const useGameStore = create<GameState>((set, get) => ({
         ],
       },
     });
-    if (st.guidedOnboarding.active && !st.guidedOnboarding.combatDone) {
-      get().completeGuidedStep('combat');
-    }
   },
 
   stopCombat: () => {
@@ -2358,19 +2356,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   completeGuidedStep: (step) => {
     const st = get();
     const go = st.guidedOnboarding;
-    if (!go.active) return;
-    const flagMap: Record<GuidedOnboardingStepId, keyof GuidedOnboardingState> = {
-      mining: 'miningDone',
-      refining: 'refiningDone',
-      equip: 'equipDone',
-      forge: 'forgeDone',
-      combat: 'combatDone',
-      market: 'marketDone',
-      starmap: 'starmapDone',
-      missions: 'missionsDone',
-    };
-    const flagKey = flagMap[step];
-    if (go[flagKey]) return;
+    // Stages clear strictly in order; a later stage's trigger is ignored until it becomes current.
+    if (!canCompleteGuidedStep(go, step)) return;
+    const flagKey = GUIDED_STEP_FLAG[step];
 
     const prevRewarded = go.rewardedSteps ?? [];
     const alreadyRewarded = prevRewarded.includes(step);
@@ -2393,8 +2381,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       mining: { cr: 30, itemId: 'ferrite_ore', qty: 8, label: 'STAGE 1/8 COMPLETE: Extraction Laser Online!' },
       refining: { cr: 40, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 2/8 COMPLETE: Foundry Production Chain Online!' },
       equip: { cr: 45, itemId: 'ferrite_plate', qty: 4, label: 'STAGE 3/8 COMPLETE: 3D Hardpoint Mounted!' },
-      forge: { cr: 50, itemId: 'nav_data_core', qty: 1, label: 'STAGE 4/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
-      combat: { cr: 55, itemId: 'patch_gel', qty: 8, label: 'STAGE 5/8 COMPLETE: First Hostile Neutralized!' },
+      forge: { cr: 50, itemId: 'nav_data_core', qty: 1, label: 'STAGE 5/8 COMPLETE: Blueprint Forge & Tuning Mastered!' },
+      combat: { cr: 55, itemId: 'patch_gel', qty: 8, label: 'STAGE 4/8 COMPLETE: First Hostile Neutralized!' },
       market: { cr: 60, itemId: 'bio_algae', qty: 10, label: 'STAGE 6/8 COMPLETE: Cargo & Exchange Ready!' },
       starmap: { cr: 65, itemId: 'cryo_crystal', qty: 4, label: 'STAGE 7/8 COMPLETE: Galactic Star-Map Calibrated!' },
       missions: { cr: 75, itemId: 'titanium_alloy', qty: 2, label: 'ACADEMY GRADUATED! Starwright Command Certified!' },

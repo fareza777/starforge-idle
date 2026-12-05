@@ -17,7 +17,8 @@ export interface PageTourGuide {
 
 /**
  * COMPREHENSIVE PER-PAGE INTERACTIVE SPOTLIGHT GUIDES (10 CORE VIEWS).
- * Triggered automatically the FIRST time a commander opens any page, walking through
+ * Opened automatically the first time a commander visits a page (during the Academy, only the
+ * current stage's page; see shouldAutoRunPageTour), walking through
  * every critical control and underlying game mechanic on that screen in full detail.
  */
 export const PAGE_TOUR_GUIDES: Partial<Record<ActiveView, PageTourGuide>> = {
@@ -73,8 +74,8 @@ export const PAGE_TOUR_GUIDES: Partial<Record<ActiveView, PageTourGuide>> = {
         id: 'combat_telemetry',
         selectors: ['[data-tour="combat-telemetry"]'],
         title: 'Mirrored Combatant Telemetry',
-        body: 'Monitor Flagship Hull, Deflector Shield, and Attack Cadence against the locked hostile. Passive Shield Regen is capped at 3.8% Max Shield/sec so you can never facetank late-game bosses purely on passive regen.',
-        tacticalTip: 'Always carry upgraded Repair Kits (Patch Gel -> Nano Repair -> Cryo Med -> Sovereign Nanites) before challenging a new Sector Boss.',
+        body: 'Your flagship (left) and the locked hostile (right): hull, shield and the timer to the next attack. Shields absorb hits first and slowly recharge; when the hull reaches zero you retreat.',
+        tacticalTip: 'Keep Repair Kits such as Patch Gel in the hold before taking on a Sector Boss.',
       },
       {
         id: 'combat_roster',

@@ -24,6 +24,9 @@ import { GuidedOnboardingStepId } from '../types/game';
 import { resolveAcademyCollapsed } from '../data/uiPrefs';
 import { useUiPrefsStore } from '../store/uiPrefsStore';
 
+/** Parts every doctrine starts with already mounted (see campaignSetup starterBlueprints). */
+const STARTER_EQUIPPED_PARTS = 3;
+
 interface OnboardingStageMeta {
   id: GuidedOnboardingStepId;
   num: number;
@@ -44,8 +47,8 @@ interface OnboardingStageMeta {
  *  1. Extraction Bay (Asteroid Mining)
  *  2. Foundry Refining (Ore Refining production chain)
  *  3. 3D Ship Builder (Live 3D Hardpoint Mounting)
- *  4. Blueprint Forge & Core Tuning (Crafting / Enhancing +1..+10)
- *  5. Sector 01 Tactical Combat (Stances, Abilities & Auto-Repair)
+ *  4. Sector 01 Tactical Combat (first kill; pays the Credits the Forge needs)
+ *  5. Blueprint Forge & Core Tuning (Crafting / Enhancing +1..+10)
  *  6. Cargo Hold & Starport Market (Economy & Supply Trading)
  *  7. Galactic Star-Map (25 Sectors, Anomalies & Mystery Planets)
  *  8. Story & Ops Command Hub (5-Act Campaign, Factions, Black-Boxes & Trials)
@@ -63,7 +66,6 @@ export const GuidedOnboardingBar: React.FC = () => {
   const selectedSkillId = useGameStore((s) => s.selectedSkillId);
   const activeStoryId = useGameStore((s) => s.story.activeStoryId);
   const activeSkillId = useGameStore((s) => s.activeSkillTask?.skillId ?? null);
-  const hasActiveCombat = useGameStore((s) => Boolean(s.activeCombat));
   const miningXp = useGameStore((s) => s.skills.asteroid_mining?.xp ?? 0);
   const miningLv = useGameStore((s) => s.skills.asteroid_mining?.level ?? 1);
   const refiningXp = useGameStore((s) => s.skills.ore_refining?.xp ?? 0);
@@ -86,7 +88,8 @@ export const GuidedOnboardingBar: React.FC = () => {
   const setAcademyCollapsedPref = useUiPrefsStore((s) => s.setAcademyCollapsedPref);
   const collapsed = resolveAcademyCollapsed(academyCollapsedPref, window.innerHeight);
 
-  // Auto-sync Academy checklist with real player actions & state so stages 1–8 NEVER get stuck!
+  // Re-check real player progress so a stage done ahead of time clears as soon as it becomes current
+  // (completeGuidedStep ignores any stage that is not the current one, so the checklist never jumps ahead).
   useEffect(() => {
     if (!guided.active || !guided.storyOpeningDone) return;
     if (!guided.miningDone && (activeSkillId === 'asteroid_mining' || miningXp > 0 || miningLv > 1 || hasMiningDrone)) {
@@ -95,13 +98,14 @@ export const GuidedOnboardingBar: React.FC = () => {
     if (!guided.refiningDone && (activeSkillId === 'ore_refining' || refiningXp > 0 || refiningLv > 1 || hasRefiningDrone)) {
       completeGuidedStep('refining');
     }
-    if (!guided.equipDone && (equippedCount >= 1 && (activeView === 'shipyard' || equippedCount >= 3 || hasEnhancedOrMod))) {
+    // Every doctrine starts with 3 parts mounted, so the stage needs a 4th (the spare) or a later upgrade.
+    if (!guided.equipDone && (equippedCount > STARTER_EQUIPPED_PARTS || hasEnhancedOrMod)) {
       completeGuidedStep('equip');
     }
-    if (!guided.forgeDone && (hasEnhancedOrMod || (activeView === 'shipyard' && guided.equipDone))) {
+    if (!guided.forgeDone && hasEnhancedOrMod) {
       completeGuidedStep('forge');
     }
-    if (!guided.combatDone && (totalEnemiesDefeated > 0 || hasActiveCombat || activeView === 'combat')) {
+    if (!guided.combatDone && totalEnemiesDefeated > 0) {
       completeGuidedStep('combat');
     }
     if (!guided.marketDone && (activeView === 'market' || activeView === 'cargo')) {
@@ -134,7 +138,6 @@ export const GuidedOnboardingBar: React.FC = () => {
     equippedCount,
     hasEnhancedOrMod,
     totalEnemiesDefeated,
-    hasActiveCombat,
     activeView,
     completeGuidedStep,
   ]);
@@ -148,7 +151,7 @@ export const GuidedOnboardingBar: React.FC = () => {
       shortLabel: '1. Mining',
       title: 'Extraction Bay — Harvest First Ore',
       instruction: 'Start any Asteroid Mining operation on the Extraction Bay deck to harvest raw Ferrite Ore and begin gaining Discipline XP & Mastery.',
-      deepTip: 'All 50 ship disciplines are grouped into 5 Decks (TAC / EXT / FAB / SCI / OPS) on the left rail. Operations run continuously—even while offline!',
+      deepTip: 'The left rail groups all 50 disciplines into 10 Departments; more open up as you progress. Operations keep running while you are offline.',
       reward: '+30 CR & +8 Ore',
       ctaLabel: activeView === 'skill' && selectedSkillId === 'asteroid_mining' ? 'Start Mining' : 'Open Mining',
       icon: Pickaxe,
@@ -168,7 +171,7 @@ export const GuidedOnboardingBar: React.FC = () => {
       num: 2,
       shortLabel: '2. Refining',
       title: 'Starwright Foundry — Smelt Ferrite Plates',
-      instruction: 'Switch to Ore Refining (FAB Deck) and smelt raw Ferrite Ore into refined Ferrite Plates used for ship construction and upgrades.',
+      instruction: 'Switch to Ore Refining (Foundry & Arms department) and smelt raw Ferrite Ore into Ferrite Plates for ship construction and upgrades.',
       deepTip: 'Extraction feeds Fabrication! Refined alloys unlock blueprint crafting, part enhancement (+1 to +10), and Hull Tier evolutions (T1 → T10).',
       reward: '+40 CR & +4 Plates',
       ctaLabel: activeView === 'skill' && selectedSkillId === 'ore_refining' ? 'Start Refining' : 'Open Ore Refining',
@@ -201,28 +204,12 @@ export const GuidedOnboardingBar: React.FC = () => {
       },
     },
     {
-      id: 'forge',
-      num: 4,
-      shortLabel: '4. Forge',
-      title: 'Blueprint Forge & Core Tuning',
-      instruction: 'Inside Ship Builder, craft a blueprint in "Blueprints" or "Custom Forge", enhance an equipped part (+1), OR tune a hardpoint under "Core Tuning".',
-      deepTip: 'Rare, Epic, and Legendary blueprints drop from Sector Bosses, Uncharted Mystery Planets, Factions, and Black-Box decodes!',
-      reward: '+50 CR & +1 Nav Core',
-      ctaLabel: activeView === 'shipyard' ? 'Open Craft / Tune' : 'Open Ship Builder',
-      icon: Hammer,
-      done: guided.forgeDone,
-      onGo: () => {
-        sfxEngine.playClick();
-        setView('shipyard');
-      },
-    },
-    {
       id: 'combat',
-      num: 5,
-      shortLabel: '5. Combat',
+      num: 4,
+      shortLabel: '4. Combat',
       title: 'Tactical Bridge — Defeat 1st Sector Hostile',
       instruction: 'Deploy to Sector 01 Combat and click Fight on the first hostile patrol. Match weapon styles to enemy weaknesses and use Overdrive / Shield Surge!',
-      deepTip: 'Auto-Repair triggers automatically when hull HP dips below your threshold. Watch for orange Boss Siege telegraphs—switch to Defensive Stance or Shield Surge to parry!',
+      deepTip: 'Auto-Repair spends a Repair Kit whenever hull HP drops below your threshold, so keep some Patch Gel in the hold.',
       reward: '+55 CR & +8 Patch Gel',
       ctaLabel: activeView === 'combat' ? 'Engage S01 Hostile' : 'Open Combat',
       icon: Swords,
@@ -234,6 +221,22 @@ export const GuidedOnboardingBar: React.FC = () => {
         } else {
           setView('combat');
         }
+      },
+    },
+    {
+      id: 'forge',
+      num: 5,
+      shortLabel: '5. Forge',
+      title: 'Blueprint Forge & Core Tuning',
+      instruction: 'Spend your first Credits in Ship Builder: enhance an equipped part to +1, craft a blueprint, or calibrate a hardpoint under "Core Tuning".',
+      deepTip: 'Rare, Epic, and Legendary blueprints drop from Sector Bosses, Uncharted Mystery Planets, Factions, and Black-Box decodes!',
+      reward: '+50 CR & +1 Nav Core',
+      ctaLabel: activeView === 'shipyard' ? 'Open Craft / Tune' : 'Open Ship Builder',
+      icon: Hammer,
+      done: guided.forgeDone,
+      onGo: () => {
+        sfxEngine.playClick();
+        setView('shipyard');
       },
     },
     {

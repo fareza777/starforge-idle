@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ChevronLeft, ChevronRight, Compass, Lightbulb, X } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { PAGE_TOUR_GUIDES } from '../data/pageTourGuides';
+import { shouldAutoRunPageTour } from '../data/guidedOnboarding';
 import { sfxEngine } from '../audio/sfxEngine';
 
 interface TargetRect {
@@ -15,7 +16,8 @@ const PAD = 7;
 
 /**
  * AAA PER-PAGE INTERACTIVE SPOTLIGHT ONBOARDING SYSTEM:
- * Whenever a player opens any page for the first time (or clicks the top-bar "?" Page Guide),
+ * The first time a player opens a page (only the current Academy stage's page while the Academy runs),
+ * or whenever they click the top-bar "?" Page Guide,
  * illuminates every major system on THAT page in sequence with a true SVG mask cutout,
  * aerospace targeting corner reticles, and a smart non-overlapping tactical briefing card.
  */
@@ -30,6 +32,7 @@ export const PageSpotlightTour: React.FC = () => {
   const showTelemetryModal = useGameStore((s) => s.showTelemetryModal);
   const offlineReport = useGameStore((s) => s.offlineReport);
   const completePageTour = useGameStore((s) => s.completePageTour);
+  const guided = useGameStore((s) => s.guidedOnboarding);
 
   const guide = PAGE_TOUR_GUIDES[activeView];
   const isBlockedByModal = Boolean(
@@ -38,7 +41,7 @@ export const PageSpotlightTour: React.FC = () => {
   const shouldRun = Boolean(
     guide &&
       !isBlockedByModal &&
-      (replayingPageTour === activeView || !completedPageTours[activeView])
+      (replayingPageTour === activeView || (!completedPageTours[activeView] && shouldAutoRunPageTour(activeView, guided)))
   );
 
   const [stepIdx, setStepIdx] = useState(0);
